@@ -950,17 +950,23 @@ window.__ready = true;
     {title:'Penutup', sent:'Jadi, jalan paling aman justru paling berbahaya kalau sopirnya lelah. Video apa yang mau kamu tonton selanjutnya?'}
   ];
   // Kalimat per kalimat dari WORDS (timing Whisper asli) — untuk bar info.
+  // Dibangun LAZY di warmup(): IIFE ini jalan SEBELUM module script, jadi
+  // window.WORDS belum ada saat file ini di-parse.
   var SENTENCES=[];
-  try{
-    var cur=null;
-    (window.WORDS||[]).forEach(function(w){
-      if(!cur) cur={t0:w.t0,t1:w.t1,text:w.w};
-      else { cur.t1=w.t1; cur.text+=' '+w.w; }
-      if(/[.!?]$/.test(w.w)){ SENTENCES.push(cur); cur=null; }
-    });
-    if(cur) SENTENCES.push(cur);
-  }catch(e){}
+  function buildSentences(){
+    if(SENTENCES.length) return;
+    try{
+      var cur=null;
+      (window.WORDS||[]).forEach(function(w){
+        if(!cur) cur={t0:w.t0,t1:w.t1,text:w.w};
+        else { cur.t1=w.t1; cur.text+=' '+w.w; }
+        if(/[.!?]$/.test(w.w)){ SENTENCES.push(cur); cur=null; }
+      });
+      if(cur) SENTENCES.push(cur);
+    }catch(e){}
+  }
   function sentenceAt(t){
+    buildSentences();
     for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
     return '';
   }
@@ -1019,6 +1025,7 @@ window.__ready = true;
     window.renderFrame(0);
     rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
     warmed=true;
+    buildSentences();
     statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
     btn.disabled=false;
     if(PARAM_SCENE>=0){ seekPreview(SCENE_START[PARAM_SCENE]); }
