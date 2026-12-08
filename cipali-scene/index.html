@@ -1,0 +1,1183 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Tol Cipali — Penonton Adegan</title>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<style>
+/* --- PENONTON ADEGAN (8 Des 2026) --- */
+html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
+#info{padding:12px 14px;background:#141a22;border-bottom:1px solid #2a3340}
+#infoScene{font-size:20px;font-weight:800;color:#ffd60a}
+#infoSentence{font-size:15px;line-height:1.5;margin-top:6px;min-height:44px}
+#infoTime{font-size:14px;color:#9fb0c3;margin-top:4px}
+#stage{position:relative;width:min(100vw,56.25vh);max-width:480px;aspect-ratio:9/16;margin:8px auto;background:#000}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+#panel{max-width:720px;margin:0 auto;padding:10px 12px 28px}
+#sceneGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sceneBtn{text-align:left;background:#1a222d;color:#fff;border:2px solid #2a3340;border-radius:12px;padding:10px 12px;font:14px/1.45 monospace;cursor:pointer}
+.sceneBtn b{display:block;font-size:15px;color:#ffd60a}
+.sceneBtn .tm{color:#9fb0c3;font-size:12px}
+.sceneBtn .sent{display:block;margin-top:4px;font-size:12px;color:#dbe4ee;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sceneBtn.active{border-color:#f26b1d;background:#2a2118}
+#controls{display:flex;gap:10px;margin-top:12px}
+#playAllBtn{flex:1;font-size:18px;font-weight:800;padding:16px 10px;background:#1e8e3e;color:#fff;border:0;border-radius:12px}
+#recBtn{font-size:20px;font-weight:800;padding:16px 22px;background:#d21f1f;color:#fff;border:0;border-radius:12px}
+#recBtn:disabled{opacity:.5}
+#status{font-size:14px;margin-top:12px;min-height:20px}
+#dlBtn{display:inline-block;margin-top:10px;font-size:18px;font-weight:700;padding:14px 26px;background:#1e8e3e;color:#fff;border-radius:12px;text-decoration:none}
+body.recording #info,body.recording #panel{display:none}
+body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
+</style>
+</head><body>
+<div id="info"><div id="infoScene">Tol Cipali — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 64 dtk</div></div>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
+<div id="panel">
+<div id="sceneGrid"></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (64 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="status"></div>
+<a id="dlBtn" style="display:none" download="tol-cipali-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ===== KITA BEDAH — TOL CIPALI (stills per shot, 8 Des 2026) =====
+// Naskah 6 adegan ~64 dtk (narasi final 62,83 dtk, DUR 64 = 1536 frame). Scene: diorama GLB asli (jalan lurus 60 m, sumbu Z,
+// permukaan y=0) + kendaraan Mint (sedan/minivan/truk box putih — keputusan
+// Kartika 8 Des pk 11.24) + sopir GLB (2 set mata, toggle by name).
+// Koordinat three.js (Blender Y -> -Z, Blender Z -> Y):
+//   lajur A (arah +Z): dalam x=-2.875, luar x=-6.325
+//   lajur B (arah -Z): dalam x=+2.875, luar x=+6.325
+//   rumble strip x=+-9.45 (lebar 2.0); diagonal kuning (6.4, z -18..-24.4);
+//   kabel baja median x=0 (0.36/0.56/0.76 m); rambu REST AREA KM 102 (-11.8, 2.0, -20).
+// Arah hadap: sedan & minivan menghadap +Z (Blender -Y); truk box menghadap -Z
+// (Blender +Y) -> rotY=PI untuk arah +Z. Skala Mint: sedan/minivan x2.37
+// (offset +0.742/+0.820), truk box x3.24 (offset +1.588).
+
+// ---- Naskah -> WORDS (timing kata ASLI dari Whisper, qa-narasi/words-cipali.json) ----
+// 121 kata, narasi final 62,83 dtk. JANGAN diganti generator proporsional lagi.
+// Adegan: S1 0-12.04, S2 12.04-19.36, S3 19.36-38.72, S4 38.72-45.12,
+// S5 45.12-55.34, S6 55.34-63.50. DUR=64 (64x24=1536 frame).
+// Kata kunci: "116" 1.98, "30" 14.72, "88" 17.90, "microsleep" 27.72,
+// "rumble" 41.14, "garis" 46.98, "kabel" 50.64, "rest" 53.58.
+const WORDS = [
+  { w: "Tol", t0: 0.96, t1: 1.21 },
+  { w: "Cipali", t0: 1.21, t1: 1.72 },
+  { w: "ini", t0: 1.72, t1: 1.98 },
+  { w: "116", t0: 1.98, t1: 3.12 },
+  { w: "kilometer,", t0: 3.12, t1: 3.54 },
+  { w: "hampir", t0: 4.04, t1: 4.4 },
+  { w: "tanpa", t0: 4.4, t1: 4.74 },
+  { w: "belokan.", t0: 4.74, t1: 5.18 },
+  { w: "Jalan", t0: 5.7, t1: 6.18 },
+  { w: "paling", t0: 6.18, t1: 6.62 },
+  { w: "mulus", t0: 6.62, t1: 7.12 },
+  { w: "di", t0: 7.12, t1: 7.26 },
+  { w: "Jawa.", t0: 7.26, t1: 7.52 },
+  { w: "Tapi", t0: 8.2, t1: 8.46 },
+  { w: "justru", t0: 8.46, t1: 8.76 },
+  { w: "di", t0: 8.76, t1: 8.88 },
+  { w: "sinilah", t0: 8.88, t1: 9.34 },
+  { w: "kecelakaan", t0: 9.34, t1: 9.9 },
+  { w: "paling", t0: 9.9, t1: 10.1 },
+  { w: "banyak.", t0: 10.1, t1: 10.44 },
+  { w: "Kok", t0: 11.08, t1: 11.22 },
+  { w: "bisa?", t0: 11.22, t1: 11.5 },
+  { w: "Sepuluh", t0: 12.58, t1: 12.9 },
+  { w: "hari", t0: 12.9, t1: 13.2 },
+  { w: "pertama", t0: 13.2, t1: 13.56 },
+  { w: "setelah", t0: 13.56, t1: 14.0 },
+  { w: "dibuka,", t0: 14.0, t1: 14.36 },
+  { w: "30", t0: 14.72, t1: 15.14 },
+  { w: "kecelakaan.", t0: 15.14, t1: 16.02 },
+  { w: "Enam", t0: 16.54, t1: 16.74 },
+  { w: "bulan", t0: 16.74, t1: 16.98 },
+  { w: "pertama,", t0: 16.98, t1: 17.36 },
+  { w: "88.", t0: 17.9, t1: 18.6 },
+  { w: "Penyebabnya", t0: 20.12, t1: 20.78 },
+  { w: "bukan", t0: 20.78, t1: 20.96 },
+  { w: "jalan", t0: 20.96, t1: 21.24 },
+  { w: "rusak.", t0: 21.24, t1: 21.64 },
+  { w: "Otak", t0: 22.3, t1: 22.56 },
+  { w: "sopir", t0: 22.56, t1: 22.94 },
+  { w: "yang", t0: 22.94, t1: 23.14 },
+  { w: "bosan.", t0: 23.14, t1: 23.54 },
+  { w: "Mata", t0: 24.08, t1: 24.4 },
+  { w: "terbuka,", t0: 24.4, t1: 24.9 },
+  { w: "tapi", t0: 25.52, t1: 25.82 },
+  { w: "otak", t0: 25.82, t1: 26.08 },
+  { w: "tidur.", t0: 26.08, t1: 26.5 },
+  { w: "Namanya", t0: 26.5, t1: 27.72 },
+  { w: "microsleep", t0: 27.72, t1: 28.76 },
+  { w: "tiga", t0: 29.16, t1: 29.7 },
+  { w: "sampai", t0: 29.7, t1: 30.01 },
+  { w: "lima", t0: 30.01, t1: 30.22 },
+  { w: "detik", t0: 30.22, t1: 30.56 },
+  { w: "tanpa", t0: 30.56, t1: 30.78 },
+  { w: "sadar,", t0: 30.78, t1: 31.28 },
+  { w: "tanpa", t0: 31.28, t1: 31.88 },
+  { w: "pengereman.", t0: 31.88, t1: 32.44 },
+  { w: "Di", t0: 33.0, t1: 33.28 },
+  { w: "KM", t0: 33.28, t1: 33.69 },
+  { w: "80,", t0: 33.69, t1: 34.1 },
+  { w: "penyelidik", t0: 34.5, t1: 35.04 },
+  { w: "menemukan", t0: 35.04, t1: 35.42 },
+  { w: "mobil", t0: 35.42, t1: 35.8 },
+  { w: "menabrak", t0: 35.8, t1: 36.48 },
+  { w: "tanpa", t0: 36.48, t1: 37.14 },
+  { w: "rem", t0: 37.14, t1: 37.5 },
+  { w: "sama", t0: 37.5, t1: 37.76 },
+  { w: "sekali.", t0: 37.76, t1: 38.18 },
+  { w: "Begitu", t0: 39.26, t1: 39.66 },
+  { w: "ban", t0: 39.66, t1: 39.86 },
+  { w: "menyentuh", t0: 39.86, t1: 40.22 },
+  { w: "bahu", t0: 40.22, t1: 40.4 },
+  { w: "jalan,", t0: 40.4, t1: 40.8 },
+  { w: "rumble", t0: 41.14, t1: 41.4 },
+  { w: "strip", t0: 41.4, t1: 41.6 },
+  { w: "mengguncang", t0: 41.6, t1: 42.04 },
+  { w: "mobil.", t0: 42.04, t1: 42.32 },
+  { w: "Getarannya", t0: 42.96, t1: 43.62 },
+  { w: "yang", t0: 43.62, t1: 43.86 },
+  { w: "membangunkan", t0: 43.86, t1: 44.36 },
+  { w: "sopir.", t0: 44.36, t1: 44.72 },
+  { w: "Makanya", t0: 45.52, t1: 46.22 },
+  { w: "dipasang", t0: 46.52, t1: 46.98 },
+  { w: "garis", t0: 46.98, t1: 47.22 },
+  { w: "diagonal", t0: 47.22, t1: 47.56 },
+  { w: "kuning", t0: 47.56, t1: 48.02 },
+  { w: "yang", t0: 48.02, t1: 48.18 },
+  { w: "bikin", t0: 48.18, t1: 48.52 },
+  { w: "mata", t0: 48.52, t1: 48.74 },
+  { w: "terus", t0: 48.74, t1: 49.08 },
+  { w: "bergerak,", t0: 49.08, t1: 49.64 },
+  { w: "pembatas", t0: 50.18, t1: 50.64 },
+  { w: "kabel", t0: 50.64, t1: 50.88 },
+  { w: "baja", t0: 50.88, t1: 51.26 },
+  { w: "yang", t0: 51.26, t1: 51.68 },
+  { w: "menahan", t0: 51.68, t1: 51.96 },
+  { w: "mobil", t0: 51.96, t1: 52.3 },
+  { w: "keluar", t0: 52.3, t1: 52.58 },
+  { w: "jalur,", t0: 52.58, t1: 53.02 },
+  { w: "dan", t0: 53.02, t1: 53.58 },
+  { w: "rest", t0: 53.58, t1: 53.82 },
+  { w: "area", t0: 53.82, t1: 54.12 },
+  { w: "di", t0: 54.12, t1: 54.42 },
+  { w: "sepanjang", t0: 54.42, t1: 55.02 },
+  { w: "jalan.", t0: 55.02, t1: 55.34 },
+  { w: "Jadi,", t0: 55.34, t1: 56.36 },
+  { w: "jalan", t0: 56.36, t1: 56.92 },
+  { w: "paling", t0: 56.92, t1: 57.18 },
+  { w: "aman", t0: 57.18, t1: 57.46 },
+  { w: "justru", t0: 57.46, t1: 57.88 },
+  { w: "paling", t0: 57.88, t1: 58.2 },
+  { w: "berbahaya", t0: 58.2, t1: 58.76 },
+  { w: "kalau", t0: 58.76, t1: 58.98 },
+  { w: "sopirnya", t0: 58.98, t1: 59.42 },
+  { w: "lelah.", t0: 59.42, t1: 59.84 },
+  { w: "Video", t0: 60.1, t1: 60.7 },
+  { w: "apa", t0: 60.7, t1: 61.0 },
+  { w: "yang", t0: 61.0, t1: 61.22 },
+  { w: "mau", t0: 61.22, t1: 61.34 },
+  { w: "kamu", t0: 61.34, t1: 61.54 },
+  { w: "tonton", t0: 61.54, t1: 61.8 },
+  { w: "selanjutnya?", t0: 61.8, t1: 62.42 },
+];
+function wordTime(word, nth = 0) {
+  const norm = word.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const hits = WORDS.filter(x => x.w.toLowerCase().replace(/[^a-z0-9]/g, '') === norm);
+  return hits.length ? hits[Math.min(nth, hits.length - 1)].t0 : 0;
+}
+const SUBS = [
+  { s: 0, t0: 0, t1: 12.04, headline: ['116 KM TANPA', 'BELOKAN.'], hl: wordTime('116'), hle: 12.04, keys: ['116', 'kilometer', 'tanpa', 'belokan', 'kecelakaan', 'kok', 'bisa'] },
+  { s: 1, t0: 12.04, t1: 19.36, headline: [], hl: 0, hle: 0, keys: ['30', '88', 'sepuluh', 'hari', 'pertama', 'enam', 'bulan'] },
+  { s: 2, t0: 19.36, t1: 38.72, headline: ['MICROSLEEP'], hl: wordTime('microsleep'), hle: 38.72, keys: ['microsleep', 'sadar', 'pengereman', 'km', '80', 'otak', 'tidur'] },
+  { s: 3, t0: 38.72, t1: 45.12, headline: ['RUMBLE STRIP'], hl: wordTime('rumble'), hle: 45.12, keys: ['rumble', 'strip', 'mengguncang', 'ban', 'bahu'] },
+  { s: 4, t0: 45.12, t1: 55.34, headline: ['3 PENANGKAL'], hl: 45.12, hle: 55.34, keys: ['garis', 'diagonal', 'kuning', 'kabel', 'baja', 'rest', 'area'] },
+  { s: 5, t0: 55.34, t1: 63.50, headline: [], hl: 0, hle: 0, keys: ['paling', 'aman', 'berbahaya', 'lelah'] },
+];
+const SCENE_END = [12.04, 19.36, 38.72, 45.12, 55.34, 63.50];
+const W = 720, H = 1280;
+
+// ---- Kamera: SATU jalur kontinu (tanpa hard cut) ----
+// [t, px,py,pz, tx,ty,tz]
+// WIDE S1/S6 — kamera jauh + tinggi + tengah (x~2, y 14-16, z 38-42) —
+// 8 Des 2026 (~14.30 WIB): wide lama (x 11-15, y 7-12, z 22-30, dari sisi
+// lajur B) membuat lajur A luar JATUH di luar tepi kiri frame: hero
+// (ndcX -1.31) + drifter (ndcX -2.49) tidak terlihat, lajur kiri aspal
+// kosong — melanggar arahan Kartika "dalam video harus banyak kendaraan".
+// Geser kiri / FOV saja TIDAK cukup (proyeksi terhitung: butuh vfov ~84°);
+// satu-satunya jalan: pull-back + naik + tengah. Terverifikasi proyeksi
+// (/tmp/cipali-proj3.mjs): hero ndcX -0.33..-0.37, drifter -0.87..-0.99
+// di SELURUH jendela wide (t 0-12, 55.5-63), lajur B 4-7/7 dalam frame.
+// Gerak push-in S1 / pull-back S6 dipertahankan (lembut, arah sama).
+const CAM = [
+  [ 0.00,  2.0, 16.0, 42.0, -1.0, 0.0, -6.0], // S1 wide establishing (jauh+tinggi+tengah)
+  [ 5.35,  2.0, 15.0, 41.0, -1.0, 0.0, -6.0], // hook: jalan ramai dua arah
+  [12.04,  2.0, 14.0, 40.0, -1.0, 0.0, -6.0], // akhir S1
+  [14.50,  9.5,  5.5, 19.0,  0.0, 1.0, -3.0], // S2 angka besar ("30" diucapkan 14.72)
+  [18.50,  9.5,  5.5, 19.0,  0.0, 1.0, -3.0], // TAHAN posisi angka s/d 18.5 (still 2 di 18.2: kamera jangan sudah merapat ke hero — hero + kendaraan jadi raksasa terpotong tepi)
+  [19.36,  7.0,  4.0, 15.0, -2.8, 1.0,  6.0], // terbang mendekati sedan hero
+  [21.00, -2.10, 1.44, 5.05, -3.05, 0.95, 7.20], // interior: tangan di kemudi + spion + dasbor (dip hitam 20-21 menutup lintasan atap)
+  [26.00, -2.10, 1.44, 5.05, -3.05, 0.95, 7.20], // tahan interior
+  [29.00, -2.60, 1.37, 5.50, -2.95, 1.06, 7.50], // merapat ke spion
+  [31.00, -2.95, 1.40, 6.35, -2.875, 1.05, 7.62], // S3b close-up spion (mata tertutup 30-33)
+  [34.00, -3.00, 1.35, 5.00, -3.00, 0.90, 7.00], // mundur dari spion
+  [36.50, -2.50, 1.50, 4.20, -2.90, 0.80, 8.00], // keluar dari kabin (dip hitam 36.5-37.5)
+  [38.72, -4.00, 2.00, 8.00, -8.00, 0.40, 10.00], // travel ke bahu
+  [41.00, -1.50, 1.20, 19.50, -7.90, 0.35, 10.30], // S4: roda depan + palang rumble — kamera MUNDUR (drifter tengah melayang x -7.24, 1.7 m lebih dekat dari posisi bahu penuh; kamera lama (-2.5,0.9,17) membuat sedan terpotong atap + buritan) + target geser ke drifter
+  [43.00, -11.50, 3.50, 20.50, -8.90, 0.30, 10.00], // S4b: sedan di bahu, ban di atas rumble (drifter x -8.93)
+  [45.12, -2.00, 3.00, 12.00,  4.00, 0.50, -16.00], // travel ke penangkal
+  [48.26, -1.00, 12.00, 4.00, -2.61, 0.00, -20.00], // S5 drone (crane-up selesai)
+  [51.00, -1.00, 12.00, 4.00, -2.61, 0.00, -20.00], // S5 penangkal tahan
+  [53.00, -1.00, 12.00, 4.00, -2.61, 0.00, -20.00], // S5 tahan
+  [55.34,  2.0, 15.0, 38.0, -1.0, 0.5, -6.0], // S6 wide awal (jauh+tinggi+tengah)
+  [58.97,  2.0, 16.0, 42.0, -1.0, 0.0, -8.0], // S6 wide penutup
+  [63.50,  2.0, 16.0, 42.0, -1.0, 0.0, -8.0], // tahan akhir
+];
+// FOV: 46 wide S1 (0-12.04) + S6 (55.34-64) — 8 Des 2026 (~14.35 WIB):
+// kamera jauh+tengah (v2) membawa hero+drifter masuk frame, tapi drifter
+// (ndcX -0.90) + sedan merah (ndcX +0.99) masih terpotong di tepi kiri /
+// kanan. FOV 46 (faktor 1.166 vs 40) memberi margin: drifter ~-0.77,
+// merah ~+0.85, bodi utuh. Ramp 46->40 di travel S1->S2 (12.04-14.50)
+// dan 72->46 di travel drone->S6 (54.5-55.34) — keduanya smooth.
+// 55 HANYA interior S3, 72 HANYA drone S5.
+const FOV_KEYS = [[0, 46], [12.04, 46], [14.50, 40], [20, 40], [21, 55], [36.5, 55], [37.5, 40], [45.12, 40], [48.26, 72], [54.5, 72], [55.34, 46], [64, 46]];
+function fovAt(t) {
+  if (t <= FOV_KEYS[0][0]) return FOV_KEYS[0][1];
+  for (let i = 0; i < FOV_KEYS.length - 1; i++) {
+    const [t0, f0] = FOV_KEYS[i], [t1, f1] = FOV_KEYS[i + 1];
+    if (t >= t0 && t <= t1) { const u = smoothstep(t0, t1, t); return f0 + (f1 - f0) * u; }
+  }
+  return FOV_KEYS[FOV_KEYS.length - 1][1];
+}
+
+// ================= RENDERER / LIGHTING (rig outdoor ala Aspal v6) =================
+const glCanvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xbfd9ee);
+scene.fog = new THREE.Fog(0xdfe9f2, 70, 160);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 300);
+{
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g2 = c.getContext('2d'); const gr = g2.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#8fb8dd'); gr.addColorStop(0.55, '#c3d9ec'); gr.addColorStop(0.8, '#f2e8d5'); gr.addColorStop(1, '#f7efdd');
+  g2.fillStyle = gr; g2.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(140, 24, 16), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false }));
+  scene.add(sky);
+}
+scene.add(new THREE.HemisphereLight(0xfff3df, 0x8a7a66, 0.6));
+const sun = new THREE.DirectionalLight(0xFFF8E7, 2.8);
+sun.position.set(14, 26, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
+sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
+sun.shadow.camera.far = 90; sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.03; // uji nit: garis diagonal halus di aspal saat kamera rendah = moiré shadow-map (acne) di permukaan datar; normalBias mengangkat sampel bayangan dari permukaan
+scene.add(sun); scene.add(sun.target);
+const fill = new THREE.DirectionalLight(0xcfe0ff, 0.2); fill.position.set(-10, 8, 6); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xfff0d8, 0.55); rim.position.set(-10, 8, -14); scene.add(rim);
+
+// ================= HELPERS =================
+function canvasTex(w, h, draw, repX = 1, repY = 1) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repX, repY);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+function box(w, h, d, mat, x = 0, y = 0, z = 0, parent = scene, ry = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+const M = (c, r = 0.9, m = 0.0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
+function lerp(a, b, u) { return a + (b - a) * u; }
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function smooth(x) { return x * x * (3 - 2 * x); }
+function smoothstep(a, b, x) { return smooth(clamp((x - a) / (b - a), 0, 1)); }
+function wrapRoad(z) { return ((z + 30) % 60 + 60) % 60 - 30; }
+
+const blobTex = canvasTex(128, 128, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+  gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(0.7, 'rgba(0,0,0,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+}, 1, 1);
+const softTex = canvasTex(128, 128, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+}, 1, 1);
+// Tanah jauh (di luar rumput diorama 40x70) supaya wide tidak berakhir di void pucat
+{
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(240, 240),
+    new THREE.MeshStandardMaterial({ color: 0x5f8f3e, roughness: 1, metalness: 0 }));
+  m.rotation.x = -Math.PI / 2; m.position.set(0, -0.46, 0); m.receiveShadow = true;
+  scene.add(m);
+}
+// Awan melayang pelan
+const clouds = [];
+for (let i = 0; i < 8; i++) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false }));
+  sp.position.set(-40 + Math.random() * 80, 24 + Math.random() * 12, -30 + Math.random() * 60);
+  sp.scale.set(18 + Math.random() * 14, 6 + Math.random() * 4, 1);
+  scene.add(sp); clouds.push(sp);
+}
+
+// ================= GLB: diorama + kendaraan + sopir =================
+const loader = new GLTFLoader();
+const dioramaGltf = await loader.loadAsync('ref-model-asli/cipali-diorama.glb');
+// PERBAIKAN WARNA (temuan QA stills v1): material Blender yang memakai node
+// noise (asphalt, grass, subgrade, base, leaf) ter-export ke GLB TANPA
+// baseColorFactor -> three.js memakai putih default, jalan jadi putih salju.
+// Override di sini dengan RGB asli dari cipali_s1_diorama.py. Rumble strip
+// (objek Rumble_L/R) dibuat sedikit lebih terang dari aspal supaya terbaca.
+const DIORAMA_COLORS = {
+  Mat_Asphalt: [0.085, 0.085, 0.09],
+  Mat_Subgrade: [0.23, 0.16, 0.10],
+  Mat_Base: [0.32, 0.28, 0.22],
+  Mat_Grass: [0.32, 0.52, 0.22],
+  Mat_Leaf: [0.14, 0.38, 0.14],
+  Mat_Concrete: [0.42, 0.42, 0.40], // median: 0.55 asli terlalu putih menyilaukan di bawah matahari 2.8
+};
+dioramaGltf.scene.traverse(o => {
+  if (!o.isMesh) return;
+  o.castShadow = true; o.receiveShadow = true;
+  const mats = Array.isArray(o.material) ? o.material : [o.material];
+  for (const m of mats) {
+    if (!m || !m.color) continue;
+    if (o.name === 'Rumble_L' || o.name === 'Rumble_R') {
+      o.material = m.clone();
+      o.material.color.setRGB(0.17, 0.17, 0.19); // palang rumble: abu terang di atas aspal gelap
+      break;
+    }
+    const c = DIORAMA_COLORS[m.name];
+    if (c) m.color.setRGB(c[0], c[1], c[2]);
+    if (m) m.envMapIntensity = 0.35;
+  }
+});
+scene.add(dioramaGltf.scene);
+
+const sedanGltf = await loader.loadAsync('ref-model-asli/sedan-silver.glb');
+const minivanGltf = await loader.loadAsync('ref-model-asli/minivan-blue.glb');
+const trukGltf = await loader.loadAsync('ref-model-asli/truk-box-putih-mint.glb');
+const sopirGltf = await loader.loadAsync('ref-model-asli/cipali-sopir.glb');
+
+function prepVehicle(gltf, scale, tint) {
+  const g = gltf.scene.clone();
+  g.scale.setScalar(scale);
+  g.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      if (tint !== 0xffffff) {
+        o.material = o.material.clone();
+        o.material.color = new THREE.Color(tint);
+      }
+      if (o.material) o.material.envMapIntensity = 0.6;
+    }
+  });
+  return g;
+}
+function makeBlob(w, d) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
+    new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.32, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.renderOrder = 2;
+  scene.add(m); return m;
+}
+// [model, dir(+1=+Z/-1=-Z), laneX, z0, speed, tint]
+// ---- PERBAIKAN 8 Des 2026 pk 19.30 (2 cacat dari Kartika) ----
+// Cacat 1 — MOBIL MUNDUR: updateVehicles menghitung z = wrapRoad(z0 + v*t)
+// TANPA dir, padahal rotasi memakai dir. Semua kendaraan lajur B (dir=-1)
+// menghadap -Z tapi bergerak +Z = jalan atret. Perbaikan: z0 + dir*v*t.
+// Cacat 2 — 2 MOBIL DIAM: hero + drifter (v=0) satu-satunya kendaraan lajur A,
+// parkir diam 64 dtk. Perbaikan: keduanya ikut jalan maju (+Z) sebagai peleton
+// (drifter 4 m di depan hero) dengan profil kecepatan HERO_V: jelajah 9 m/dtk,
+// merayap 0,8 m/dtk selama pendekatan + interior + S4 (supaya TIDAK ADA
+// lompatan wrap 60 m saat kamera menempel di kabin / close-up rumble), lalu
+// 5 m/dtk sampai akhir. Kamera + rig kabin mengikuti via offset heroDz.
+// Lajur B: z0 DIGESER untuk gerak terkoreksi — syarat (cek tools/verify):
+// t=14.5 & 18.2 tidak ada mobil B di z 5..17 (raksasa di shot angka);
+// t=51 tidak ada B-luar di z -26..-17 (marka diagonal); jarak se-lajur >=10 m.
+const HERO_Z0 = 12;
+const HERO_V = [[0, 18, 9, 9], [18, 20, 9, 0.8], [20, 50, 0.8, 0.8], [50, 53, 0.8, 5], [53, 64, 5, 5]];
+function heroRaw(t) { // posisi TAK-terbungkus hero (m, monoton naik)
+  let s = 0;
+  for (const [t0, t1, v0, v1] of HERO_V) {
+    if (t <= t0) break;
+    const tt = Math.min(t, t1), u = clamp((tt - t0) / (t1 - t0), 0, 1);
+    const S = u * u * u - 0.5 * u * u * u * u; // integral smoothstep
+    s += v0 * (tt - t0) + (v1 - v0) * (t1 - t0) * S;
+  }
+  return HERO_Z0 + s;
+}
+function heroZ(t) { return wrapRoad(heroRaw(t)); }
+function drifterZ(t) { return wrapRoad(heroRaw(t) + 4); } // 4 m di depan hero
+function heroDz(t) { return heroZ(t) - 6; } // offset rig kabin (acuan z=6 asli)
+const VEHICLES = [
+  { k: 'sedan', dir: 1, x: -2.875, z0: 12, v: 9, tint: 0xffffff, hero: true }, // sedan hero (sopir di dalam) — gerak dari HERO_V, bukan v
+  { k: 'sedan', dir: -1, x: 2.875, z0: 28.25, v: 10, tint: 0xffffff },
+  { k: 'sedan', dir: -1, x: 6.325, z0: -2.75, v: 8, tint: 0x993333 },
+  { k: 'minivan', dir: -1, x: 2.875, z0: 4.25, v: 10, tint: 0xffffff },
+  { k: 'minivan', dir: -1, x: 6.325, z0: 13.25, v: 8, tint: 0xdddddd },
+  { k: 'truk', dir: -1, x: 6.325, z0: -16.75, v: 8, tint: 0xffffff },
+  { k: 'truk', dir: -1, x: 2.875, z0: -7.75, v: 10, tint: 0xcccccc },
+  { k: 'truk', dir: -1, x: 2.875, z0: -17.75, v: 10, tint: 0xf0e8d0 },
+  { k: 'sedan', dir: 1, x: -6.325, z0: 10, v: 9, tint: 0x777777, drifter: true }, // pengendara microsleep (ABU-ABU) — gerak dari HERO_V + 4 m
+];
+const SPECS = {
+  sedan: { gltf: sedanGltf, scale: 2.37, y: 0.742, blob: [5.0, 2.4], rotA: 0, rotB: Math.PI },
+  minivan: { gltf: minivanGltf, scale: 2.37, y: 0.820, blob: [5.0, 2.5], rotA: 0, rotB: Math.PI },
+  truk: { gltf: trukGltf, scale: 3.24, y: 1.588, blob: [6.8, 2.9], rotA: Math.PI, rotB: 0 },
+};
+for (const vh of VEHICLES) {
+  const sp = SPECS[vh.k];
+  vh.obj = prepVehicle(sp.gltf, sp.scale, vh.tint);
+  vh.obj.rotation.y = vh.dir === 1 ? sp.rotA : sp.rotB;
+  vh.obj.position.set(vh.x, sp.y, vh.z0);
+  scene.add(vh.obj);
+  vh.blob = makeBlob(sp.blob[0], sp.blob[1]);
+  vh.blob.position.set(vh.x, 0.012, vh.z0);
+}
+const hero = VEHICLES[0];
+const drifter = VEHICLES[VEHICLES.length - 1];
+function drifterX(t) {
+  // melayang ke bahu 40.0-42.5 dtk, kembali 43.5-45.0 dtk (narasi S4 38.72-45.12)
+  return -6.325 - 2.6 * smoothstep(40, 42.5, t) * (1 - smoothstep(43.5, 45, t));
+}
+function updateVehicles(t) {
+  for (const vh of VEHICLES) {
+    let z, x = vh.x;
+    if (vh.hero) { z = heroZ(t); } // profil HERO_V — dulu vh.z0 (statis di z=12, dasbor melayang di z~6.8)
+    else if (vh.drifter) { z = drifterZ(t); x = drifterX(t); }
+    else { z = wrapRoad(vh.z0 + vh.dir * vh.v * t); } // dir DIPAKAI — dulu tanpa dir, lajur B jalan atret (cacat 1)
+    vh.obj.position.set(x, SPECS[vh.k].y, z);
+    vh.blob.position.set(x, 0.012, z);
+  }
+  heroRig.position.z = heroDz(t); // rig kabin ikut bodi hero
+  // hero: bodi disembunyikan saat interior (kamera di dalam kabin ~21-37), sopir sebaliknya
+  const interior = t >= 21 && t <= 37;
+  hero.obj.visible = !interior;
+  hero.blob.visible = !interior;
+}
+
+// ---- KM 80: patok kecil di bahu kiri (kasus KNKT) ----
+{
+  const post = box(0.09, 1.0, 0.09, M(0xdddddd, 0.6, 0.3), -11.0, 0.5, -14);
+  const c = document.createElement('canvas'); c.width = 128; c.height = 96;
+  const cg = c.getContext('2d');
+  cg.fillStyle = '#0a5c22'; cg.fillRect(0, 0, 128, 96);
+  cg.fillStyle = '#ffffff'; cg.font = '900 44px sans-serif'; cg.textAlign = 'center'; cg.textBaseline = 'middle';
+  cg.fillText('KM 80', 64, 48);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.41),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }));
+  plate.position.set(-11.0, 1.15, -14); scene.add(plate);
+}
+
+// ---- Rig kabin hero (perbaikan 8 Des 19.30) ----
+// Sopir + dasbor + spion + cangkang kabin + lampu interior ikut bergerak
+// bersama bodi hero (dulu menempel di z~6 sementara bodi jalan — dasbor
+// akan melayang di jalan). Anak-anak rig memakai koordinat lokal = posisi
+// absolut asli (acuan hero di z=6); rig.position.z = heroDz(t).
+const heroRig = new THREE.Group();
+scene.add(heroRig);
+
+// ================= SOPIR (di dalam sedan hero) =================
+// Sopir GLB menghadap Blender +Y -> three -Z; rotY=PI agar menghadap +Z (arah jalan).
+// Posisi: jok kanan (sisi -X, setir Indonesia), di dalam kabin sedan hero.
+const driverGroup = new THREE.Group();
+{
+  const g = sopirGltf.scene.clone();
+  g.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true;
+    // v3 (koreksi Kartika 8 Des 13.13 "bentuk dalam kendaraan tidak jelas"):
+    // dasbor GLB (balok datar) DISEMBUNYIKAN — diganti dasbor three.js berlekuk
+    // (buildDashboard di bawah). Setir & jok GLB dipertahankan, material
+    // diperbaiki supaya terbaca sebagai interior mobil.
+    if (o.name === 'Dashboard') { o.visible = false; return; }
+    if (o.name === 'Wheel_Rim') {
+      o.material = o.material.clone();
+      o.material.color.setRGB(0.22, 0.22, 0.24);
+      o.material.roughness = 0.55; o.material.metalness = 0.25;
+      o.material.envMapIntensity = 0.4;
+    }
+    if (o.name === 'Wheel_Hub') {
+      o.material = o.material.clone();
+      o.material.color.setRGB(0.10, 0.10, 0.11);
+      o.material.roughness = 0.6; o.material.envMapIntensity = 0.3;
+    }
+    if (o.name === 'Seat_Base' || o.name === 'Seat_Back' || o.name === 'Seat_Headrest') {
+      o.material = o.material.clone();
+      o.material.color.setRGB(0.16, 0.18, 0.22); // kain jok abu-biru gelap
+      o.material.roughness = 1.0; o.material.envMapIntensity = 0.15;
+    }
+  });
+  driverGroup.add(g);
+  driverGroup.rotation.y = Math.PI;
+  driverGroup.position.set(-3.225, 0, 6.15);
+  heroRig.add(driverGroup);
+}
+const driverParts = {};
+driverGroup.traverse(o => { if (o.name) driverParts[o.name] = o; });
+const HAND_L0 = driverParts.Hand_L ? driverParts.Hand_L.position.clone() : null;
+const HAND_R0 = driverParts.Hand_R ? driverParts.Hand_R.position.clone() : null;
+// v3: bantalan samping + panel tengah + jahitan pada sandaran jok — supaya jok
+// terbaca sebagai jok mobil dari belakang, bukan balok abu-abu. Dipasang sebagai
+// anak Seat_Back (mewarisi kemiringan -10° persis; frame lokal mesh: x=lebar
+// 0.50, y=tinggi 0.65, z=tebal 0.10, sisi belakang = +z).
+if (driverParts.Seat_Back) {
+  const sb = driverParts.Seat_Back;
+  const bolMat = M(0x232833, 1.0, 0.0, { envMapIntensity: 0.15 });
+  const panMat = M(0x2f3644, 1.0, 0.0, { envMapIntensity: 0.15 });
+  for (const sx of [-0.20, 0.20]) {
+    const bol = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.55, 0.06), bolMat);
+    bol.position.set(sx, 0, 0.06);
+    bol.castShadow = true; bol.receiveShadow = true;
+    sb.add(bol);
+  }
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.50, 0.02), panMat);
+  panel.position.set(0, 0, 0.055);
+  sb.add(panel);
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.015, 0.015), M(0x14161a, 1.0, 0.0));
+  seam.position.set(0, -0.08, 0.055);
+  sb.add(seam);
+}
+
+// ---- Dasbor three.js (v3): menggantikan balok datar GLB ----
+// Bodi bawah + bantalan atas melengkung (silinder pipih) + tudung klaster
+// instrumen di balik setir + ventilasi. Rentang penuh kabin (lebar 1.7 m,
+// pusat x=-2.875) supaya terbaca sebagai dasbor mobil, bukan balok sopir saja.
+// Koordinat three dunia: setir di (-3.225, 0.80, 6.53), dasbor di depannya.
+{
+  const dashBody = M(0x2e2e33, 0.9, 0.0, { envMapIntensity: 0.3 }); // v3 iter2: LEBIH TERANG (0x17171a terlalu hitam — dasbor jadi balok hitam datar di still v3)
+  const dashPad = M(0x3d3d44, 0.9, 0.0, { envMapIntensity: 0.3 }); // pad lebih terang lagi (0x26262b nyaris sama gelapnya dengan bodi)
+  const dashDark = M(0x0a0a0c, 0.9, 0.0, { envMapIntensity: 0.15 });
+  const body = box(1.70, 0.20, 0.42, dashBody, -2.875, 0.58, 6.80, heroRig);
+  // bantalan atas melengkung: silinder penuh (r 0.16) sumbu X, dipipihkan y 0.65
+  // — separuh bawahnya tenggelam di bodi, separuh atas membentuk lekuk pad.
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.70, 24), dashPad);
+  pad.rotation.z = Math.PI / 2;
+  pad.scale.set(0.65, 1, 1); // pipihkan VERTIKAL (sumbu lokal X -> dunia Y setelah rotasi z 90°): puncak pad 0.68+0.104=0.784, di bawah pusat setir (0.80)
+  pad.position.set(-2.875, 0.68, 6.78);
+  pad.castShadow = true; pad.receiveShadow = true;
+  heroRig.add(pad);
+  // tudung klaster instrumen: gundukan di atas dasbor, tepat di balik setir
+  // (iter2: dinaikkan ke atas pad, y 0.78->0.82, z 6.65->6.72 supaya duduk di
+  // permukaan pad, bukan tenggelam di bodi)
+  const binnacle = box(0.36, 0.09, 0.16, M(0x33333a, 0.85, 0.0, { envMapIntensity: 0.25 }), -3.225, 0.82, 6.72, heroRig);
+  binnacle.rotation.x = -0.30;
+  // ventilasi: PINDAH ke SISI BELAKANG dasbor (menghadap sopir/kamera) — di
+  // atas pad tidak terbaca dari kamera belakang (sudut menatap). 4 lubang +
+  // 2 garis bilah tiap lubang (abu lebih terang supaya terbaca sebagai kisi).
+  const ventSlat = M(0x55555c, 0.9, 0.0, { envMapIntensity: 0.3 });
+  for (const vx of [-3.58, -3.38, -2.40, -2.20]) {
+    box(0.16, 0.06, 0.02, dashDark, vx, 0.62, 6.585, heroRig);
+    box(0.14, 0.008, 0.006, ventSlat, vx, 0.615, 6.572, heroRig);
+    box(0.14, 0.008, 0.006, ventSlat, vx, 0.635, 6.572, heroRig);
+  }
+  // konsol tengah: tonjolan kecil di tengah dasbor (radio/AC) — puncaknya
+  // sedikit di atas pad supaya terbaca dari belakang
+  box(0.30, 0.16, 0.05, M(0x1e1e22, 0.85, 0.0, { envMapIntensity: 0.25 }), -2.875, 0.72, 7.00, heroRig);
+}
+
+// ---- Kaca spion: plane + tekstur mata (buka -> tutup sesuai t) ----
+const mirrorCanvas = document.createElement('canvas');
+mirrorCanvas.width = 256; mirrorCanvas.height = 96;
+const mirrorCtx = mirrorCanvas.getContext('2d');
+const mirrorTex = new THREE.CanvasTexture(mirrorCanvas);
+mirrorTex.colorSpace = THREE.SRGBColorSpace;
+function drawMirrorEyes(e) {
+  // e: 1 = mata terbuka penuh, 0 = tertutup. Kaca dibuat TERANG supaya mata
+  // terbaca (v1: kaca gelap -> mata hanya noda abu-abu samar).
+  const g = mirrorCtx, w = 256, h = 96;
+  g.clearRect(0, 0, w, h);
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#5a6878'); grad.addColorStop(0.5, '#3a4550'); grad.addColorStop(1, '#232a31');
+  g.fillStyle = grad; g.fillRect(0, 0, w, h);
+  // kilau kaca
+  g.fillStyle = 'rgba(255,255,255,0.16)';
+  g.beginPath(); g.moveTo(18, 0); g.lineTo(70, 0); g.lineTo(30, h); g.lineTo(0, h); g.closePath(); g.fill();
+  // bingkai terang
+  g.strokeStyle = '#c8ccd0'; g.lineWidth = 5; g.strokeRect(2, 2, w - 4, h - 4);
+  for (const cx of [72, 184]) {
+    const cy = 50;
+    const ry = 4 + 14 * e; // kelopak menutup
+    // putih mata — tetap cukup terang saat mengantuk supaya "mata sayu" terbaca
+    g.fillStyle = `rgba(240,243,245,${0.35 + 0.65 * e})`;
+    g.beginPath(); g.ellipse(cx, cy, 36, Math.max(ry, 3), 0, 0, Math.PI * 2); g.fill(); // v2: rx 30 -> 36 (mata lebih besar di spion kecil)
+    // pupil
+    if (e > 0.25) {
+      g.fillStyle = `rgba(8,8,10,${Math.min(1, (e - 0.25) * 2)})`;
+      g.beginPath(); g.arc(cx, cy, 10, 0, Math.PI * 2); g.fill();
+    }
+    // garis kelopak (muncul saat menutup) — tebal, gelap, di atas kaca terang
+    g.strokeStyle = `rgba(10,10,12,${0.35 + 0.65 * (1 - e)})`;
+    g.lineWidth = 7; g.lineCap = 'round'; // v2: lebih tebal (spion mengecil, garis kelopak harus tetap terbaca)
+    g.beginPath(); g.moveTo(cx - 30, cy - 2); g.quadraticCurveTo(cx, cy + 12, cx + 30, cy - 2); g.stroke();
+    // bulu mata saat tertutup
+    if (e < 0.5) {
+      g.strokeStyle = `rgba(10,10,12,${0.9 * (1 - e)})`; g.lineWidth = 3.5;
+      for (let i = -1; i <= 1; i++) {
+        g.beginPath(); g.moveTo(cx + i * 15 - 3, cy + 5); g.lineTo(cx + i * 15 - 5, cy + 18); g.stroke();
+      }
+    }
+  }
+  mirrorTex.needsUpdate = true;
+}
+drawMirrorEyes(1);
+// ---- Cangkang kabin (atap + header + pilar A): spion butuh konteks interior,
+// kalau tidak ia hanya papan hitam mengambang (cacat v1). Tampil hanya saat interior.
+const cabinMat = M(0x6a6e73, 0.9, 0.0); // v2: abu terang (0x35383d terlalu gelap — atap menelan sepertiga atas frame)
+const cabinGroup = new THREE.Group();
+heroRig.add(cabinGroup);
+{
+  const roof = box(2.1, 0.06, 2.4, cabinMat, -2.875, 1.46, 6.9, cabinGroup); // v2: dipendekkan (3.6 -> 2.4, geser maju) — kamera t=25 tidak lagi berada di bawah atap
+  const header = box(2.1, 0.12, 0.08, cabinMat, -2.875, 1.38, 7.85, cabinGroup);
+  // v3: pilar A SEBENARNYA — dari sudut atas dasbor (y 0.76, z 7.00) ke tepi
+  // depan header (y 1.38, z 7.85): panjang 1.05, miring 54° dari vertikal
+  // (rotation.x +0.94). Iter2: DITIPISKAN (0.08->0.05) + DIGELAPKAN
+  // (0x4a4d52->0x2e2f33) — di v3 pilar kanan terbaca seperti balok abu tebal
+  // yang melayang; harus terbaca sebagai bingkai, bukan balok.
+  const pilMat = M(0x2e2f33, 0.85, 0.0);
+  for (const px of [-3.82, -1.93]) {
+    const pil = box(0.05, 1.05, 0.06, pilMat, px, 1.07, 7.425, cabinGroup);
+    pil.rotation.x = 0.94;
+  }
+  // v3: kaca depan — bidang transparan tipis mengikuti kemiringan pilar
+  // (supaya pilar terbaca sebagai BINGKAI, bukan batang mengambang). Opasitas
+  // sangat rendah (0.10) + depthWrite false supaya jalan di depan tetap jernih.
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.90, 1.05),
+    new THREE.MeshStandardMaterial({ color: 0x8fb8d8, transparent: true, opacity: 0.10, roughness: 0.05, metalness: 0.0, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 0.6 }));
+  glass.position.set(-2.875, 1.07, 7.425);
+  glass.rotation.x = 0.94;
+  cabinGroup.add(glass);
+  // v3: sun visor sisi penumpang (di bawah header, jauh dari spion x=-2.875)
+  const visor = box(0.34, 0.02, 0.20, M(0x2a2c2f, 0.95, 0.0), -2.15, 1.30, 7.78, cabinGroup);
+  visor.rotation.x = 0.15;
+  // tangkai spion: menghubungkan spion ke header (tanpa ini spion tampak mengambang)
+  box(0.04, 0.05, 0.26, cabinMat, -2.875, 1.335, 7.735, cabinGroup);
+}
+const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.10), // v2: 0.46 -> 0.24 m (ukuran spion asli; 0.46 terbaca seperti TV mengambang)
+  new THREE.MeshStandardMaterial({ map: mirrorTex, roughness: 0.4, metalness: 0.15, envMapIntensity: 0.15 })); // v2 iter2: metalness/env diturunkan — cabinLight + env membuat kaca putih pucat dan mata tenggelam
+mirror.position.set(-2.875, 1.30, 7.62); // menggantung di bawah header
+mirror.rotation.y = Math.PI; // menghadap sopir / kamera di belakang
+heroRig.add(mirror);
+const MIRROR_POS = new THREE.Vector3(-2.875, 1.30, 7.62);
+// Lampu interior kecil (v2): menerangi sisi bawah atap + dasbor supaya interior
+// tidak jadi massa gelap; hanya menyala saat interior (t 21-37)
+const cabinLight = new THREE.PointLight(0xfff2dd, 2.0, 4, 1.5);
+cabinLight.position.set(-2.9, 1.15, 6.3);
+heroRig.add(cabinLight);
+
+function eyeOpenness(t) {
+  // terbuka s/d 24 dtk ("Mata terbuka," 24.08), menutup 24-30, tertutup 30-33
+  // ("tiga sampai lima detik tanpa sadar" 29.16-31.28), membuka 33-36
+  if (t < 24) return 1;
+  if (t < 30) return 1 - smoothstep(24, 30, t);
+  if (t < 33) return 0;
+  return smoothstep(33, 36, t);
+}
+function updateDriver(t) {
+  const interior = t >= 21 && t <= 37;
+  driverGroup.visible = interior;
+  mirror.visible = interior;
+  cabinGroup.visible = interior;
+  cabinLight.visible = interior;
+  if (!interior) return;
+  const e = eyeOpenness(t);
+  drawMirrorEyes(e);
+  // toggle mata figur (tidak terlihat dari belakang, tapi konsisten)
+  if (driverParts.EyeOpen_L) driverParts.EyeOpen_L.visible = e > 0.4;
+  if (driverParts.EyeOpen_R) driverParts.EyeOpen_R.visible = e > 0.4;
+  if (driverParts.EyeClosed_L) driverParts.EyeClosed_L.visible = e <= 0.4;
+  if (driverParts.EyeClosed_R) driverParts.EyeClosed_R.visible = e <= 0.4;
+  // tangan mengendur: turun + badan sedikit merosot ke depan
+  const loose = smoothstep(18, 30, t) * (1 - smoothstep(33, 35, t));
+  driverGroup.rotation.x = 0.05 * loose;
+  if (driverParts.Hand_L && HAND_L0) driverParts.Hand_L.position.set(HAND_L0.x, HAND_L0.y - 0.04 * loose, HAND_L0.z);
+  if (driverParts.Hand_R && HAND_R0) driverParts.Hand_R.position.set(HAND_R0.x, HAND_R0.y - 0.04 * loose, HAND_R0.z);
+}
+
+// ================= OVERLAY 2D (gaya Aspal v6) =================
+const ov = document.getElementById('ov');
+const g = ov.getContext('2d');
+function rr(x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+function drawHeadline(lines, t0, t1, t) {
+  if (t < t0 || t > t1 || !lines.length) return;
+  const a = Math.min(1, (t1 - t) / 0.25);
+  g.save(); g.globalAlpha = a;
+  const y = 58, pad = 26, lh = 52;
+  g.font = '900 44px "IBM Plex Mono", monospace';
+  let maxw = 0; for (const L of lines) maxw = Math.max(maxw, g.measureText(L).width);
+  const w = maxw + pad * 2, h = lines.length * lh + 30;
+  g.fillStyle = 'rgba(8,14,24,0.82)'; rr(36, y, w, h, 14); g.fill();
+  g.fillStyle = '#f26b1d'; g.fillRect(36, y, 8, h);
+  g.fillStyle = '#f5f7fa'; g.textAlign = 'left'; g.textBaseline = 'top';
+  lines.forEach((L, i) => g.fillText(L, 36 + pad + 8, y + 16 + i * lh));
+  g.restore();
+}
+function drawBigNumbers(t) {
+  // S2: kartu angka besar "30" dan "88" — masing-masing muncul saat diucapkan
+  const t30 = wordTime('30'), t88 = wordTime('88');
+  const cards = [
+    { v: '30', label: 'KECELAKAAN · 10 HARI PERTAMA', t0: t30, y: 330 },
+    { v: '88', label: 'KECELAKAAN · 6 BULAN PERTAMA', t0: t88, y: 640 },
+  ];
+  for (const c of cards) {
+    if (t < c.t0 || t > 19.36) continue;
+    const a = Math.min(1, (t - c.t0) / 0.12, (19.36 - t) / 0.5); // fade-in 0.12 dtk: di t=18.2 kartu "88" (muncul 17.90) sudah opak penuh; jendela s/d akhir S2 (19.36)
+    g.save(); g.globalAlpha = a;
+    const w = 560, h = 250, x = (W - w) / 2;
+    g.fillStyle = '#080e18'; rr(x, c.y, w, h, 18); g.fill(); // OPAK PENUH (solid): rgba 0.94 membiarkan sedan hero tembus di kartu "88" (cacat v9)
+    g.strokeStyle = '#f26b1d'; g.lineWidth = 3; rr(x, c.y, w, h, 18); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 150px "IBM Plex Mono", monospace';
+    g.fillStyle = '#f26b1d'; g.fillText(c.v, W / 2, c.y + 92);
+    g.font = '700 26px "IBM Plex Mono", monospace';
+    g.fillStyle = '#f5f7fa'; g.fillText(c.label, W / 2, c.y + 208);
+    g.restore();
+  }
+}
+function drawCaptions(t) {
+  const cur = WORDS.filter(w => t >= w.t0 && t < w.t1);
+  const act = WORDS.filter(w => t >= w.t0 && t < w.t1 + 0.9).slice(-4);
+  if (!act.length) return;
+  const sceneIdx = SCENE_END.findIndex(e => t < e);
+  const sub = SUBS[sceneIdx < 0 ? 5 : sceneIdx];
+  g.save();
+  g.lineJoin = 'round'; g.lineCap = 'round'; // round join: strokeText miter default membuat duri/spike di sudut tajam huruf (terlihat di "KM 80," still 3b)
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  let fs = 40;
+  const measure = (f) => {
+    let tot = 0;
+    for (const w of act) {
+      const isCurW = cur.includes(w);
+      g.font = (isCurW ? '900 ' : '700 ') + (isCurW ? f + 6 : f) + 'px "IBM Plex Mono", monospace';
+      tot += g.measureText(w.w).width + 14;
+    }
+    return tot;
+  };
+  let total = measure(fs);
+  if (total > 672) { fs = Math.max(28, Math.floor(fs * 672 / total)); total = measure(fs); }
+  g.font = '700 ' + fs + 'px "IBM Plex Mono", monospace';
+  const slots = act.map(w => {
+    const isCurW = cur.includes(w);
+    g.font = (isCurW ? '900 ' : '700 ') + (isCurW ? fs + 6 : fs) + 'px "IBM Plex Mono", monospace';
+    return g.measureText(w.w).width + 14;
+  });
+  total = slots.reduce((a, v) => a + v, 0);
+  let x = W / 2 - total / 2;
+  x = Math.max(24, Math.min(x, W - 24 - total));
+  for (let i = 0; i < act.length; i++) {
+    const w = act[i];
+    const isCur = cur.includes(w);
+    const isKey = sub.keys.includes(w.w.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    g.font = (isCur ? '900 ' : '700 ') + (isCur ? fs + 6 : fs) + 'px "IBM Plex Mono", monospace';
+    const cx = x + slots[i] / 2, y = 990 + (isCur ? -3 : 0);
+    g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,0.85)';
+    g.strokeText(w.w, cx, y);
+    g.fillStyle = isKey ? '#f26b1d' : (isCur ? '#ffffff' : '#e8eef4');
+    g.fillText(w.w, cx, y);
+    x += slots[i];
+  }
+  g.restore();
+}
+function drawClosingText(t0, t1, t) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) / 0.3, (t1 - t) / 0.3);
+  g.save(); g.globalAlpha = a;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineCap = 'round'; // round join: strokeText miter default membuat duri/spike hitam di sudut tajam huruf (cacat v9: "JALAN PALING AMAN")
+  // Teks penutup di area LANGIT (y 300-430) — di y 520-660 ia menumpuk di atas
+  // kendaraan (cacat v6). Langit di t=60 bebas (tidak ada headline S6).
+  g.font = '900 44px "IBM Plex Mono", monospace';
+  g.lineWidth = 8; g.strokeStyle = 'rgba(0,0,0,0.85)';
+  g.strokeText('JALAN PALING AMAN', W / 2, 300);
+  g.fillStyle = '#ffd60a'; g.fillText('JALAN PALING AMAN', W / 2, 300);
+  g.font = '900 40px "IBM Plex Mono", monospace';
+  g.strokeText('JUSTRU PALING BERBAHAYA', W / 2, 365);
+  g.fillStyle = '#f26b1d'; g.fillText('JUSTRU PALING BERBAHAYA', W / 2, 365);
+  g.font = '700 26px "IBM Plex Mono", monospace';
+  g.lineWidth = 6; g.strokeText('Video apa yang mau kamu tonton selanjutnya?', W / 2, 430);
+  g.fillStyle = '#f5f7fa'; g.fillText('Video apa yang mau kamu tonton selanjutnya?', W / 2, 430);
+  g.restore();
+}
+// ---- DIP HITAM: menutup lintasan kamera masuk/keluar kabin ----
+// Digambar PERTAMA di overlay (tepat setelah clearRect) supaya 3D menghitam
+// saat kamera melintasi atap/bodi, tapi caption/headline/label tetap terbaca
+// di atasnya (narasi jalan terus: "Penyebabnya" 20.12, "tanpa rem" 37.14).
+// Masuk kabin 20-21 (puncak hitam 20.5), keluar kabin 36.5-37.5 (puncak 37).
+function dipAlpha(t) {
+  let a = 0;
+  if (t >= 20 && t <= 21) a = 1 - Math.abs(t - 20.5) / 0.5;
+  else if (t >= 36.5 && t <= 37.5) a = 1 - Math.abs(t - 37) / 0.5;
+  return Math.max(0, Math.min(1, a));
+}
+function drawDip(t) {
+  const a = dipAlpha(t);
+  if (a <= 0) return;
+  g.save(); g.globalAlpha = a; g.fillStyle = '#000'; g.fillRect(0, 0, WIDTH, HEIGHT); g.restore();
+}
+const V3 = new THREE.Vector3();
+function project(v) {
+  V3.copy(v).project(camera);
+  return { x: (V3.x * 0.5 + 0.5) * W, y: (-V3.y * 0.5 + 0.5) * H, behind: V3.z > 1 };
+}
+function drawLabel(text, v, t0, t1, t, dx = 90, dy = -46) {
+  if (t < t0 || t > t1) return;
+  const p = project(v); if (p.behind) return;
+  if (p.x < -100 || p.x > W + 100 || p.y < -100 || p.y > H + 100) return;
+  const a = Math.min(1, (t - t0) / 0.12, (t1 - t) / 0.25);
+  g.save(); g.globalAlpha = a;
+  g.font = '700 24px "IBM Plex Mono", monospace';
+  const lw = g.measureText(text).width + 26;
+  const tx = Math.max(16, Math.min(p.x + dx, W - 16 - lw));
+  const ty = Math.max(16, Math.min(p.y + dy, H - 16 - 38));
+  g.strokeStyle = '#ffd60a'; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(tx - 8, ty + 14); g.stroke();
+  g.fillStyle = '#ffd60a'; g.beginPath(); g.arc(p.x, p.y, 6, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(8,14,24,0.85)'; rr(tx, ty, lw, 38, 8); g.fill();
+  g.fillStyle = '#ffd60a'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillText(text, tx + 13, ty + 20);
+  g.restore();
+}
+
+// ================= RENDERFRAME =================
+const WIDTH = 720, HEIGHT = 1280, DUR = 64; // 64 dtk x 24 fps = 1536 frame
+function camPath(t) {
+  if (t <= CAM[0][0]) return CAM[0].slice(1);
+  for (let i = 0; i < CAM.length - 1; i++) {
+    const a = CAM[i], b = CAM[i + 1];
+    if (t >= a[0] && t <= b[0]) {
+      const u = smoothstep(a[0], b[0], t);
+      return [lerp(a[1], b[1], u), lerp(a[2], b[2], u), lerp(a[3], b[3], u), lerp(a[4], b[4], u), lerp(a[5], b[5], u), lerp(a[6], b[6], u)];
+    }
+  }
+  return CAM[CAM.length - 1].slice(1);
+}
+const LABEL_DIAG = new THREE.Vector3(6.4, 0.15, -21);
+const LABEL_CABLE = new THREE.Vector3(0, 0.76, -20);
+const LABEL_SIGN = new THREE.Vector3(-11.8, 2.6, -20);
+const LABEL_KM80 = new THREE.Vector3(-11.0, 1.15, -14);
+
+function renderFrame(t) {
+  t = Math.min(Math.max(t, 0), DUR);
+  updateVehicles(t);
+  updateDriver(t);
+  for (const sp of clouds) {
+    if (sp.userData.x0 === undefined) sp.userData.x0 = sp.position.x;
+    sp.position.x = ((sp.userData.x0 + t * 0.35 + 50) % 100) - 50;
+  }
+  const c = camPath(t);
+  const swayX = Math.sin(t * 0.5) * 0.05, swayY = Math.cos(t * 0.37) * 0.04;
+  // Kamera mengikuti hero/drifter selama pendekatan + interior + S4.
+  // Offset memakai posisi TAK-terbungkus (heroRaw-186 = heroZ-6 di jendela
+  // follow, tapi KONTINU melewati wrap) — blend halus di kedua tepi jendela.
+  const wFollow = smoothstep(18.5, 19.36, t) * (1 - smoothstep(45.12, 48.26, t));
+  const followDz = (heroRaw(t) - 186) * wFollow;
+  camera.position.set(c[0] + swayX, c[1] + swayY, c[2] + followDz);
+  camera.fov = fovAt(t);
+  camera.updateProjectionMatrix();
+  camera.lookAt(c[3], c[4], c[5] + followDz);
+  camera.updateMatrixWorld();
+  renderer.render(scene, camera);
+  // overlay 2D
+  g.clearRect(0, 0, WIDTH, HEIGHT);
+  drawDip(t);
+  const si = SCENE_END.findIndex(e => t < e); const s = si < 0 ? 5 : si;
+  if (SUBS[s].headline) drawHeadline(SUBS[s].headline, SUBS[s].hl ?? SUBS[s].t0, SUBS[s].hle ?? SUBS[s].t1, t);
+  if (s === 1) drawBigNumbers(t);
+  // label S3: mata di spion (label KM 80 dihapus — anchornya selalu di belakang
+  // kamera interior, tidak pernah tampil; patok KM 80 tetap ada sebagai prop)
+  drawLabel('MATA MENUTUP DI SPION', new THREE.Vector3(MIRROR_POS.x, MIRROR_POS.y, MIRROR_POS.z + followDz), wordTime('microsleep'), 36.5, t, 60, -110); // s/d kamera mulai keluar kabin (36.5)
+  // label S4: ban + rumble (jangkar = ban luar drifter & palang rumble itu sendiri)
+  const tirePos = new THREE.Vector3(drifterX(t) - 0.95, 0.35, drifterZ(t));
+  const rumblePos = new THREE.Vector3(-9.45, 0.06, drifterZ(t) + 1.0); // palang di depan ban (bukan di bawahnya, supaya tidak tertutup ban)
+  drawLabel('RUMBLE STRIP', rumblePos, wordTime('rumble'), 45.12, t, 60, -70);
+  drawLabel('GETARAN MEMBANGUNKAN SOPIR', tirePos, wordTime('mengguncang'), 45.12, t, -300, 80);
+  // label S5: tiga penangkal di objeknya sendiri (posisi pil disebar vertikal
+  // supaya tidak bertumpuk: diagonal atas, kabel bawah, rambu tengah-kiri)
+  drawLabel('GARIS DIAGONAL KUNING', LABEL_DIAG, wordTime('garis'), 55.34, t, -380, -130);
+  drawLabel('KABEL BAJA — MENAHAN MOBIL', LABEL_CABLE, wordTime('kabel'), 55.34, t, 70, 30);
+  drawLabel('REST AREA KM 102', LABEL_SIGN, wordTime('rest'), 55.34, t, 60, -40);
+  drawCaptions(t);
+  drawClosingText(57.5, 64, t);
+}
+window.renderFrame = renderFrame;
+window.WORDS = WORDS;
+window.SCENE_END = SCENE_END;
+window.__ready = true;
+</script>
+<audio id="nar" src="narasi-tol-cipali.mp3" preload="auto"></audio>
+<canvas id="rec" width="720" height="1280" style="display:none"></canvas>
+<script>
+(function(){
+  var infoScene=document.getElementById('infoScene'),
+      infoSentence=document.getElementById('infoSentence'),
+      infoTime=document.getElementById('infoTime'),
+      stage=document.getElementById('stage'),
+      grid=document.getElementById('sceneGrid'),
+      playAllBtn=document.getElementById('playAllBtn'),
+      btn=document.getElementById('recBtn'),
+      statusEl=document.getElementById('status'), dl=document.getElementById('dlBtn'),
+      audio=document.getElementById('nar'),
+      glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
+      recC=document.getElementById('rec'), rctx=recC.getContext('2d');
+  var DUR=64, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
+    var s=parseInt(q.get('scene'),10); if(s>=1&&s<=6) PARAM_SCENE=s-1;
+    var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
+  var SCENE_END=[12.04,19.36,38.72,45.12,55.34,63.50];
+  var SCENE_START=[0,12.04,19.36,38.72,45.12,55.34];
+  var SCENES=[
+    {title:'Hook — 116 km tanpa belokan', sent:'Tol Cipali ini 116 kilometer, hampir tanpa belokan. Jalan paling mulus di Jawa. Tapi justru di sinilah kecelakaan paling banyak. Kok bisa?'},
+    {title:'Angka — 30 & 88 kecelakaan', sent:'Sepuluh hari pertama setelah dibuka, 30 kecelakaan. Enam bulan pertama, 88.'},
+    {title:'Microsleep', sent:'Penyebabnya bukan jalan rusak. Otak sopir yang bosan. Mata terbuka, tapi otak tidur. Namanya microsleep — tiga sampai lima detik tanpa sadar, tanpa pengereman. Di KM 80, penyelidik menemukan mobil menabrak tanpa rem sama sekali.'},
+    {title:'Rumble strip', sent:'Begitu ban menyentuh bahu jalan, rumble strip mengguncang mobil. Getarannya yang membangunkan sopir.'},
+    {title:'3 penangkal', sent:'Makanya dipasang garis diagonal kuning yang bikin mata terus bergerak, pembatas kabel baja yang menahan mobil keluar jalur, dan rest area di sepanjang jalan.'},
+    {title:'Penutup', sent:'Jadi, jalan paling aman justru paling berbahaya kalau sopirnya lelah. Video apa yang mau kamu tonton selanjutnya?'}
+  ];
+  // Kalimat per kalimat dari WORDS (timing Whisper asli) — untuk bar info.
+  var SENTENCES=[];
+  try{
+    var cur=null;
+    (window.WORDS||[]).forEach(function(w){
+      if(!cur) cur={t0:w.t0,t1:w.t1,text:w.w};
+      else { cur.t1=w.t1; cur.text+=' '+w.w; }
+      if(/[.!?]$/.test(w.w)){ SENTENCES.push(cur); cur=null; }
+    });
+    if(cur) SENTENCES.push(cur);
+  }catch(e){}
+  function sentenceAt(t){
+    for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
+    return '';
+  }
+  function fmt(t){ var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+  SCENES.forEach(function(sc,i){
+    var b=document.createElement('button');
+    b.className='sceneBtn'; b.id='sceneBtn'+i;
+    b.innerHTML='<b>Adegan '+(i+1)+' · '+sc.title+'</b><span class="tm">'+fmt(SCENE_START[i])+'–'+fmt(SCENE_END[i])+' · '+(SCENE_END[i]-SCENE_START[i]).toFixed(1)+' dtk</span><span class="sent">'+sc.sent+'</span>';
+    b.onclick=function(){ if(recording) return; playScene(i); };
+    grid.appendChild(b);
+  });
+  // Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan — VP9
+  // software di HP hanya sanggup ~14,5 fps), lalu VP8, terakhir VP9.
+  // ?codec=vp8 / ?codec=vp9 memaksa codec tertentu (untuk tes).
+  function pickMime(){
+    var prefs = CODEC==='vp9'
+      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+      : CODEC==='vp8'
+      ? ['video/webm;codecs=vp8,opus','video/webm']
+      : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+         'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+    for(var i=0;i<prefs.length;i++){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+    }
+    return '';
+  }
+  function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
+  var actx=null, mediaDest=null, wakeLock=null, rec=null, chunks=[], recording=false,
+      endWall=0, lastRender=0, lastInfo=0, lastT=0, framesDrawn=0,
+      mode='idle', playEnd=DUR, playStartWall=0, rafRunning=false, lastMime='', lastScene=-1, warmed=false;
+
+  function rendererInfo(){
+    try{
+      var gl=glC.getContext('webgl2')||glC.getContext('webgl');
+      var ext=gl.getExtension('WEBGL_debug_renderer_info');
+      return ext? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    }catch(e){ return 'n/a'; }
+  }
+  var iv=setInterval(function(){
+    if(window.__ready){
+      clearInterval(iv);
+      warmup();
+    }
+  },200);
+
+  // Pemanasan: render 3 frame representatif (awal / interior / rumble) supaya
+  // shader terkompilasi SEBELUM REC ditekan — di HP ~instan, di SwiftShader
+  // beberapa detik. Preview akhir di t=0.
+  async function warmup(){
+    statusEl.textContent='Memuat scene Tol Cipali…';
+    for (const wt of [0, 21, 41]) {
+      window.renderFrame(wt);
+      rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+    window.renderFrame(0);
+    rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+    warmed=true;
+    statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
+    btn.disabled=false;
+    if(PARAM_SCENE>=0){ seekPreview(SCENE_START[PARAM_SCENE]); }
+    else if(PARAM_T>=0){ seekPreview(PARAM_T); }
+    else { updateInfo(0); }
+  }
+
+  function updateInfo(t){
+    var si=SCENE_END.findIndex(function(e){return t<e;}); if(si<0) si=5;
+    if(mode!=='idle') lastScene=si;
+    infoScene.textContent='Adegan '+(si+1)+' · '+SCENES[si].title;
+    var s=sentenceAt(t); if(s) infoSentence.textContent='“'+s+'”';
+    infoTime.textContent='t = '+t.toFixed(1)+' / '+DUR+' dtk';
+    for(var i=0;i<6;i++){ var b=document.getElementById('sceneBtn'+i); if(b) b.classList.toggle('active', i===lastScene); }
+  }
+  function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
+
+  // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
+  // Narasi 62,83 dtk, video 64 dtk: setelah audio habis, t jalan dari jam dinding.
+  // PENGAMAN JAM: t tidak boleh lebih dari wall-clock + 0,5 dtk. Di headless
+  // Chrome (tanpa output audio) jam audio bisa lari ~6x lebih cepat dari waktu
+  // nyata — tanpa pengaman ini rekaman berhenti prematur. Di HP asli jam audio
+  // = jam hardware (real-time) sehingga pengaman ini tidak pernah aktif.
+  function wallT(now){ return (now-playStartWall)/1000; }
+  audio.addEventListener('ended', function(){ if(!endWall) endWall=performance.now(); });
+  function audioTime(now){
+    if(audio.ended && endWall) return Math.min(audio.duration + (now-endWall)/1000, DUR);
+    return Math.min(audio.currentTime, DUR);
+  }
+  async function lockWake(){
+    try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='visible' && recording && !wakeLock) lockWake();
+  });
+
+  function stopPlayback(){ mode='idle'; try{ audio.pause(); }catch(e){} }
+  function playFrom(t0, end, newMode){
+    if(recording) return;
+    stopPlayback();
+    endWall=0;
+    try{ audio.currentTime=t0; }catch(e){}
+    mode=newMode; playEnd=end; playStartWall=performance.now();
+    lastRender=0; lastInfo=0;
+    var p=audio.play();
+    if(p && p.catch) p.catch(function(e){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; mode='idle'; });
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+    updateInfo(t0);
+    try{ stage.scrollIntoView({block:'start'}); }catch(e){}
+  }
+  function playScene(i){ playFrom(SCENE_START[i], SCENE_END[i], 'scene'); }
+  function playAll(){ playFrom(0, DUR, 'all'); }
+  playAllBtn.onclick=function(){ playAll(); };
+
+  function tick(now){
+    if(mode==='idle' && !recording){ rafRunning=false; return; }
+    var t=Math.min(audioTime(now), wallT(now)+0.5);
+    lastT=t;
+    var endT=recording?DUR:playEnd;
+    if(t>=endT){
+      if(recording){ recording=false; mode='idle'; audio.pause(); try{ rec.stop(); }catch(e){} }
+      else { window.renderFrame(Math.min(endT,DUR)); updateInfo(Math.min(endT,DUR)); mode='idle'; audio.pause(); }
+      rafRunning=false; return;
+    }
+    if(now-lastRender>=33){ // render ~30 fps cukup untuk capture 24 fps
+      lastRender=now;
+      window.renderFrame(t);
+      if(recording){ rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0); framesDrawn++; }
+    }
+    if(now-lastInfo>150){
+      lastInfo=now; updateInfo(t);
+      if(recording){ statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(lastMime); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  btn.onclick=async function(){
+    if(recording) return;
+    stopPlayback();
+    btn.disabled=true; btn.style.display='none';
+    dl.style.display='none';
+    statusEl.textContent='Menyiapkan perekam…';
+    try{ await lockWake(); }catch(e){}
+    try{ await document.documentElement.requestFullscreen(); }catch(e){}
+    try{
+      if(!actx){
+        actx=new (window.AudioContext||window.webkitAudioContext)();
+        var src=actx.createMediaElementSource(audio);
+        mediaDest=actx.createMediaStreamDestination();
+        src.connect(mediaDest);
+        src.connect(actx.destination);
+      }
+      await actx.resume();
+    }catch(e){ statusEl.textContent='Audio gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    var vStream=recC.captureStream(24);
+    var stream=new MediaStream(vStream.getVideoTracks().concat(mediaDest.stream.getAudioTracks()));
+    var mime=pickMime();
+    if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
+    chunks=[];
+    try{
+      var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
+    }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    lastMime=mime;
+    window.__recDebug={mime:mime,actxState:function(){return actx?actx.state:'none';},
+      tracks:function(){return stream.getTracks().map(function(t){return t.kind+':'+t.readyState+(t.muted?':muted':'');});},
+      chunks:function(){return chunks.length;}, recState:function(){return rec?rec.state:'none';},
+      audioT:function(){return audio.currentTime;}, sceneT:function(){return lastT;},
+      frames:function(){return framesDrawn;}, warmed:function(){return warmed;}, errors:[],
+      grab: async function(){
+        try{
+          const t = stream.getVideoTracks()[0];
+          const bmp = await new ImageCapture(t).grabFrame();
+          return bmp.width+'x'+bmp.height;
+        }catch(e){ return 'ERR:'+e.message; }
+      }};
+    rec.onerror=function(ev){ window.__recDebug.errors.push(String((ev.error&&ev.error.name)||ev.error||'unknown')); };
+    rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop=function(){
+      console.log('[rekam] onstop chunks='+chunks.length);
+      var isMp4 = mime.indexOf('mp4')>=0;
+      var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
+      var url=URL.createObjectURL(blob);
+      dl.href=url; dl.download='tol-cipali-rekam-hp.'+(isMp4?'mp4':'webm');
+      dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+      dl.style.display='inline-block';
+      statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
+      infoScene.textContent='Rekaman selesai.';
+      btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
+      document.body.classList.remove('recording');
+      if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+      if(document.fullscreenElement){ try{document.exitFullscreen();}catch(e){} }
+    };
+    document.body.classList.add('recording');
+    audio.currentTime=0; endWall=0;
+    try{ await audio.play(); }catch(e){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; }
+    recording=true;
+    mode='rec';
+    playStartWall=performance.now();
+    rec.start(1000);
+    console.log('[rekam] mulai mime='+mime);
+    infoScene.textContent='● MEREKAM — jangan keluar dari halaman ini';
+    infoSentence.textContent='Codec: '+codecLabel(mime);
+    infoTime.textContent='t = 0,0 / '+DUR+' dtk';
+    lastRender=0; lastInfo=0;
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+  };
+
+  window.__sceneDebug={
+    scene:function(){ var si=SCENE_END.findIndex(function(e){return lastT<e;}); return si<0?5:si; },
+    t:function(){ return lastT; },
+    mode:function(){ return mode; },
+    playScene:playScene, playAll:playAll,
+    info:function(){ return infoScene.textContent+' | '+infoSentence.textContent+' | '+infoTime.textContent; },
+    audioT:function(){ return audio.currentTime; },
+    warmed:function(){ return warmed; },
+    sentences:function(){ return SENTENCES.length; }
+  };
+})();
+</script>
+</body></html>
+</body></html>
