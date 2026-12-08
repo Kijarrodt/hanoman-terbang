@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Siliwangi — Render di HP</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+html,body{margin:0;padding:0;background:#000;overflow:hidden;font-family:system-ui,sans-serif}
+#stage canvas,#ov{position:absolute;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25vh);height:auto}
+#ov{pointer-events:none}
+#hud{position:fixed;left:0;top:0;right:0;z-index:10;background:rgba(0,0,0,.85);color:#fff;font:15px/1.55 monospace;padding:8px 12px;white-space:pre-wrap}
+#hud b{font-size:22px;color:#ffd60a}
+#hud .ok{color:#3ddc84;font-weight:700}
+#hud .bad{color:#ff6b5e;font-weight:700}
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(0,0,0,.88);padding:10px 12px 14px;text-align:center}
+#panel .row{margin-top:8px}
+button{font-size:18px;font-weight:700;padding:12px 20px;border:0;border-radius:10px;margin:2px 4px}
+#fpsBtn{background:#f26b1d;color:#fff}
+#recBtn{background:#c00;color:#fff}
+#recBtn:disabled,#fpsBtn:disabled{opacity:.45}
+.ssBtn{background:#333;color:#fff;font-size:15px;padding:8px 14px}
+.ssBtn.on{background:#ffd60a;color:#000}
+#dlBtn{display:none;background:#3ddc84;color:#000}
+#prog{height:8px;background:#333;border-radius:4px;margin:10px 4px 0;overflow:hidden;display:none}
+#prog i{display:block;height:100%;width:0;background:#ffd60a}
+#note{color:#bbb;font-size:13px;margin-top:8px}
+</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.min.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script>
+// Tampilan yang disetujui: tilt=1 & ss=2. Bila URL dibuka tanpa parameter,
+// tambahkan sekali lalu muat ulang (tanpa ini main.js jalan tanpa tilt).
+(function(){
+  var q = new URLSearchParams(location.search);
+  if (!q.has('tilt') || !q.has('ss')) {
+    q.set('tilt','1'); q.set('ss','2');
+    location.replace(location.pathname + '?' + q.toString());
+  }
+})();
+</script>
+</head><body>
+<div id="stage"></div>
+<canvas id="ov" width="720" height="1280"></canvas>
+<div id="hud">Memuat scene Siliwangi (sprite pixel + diorama 3D)&hellip;</div>
+<div id="panel">
+  <div class="row">
+    <button id="fpsBtn" disabled>&#9654; MULAI TES FPS</button>
+    <button id="recBtn" disabled>&#9679; REC 67 dtk</button>
+  </div>
+  <div class="row">
+    <span style="color:#fff;font-size:14px">Kualitas render (ss):</span>
+    <button class="ssBtn" id="ss1">ss=1 (cepat)</button>
+    <button class="ssBtn" id="ss2">ss=2 (disetujui)</button>
+  </div>
+  <div id="prog"><i></i></div>
+  <div class="row"><a id="dlBtn" href="#" download="siliwangi-hd2d-v2-hp.webm"><button style="background:#3ddc84;color:#000">&#11015; UNDUH VIDEO HASIL REKAM</button></a></div>
+  <div id="note">Rekam pakai Chrome di HP, WiFi, layar jangan sampai mati selama REC.<br>Video yang terekam = gambar + narasi + foley, tanpa tombol/HUD.</div>
+</div>
+<audio id="mix" src="mix.mp3" preload="auto"></audio>
+<script type="module" src="main.js"></script>
+<script>
+(function(){
+  var DUR = 67.37;
+  var hud = document.getElementById('hud'),
+      fpsBtn = document.getElementById('fpsBtn'),
+      recBtn = document.getElementById('recBtn'),
+      prog = document.getElementById('prog'),
+      progBar = prog.querySelector('i'),
+      dlBtn = document.getElementById('dlBtn'),
+      audio = document.getElementById('mix');
+  var glCanvas = null, ovCanvas = document.getElementById('ov');
+  var comp = document.createElement('canvas'); comp.width = 720; comp.height = 1280;
+  var compCtx = comp.getContext('2d');
+  var mode = null, rafId = null;
+
+  function gpuInfo(){
+    try{
+      var c = glCanvas || document.querySelector('#stage canvas');
+      var gl = c.getContext('webgl2') || c.getContext('webgl');
+      var ext = gl.getExtension('WEBGL_debug_renderer_info');
+      return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    }catch(e){ return 'n/a'; }
+  }
+  function hudLine(extra){
+    hud.innerHTML = 'Scene siap. GPU: ' + gpuInfo() + '\n' + (extra || 'Tes FPS dulu, baru REC.');
+  }
+
+  // Tandai tombol ss yang aktif sesuai URL
+  var q = new URLSearchParams(location.search);
+  document.getElementById('ss' + (q.get('ss') || '2')).classList.add('on');
+  function goSS(v){
+    var nq = new URLSearchParams(location.search);
+    nq.set('tilt','1'); nq.set('ss', String(v));
+    location.href = location.pathname + '?' + nq.toString();
+  }
+  document.getElementById('ss1').onclick = function(){ goSS(1); };
+  document.getElementById('ss2').onclick = function(){ goSS(2); };
+
+  // Tunggu scene siap (main.js set window.READY setelah font overlay termuat)
+  var iv = setInterval(function(){
+    if (window.READY && window.render) {
+      clearInterval(iv);
+      DUR = window.DUR || DUR;
+      glCanvas = document.querySelector('#stage canvas');
+      hudLine();
+      fpsBtn.disabled = false;
+      recBtn.disabled = false;
+    }
+  }, 200);
+  setTimeout(function(){
+    if (!window.READY) hud.textContent = 'Scene belum siap setelah 30 dtk — cek koneksi/WiFi lalu muat ulang halaman.';
+  }, 30000);
+
+  function stopLoop(){ if (rafId) cancelAnimationFrame(rafId); rafId = null; mode = null; }
+
+  // ---------- MODE TES FPS: 15 detik, t berputar 0..DUR ----------
+  fpsBtn.onclick = function(){
+    stopLoop();
+    mode = 'fps';
+    fpsBtn.disabled = true; recBtn.disabled = true; dlBtn.style.display = 'none';
+    var t0 = performance.now(), frames = 0;
+    var lastHud = 0;
+    function loop(now){
+      var el = (now - t0) / 1000;
+      if (el >= 15) { // selesai: putusan (ms/frame = waktu dinding, konsisten dengan FPS)
+        var avgFps = frames / 15, avgMs = 15000 / Math.max(1, frames);
+        stopLoop();
+        fpsBtn.disabled = false; recBtn.disabled = false;
+        hud.innerHTML =
+          'TES FPS (15 dtk) — FPS rata-rata: <b>' + avgFps.toFixed(1) + '</b>' +
+          ' &nbsp;|&nbsp; waktu/frame: <b>' + avgMs.toFixed(1) + ' ms</b><br>' +
+          'GPU: ' + gpuInfo() + '<br>' +
+          (avgFps >= 24
+            ? '<span class="ok">&#9989; LOLOS &mdash; &ge;24 FPS, bisa REC real-time di HP ini.</span>'
+            : '<span class="bad">&#9888;&#65039; DI BAWAH 24 FPS &mdash; REC akan patah-patah; coba ss=1, atau pakai capture frame-per-frame.</span>');
+        return;
+      }
+      var t = el % DUR;
+      window.render(t);
+      frames++;
+      if (now - lastHud >= 500) {
+        lastHud = now;
+        var cur = frames / el;
+        hud.innerHTML = 'TES FPS berjalan&hellip; ' + el.toFixed(0) + '/15 dtk<br>' +
+          'FPS saat ini: <b>' + cur.toFixed(1) + '</b> &nbsp;|&nbsp; waktu/frame: <b>' + (el * 1000 / Math.max(1, frames)).toFixed(1) + ' ms</b><br>' +
+          'GPU: ' + gpuInfo();
+      }
+      rafId = requestAnimationFrame(loop);
+    }
+    rafId = requestAnimationFrame(loop);
+  };
+
+  // ---------- MODE REC: t mengikuti jam audio, 0..DUR, canvas+audio direkam ----------
+  recBtn.onclick = function(){
+    if (!window.MediaRecorder) { hud.textContent = 'Browser HP ini tidak mendukung MediaRecorder — pakai Chrome terbaru.'; return; }
+    stopLoop();
+    mode = 'rec';
+    fpsBtn.disabled = true; recBtn.disabled = true; dlBtn.style.display = 'none';
+    prog.style.display = 'block'; progBar.style.width = '0%';
+    hud.textContent = 'Menyiapkan rekaman&hellip;';
+
+    var actx = new (window.AudioContext || window.webkitAudioContext)();
+    var src = actx.createMediaElementSource(audio);
+    var dest = actx.createMediaStreamDestination();
+    src.connect(actx.destination); // dengar di speaker HP
+    src.connect(dest);             // masuk ke rekaman
+    var stream = comp.captureStream(60);
+    dest.stream.getAudioTracks().forEach(function(tr){ stream.addTrack(tr); });
+    var mime = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+      .find(function(m){ try { return MediaRecorder.isTypeSupported(m); } catch(e){ return false; } }) || '';
+    var rec, chunks = [];
+    try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : { videoBitsPerSecond: 8000000 }); }
+    catch(e){ hud.textContent = 'MediaRecorder gagal dibuat: ' + e.message; fpsBtn.disabled = false; recBtn.disabled = false; return; }
+    rec.ondataavailable = function(ev){ if (ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop = function(){
+      var blob = new Blob(chunks, { type: rec.mimeType || 'video/webm' });
+      var url = URL.createObjectURL(blob);
+      dlBtn.href = url; dlBtn.style.display = 'inline';
+      prog.style.display = 'none';
+      hud.innerHTML = '&#9989; REC selesai — ' + (blob.size / 1048576).toFixed(1) + ' MB, ' + DUR.toFixed(1) + ' dtk.<br>' +
+        'Tekan UNDUH VIDEO HASIL REKAM, lalu kirim file-nya ke Muse untuk QA.<br>GPU: ' + gpuInfo();
+      fpsBtn.disabled = false; recBtn.disabled = false;
+    };
+
+    var t0ctx = null, lastHud = 0;
+    function loop(){
+      var t = actx.currentTime - t0ctx;
+      if (t >= DUR) { // selesai
+        stopLoop();
+        try { rec.stop(); } catch(e){}
+        try { audio.pause(); } catch(e){}
+        return;
+      }
+      window.render(t);
+      compCtx.drawImage(glCanvas, 0, 0, 720, 1280);
+      compCtx.drawImage(ovCanvas, 0, 0, 720, 1280);
+      var now = performance.now();
+      if (now - lastHud >= 500) {
+        lastHud = now;
+        progBar.style.width = (t / DUR * 100).toFixed(1) + '%';
+        hud.innerHTML = '&#9679; MEREKAM&hellip; t = <b>' + t.toFixed(1) + '</b> / ' + DUR.toFixed(1) + ' dtk (' + (t / DUR * 100).toFixed(0) + '%)<br>' +
+          'Jangan kunci layar / pindah aplikasi.<br>GPU: ' + gpuInfo();
+      }
+      rafId = requestAnimationFrame(loop);
+    }
+    audio.currentTime = 0;
+    audio.onplaying = function(){
+      if (t0ctx !== null) return; // sekali saja
+      t0ctx = actx.currentTime;
+      try { rec.start(1000); } catch(e){}
+      rafId = requestAnimationFrame(loop);
+    };
+    audio.onerror = function(){
+      hud.textContent = 'Audio mix.mp3 gagal dimuat — cek WiFi lalu muat ulang halaman.';
+      fpsBtn.disabled = false; recBtn.disabled = false;
+    };
+    actx.resume().then(function(){ audio.play().catch(function(e){
+      hud.textContent = 'Audio tidak bisa diputar: ' + e.message;
+      fpsBtn.disabled = false; recBtn.disabled = false;
+    }); });
+  };
+})();
+</script>
+</body></html>
