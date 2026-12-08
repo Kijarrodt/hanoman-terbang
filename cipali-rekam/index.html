@@ -914,6 +914,22 @@ window.__ready = true;
       recC=document.getElementById('rec'), rctx=recC.getContext('2d');
   var DUR=64, CODEC='';
   try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||''; }catch(e){}
+  // Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan — VP9
+  // software di HP hanya sanggup ~14,5 fps), lalu VP8, terakhir VP9.
+  // ?codec=vp8 / ?codec=vp9 memaksa codec tertentu (untuk tes).
+  function pickMime(){
+    var prefs = CODEC==='vp9'
+      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+      : CODEC==='vp8'
+      ? ['video/webm;codecs=vp8,opus','video/webm']
+      : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+         'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+    for(var i=0;i<prefs.length;i++){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+    }
+    return '';
+  }
+  function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
   var actx=null, mediaDest=null, wakeLock=null, rec=null, chunks=[], recording=false,
       endWall=0, lastRender=0, lastStatus=0, lastT=0, framesDrawn=0;
 
@@ -947,7 +963,7 @@ window.__ready = true;
     window.renderFrame(0);
     rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
     warmed=true;
-    statusEl.textContent='Cas HP dulu, jangan kunci layar saat merekam. Durasi '+DUR+' detik.';
+    statusEl.textContent='Cas HP dulu, jangan kunci layar saat merekam. Durasi '+DUR+' detik. Codec: '+codecLabel(pickMime())+'.';
     btn.disabled=false;
   }
 
@@ -990,17 +1006,12 @@ window.__ready = true;
     }catch(e){ statusEl.textContent='Audio gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
     var vStream=recC.captureStream(24);
     var stream=new MediaStream(vStream.getVideoTracks().concat(mediaDest.stream.getAudioTracks()));
-    var mime='';
-    var prefs = CODEC==='vp8'
-      ? ['video/webm;codecs=vp8,opus','video/webm']
-      : ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
-    for(const m of prefs){
-      if(window.MediaRecorder && MediaRecorder.isTypeSupported(m)){ mime=m; break; }
-    }
+    var mime=pickMime();
     if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
     chunks=[];
     try{
-      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000});
+      var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
     }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
     window.__recDebug={mime:mime,actxState:function(){return actx?actx.state:'none';},
       tracks:function(){return stream.getTracks().map(function(t){return t.kind+':'+t.readyState+(t.muted?':muted':'');});},
@@ -1018,10 +1029,13 @@ window.__ready = true;
     rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
     rec.onstop=function(){
       console.log('[rekam] onstop chunks='+chunks.length);
-      var blob=new Blob(chunks,{type:'video/webm'});
+      var isMp4 = mime.indexOf('mp4')>=0;
+      var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
       var url=URL.createObjectURL(blob);
-      dl.href=url; dl.style.display='inline-block';
-      statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Tekan UNDUH VIDEO.';
+      dl.href=url; dl.download='tol-cipali-rekam-hp.'+(isMp4?'mp4':'webm');
+      dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+      dl.style.display='inline-block';
+      statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
       hud.textContent='Rekaman selesai.';
       btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
       if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
@@ -1033,7 +1047,7 @@ window.__ready = true;
     recStartWall=performance.now();
     rec.start(1000);
     console.log('[rekam] mulai mime='+mime);
-    hud.innerHTML='<b style="color:#ff5252">MEREKAM</b> — jangan keluar dari halaman ini';
+    hud.innerHTML='<b style="color:#ff5252">MEREKAM</b> — jangan keluar dari halaman ini<br>Codec: '+codecLabel(mime);
     lastRender=0; lastStatus=0;
     function loop(now){
       if(!recording) return;
@@ -1055,7 +1069,7 @@ window.__ready = true;
       }
       if(now-lastStatus>500){
         lastStatus=now;
-        statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik';
+        statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(mime);
       }
       requestAnimationFrame(loop);
     }
