@@ -996,7 +996,7 @@ window.__ready = true;
   function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
   var actx=null, mediaDest=null, wakeLock=null, rec=null, chunks=[], recording=false,
       endWall=0, lastRender=0, lastInfo=0, lastT=0, framesDrawn=0,
-      mode='idle', playEnd=DUR, playStartWall=0, rafRunning=false, lastMime='', lastScene=-1, warmed=false;
+      mode='idle', playEnd=DUR, playStartWall=0, playT0=0, rafRunning=false, lastMime='', lastScene=-1, warmed=false;
 
   function rendererInfo(){
     try{
@@ -1045,7 +1045,9 @@ window.__ready = true;
 
   // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
   // Narasi 62,83 dtk, video 64 dtk: setelah audio habis, t jalan dari jam dinding.
-  // PENGAMAN JAM: t tidak boleh lebih dari wall-clock + 0,5 dtk. Di headless
+  // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
+  // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
+  // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
   // Chrome (tanpa output audio) jam audio bisa lari ~6x lebih cepat dari waktu
   // nyata — tanpa pengaman ini rekaman berhenti prematur. Di HP asli jam audio
   // = jam hardware (real-time) sehingga pengaman ini tidak pernah aktif.
@@ -1055,6 +1057,22 @@ window.__ready = true;
     if(audio.ended && endWall) return Math.min(audio.duration + (now-endWall)/1000, DUR);
     return Math.min(audio.currentTime, DUR);
   }
+  // Seek yang tahan banting: currentTime yang dipasang SEBELUM metadata
+  // termuat diabaikan diam-diam oleh browser — tunggu metadata dulu, lalu
+  // pasang, lalu verifikasi; bila meleset, pasang ulang sekali.
+  async function seekAudio(t0){
+    if(audio.readyState<1){
+      await new Promise(function(res){
+        var done=false;
+        function fin(){ if(!done){ done=true; res(); } }
+        try{ audio.addEventListener('loadedmetadata', fin, {once:true}); }catch(e){}
+        setTimeout(fin, 3000);
+      });
+    }
+    try{ audio.currentTime=t0; }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 120); });
+    try{ if(Math.abs(audio.currentTime-t0)>0.5) audio.currentTime=t0; }catch(e){}
+  }
   async function lockWake(){
     try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
   }
@@ -1063,12 +1081,12 @@ window.__ready = true;
   });
 
   function stopPlayback(){ mode='idle'; try{ audio.pause(); }catch(e){} }
-  function playFrom(t0, end, newMode){
+  async function playFrom(t0, end, newMode){
     if(recording) return;
     stopPlayback();
     endWall=0;
-    try{ audio.currentTime=t0; }catch(e){}
-    mode=newMode; playEnd=end; playStartWall=performance.now();
+    await seekAudio(t0);
+    mode=newMode; playEnd=end; playT0=t0; playStartWall=performance.now();
     lastRender=0; lastInfo=0;
     var p=audio.play();
     if(p && p.catch) p.catch(function(e){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; mode='idle'; });
@@ -1082,7 +1100,7 @@ window.__ready = true;
 
   function tick(now){
     if(mode==='idle' && !recording){ rafRunning=false; return; }
-    var t=Math.min(audioTime(now), wallT(now)+0.5);
+    var t=Math.min(audioTime(now), playT0 + wallT(now)+0.5);
     lastT=t;
     var endT=recording?DUR:playEnd;
     if(t>=endT){
@@ -1164,6 +1182,7 @@ window.__ready = true;
     try{ await audio.play(); }catch(e){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; }
     recording=true;
     mode='rec';
+    playT0=0;
     playStartWall=performance.now();
     rec.start(1000);
     console.log('[rekam] mulai mime='+mime);
