@@ -26,11 +26,11 @@ body.recording #info,body.recording #panel{display:none}
 body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
 </style>
 </head><body>
-<div id="info"><div id="infoScene">Rem Cakram — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 122 dtk</div></div>
+<div id="info"><div id="infoScene">Rem Cakram — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 129 dtk</div></div>
 <div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
 <div id="panel">
 <div id="sceneGrid"></div>
-<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (122 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (129 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
 <div id="status"></div>
 <a id="dlBtn" style="display:none" download="tol-rem-cakram-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
 </div>
@@ -48,302 +48,333 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // panel bodi + firewall + detail bodi jadi GHOST semi-transparan (opacity
 // ~0.30) supaya rakitan rem di dalamnya terlihat MENEMBUS bodi; rakitan rem
 // sendiri TETAP solid. depthWrite:false supaya ghost tidak menutupi rem.
+// PERBAIKAN 9 Des siang (koreksi Kartika: "remnya tidak di atas piringan,
+// tapi di sisi"): kaliper dipindah dari jam 12 (atas) ke jam 9 (sisi kiri
+// piringan, posisi trailing — umum di mobil asli) dengan rotasi +90° seputar
+// sumbu roda (Z). BUKAN jam 3: belah utuh memotong x>0, jadi kaliper di jam 3
+// akan terpotong habis saat belah (atau menggenggam udara bila clip dilepas);
+// di jam 9 kaliper menggenggam piringan yang utuh dan terlihat di semua adegan.
 // Naskah 8 adegan, 255 kata, 121.17 dtk (kanon: ~/workspace/konten-fb/draf-rabu-9-des-rem-cakram.md).
 // Visual: SATU rakitan rem TERBELAH UTUH (penampang penuh, keadaan terakit) —
 // kamera masuk ke penampang saat tiap bagian dibahas. BUKAN exploded, BUKAN diagram.
 // ATURAN KERAS: frasa terlarang (yang dihapus Kartika 8 Des) TIDAK BOLEH muncul
 // di mana pun (naskah/label/subtitle).
-// Adegan (batas klip = titik tengah jeda hening): S1 0-6.16, S2 6.16-23.82,
-// S3 23.82-39.08, S4 39.08-51.37, S5 51.37-66.14, S6 66.14-83.74,
-// S7 83.74-110.97, S8 110.97-122. DUR=122.
-// WORDS = timestamp kata Whisper ASLI (narasi Kore, take 9 Des 2026,
-// 255/255 kata terverifikasi; S8 diperlambat +1.5 dtk jeda).
+// Adegan (batas klip = titik tengah jeda hening): S1 0-7.01, S2 7.01-24.71,
+// S3 24.71-40.26, S4 40.26-53.71, S5 53.71-67.86, S6 67.86-84.43,
+// S7 84.43-117.77, S8 117.77-129. DUR=129.
+// WORDS = timestamp kata Whisper ASLI (narasi Kore, take v2 9 Des 2026,
+// 279/279 kata terverifikasi; S4 fixed + CTA tengah + Tulis di komentar;
+// S1/S4 diperlambat, S8 +0.7 dtk jeda sebelum Tulis).
 
 // ---- Naskah -> WORDS (proporsional per adegan, placeholder) ----
 const SCENE_WORDS = [
-  { t0: 0, t1: 6.16, words: 'Bagaimana piringan kecil ini menghentikan mobil 1 ton yang melaju 100 kilometer per jam?'.split(' ') },
-  { t0: 6.16, t1: 23.82, words: 'Ini piringannya — cuma selebar piring makan. Di dalamnya bukan besi pejal: dua cakram yang disatukan 36 sirip. Saat berputar, sirip itu menyedot udara dingin dan membuang panas ke tepi. Sekali rem keras, permukaannya bisa sepanas ratusan derajat.'.split(' ') },
-  { t0: 23.82, t1: 39.08, words: 'Yang menjepitnya dua kampas — satu di tiap sisi. Kampas ini bukan besi, tapi bahan gesek yang sengaja dibuat cepat aus, supaya piringannya yang awet. Dua sisi supaya jepitannya seimbang: kalau cuma satu sisi, piringan bengkok.'.split(' ') },
-  { t0: 39.08, t1: 51.37, words: 'Yang menjepitnya kaliper ini. Minyak rem mendorong piston — piston menekan kampas dalam ke piringan. Kalipernya ikut meluncur, dan jari-jarinya menarik kampas luar dengan gaya yang sama besar.'.split(' ') },
-  { t0: 51.37, t1: 66.14, words: 'Tenaga itu datang lewat selang ini — isinya minyak rem. Minyak hampir tidak bisa dimampatkan, jadi tekanan dari pedal sampai ke kaliper tanpa berkurang sedikit pun. Selangnya lentur, supaya ikut bergerak saat roda naik-turun.'.split(' ') },
-  { t0: 66.14, t1: 83.74, words: 'Semuanya bermula di sini — master cylinder. Pedal itu tuas: injakanmu dilipatgandakan empat kali, ditambah booster, lalu menekan piston kecil. Piston kecil itu yang mengubah injakan jadi tekanan — dan tekanan itu yang bekerja di semua roda sekaligus.'.split(' ') },
-  { t0: 83.74, t1: 110.97, words: 'Begitu rantai lengkapnya: injakan 220 newton berubah jadi jepitan 17.750 newton — 81 kali lipat. Gesekan itu mengubah gerak jadi panas, dan panasnya dibuang sirip secepat ia dibuat. Hasilnya: mobil 1 ton berhenti dari 100 kilometer per jam dalam sekitar 35 meter. Rem tromol kalah di sini: tertutup, panasnya terperangkap, remnya ngempos.'.split(' ') },
-  { t0: 110.97, t1: 122, words: 'Jadi, yang menghentikan mobil bukan remnya yang kuat — tapi panas yang dibuang secepat ia dibuat. Video apa yang mau kamu tonton selanjutnya?'.split(' ') },
+  { t0: 0, t1: 7.01, words: 'Bagaimana piringan kecil ini menghentikan mobil 1 ton yang melaju 100 kilometer per jam?'.split(' ') },
+  { t0: 7.01, t1: 24.71, words: 'Ini piringannya — cuma selebar piring makan. Di dalamnya bukan besi pejal: dua cakram yang disatukan 36 sirip. Saat berputar, sirip itu menyedot udara dingin dan membuang panas ke tepi. Sekali rem keras, permukaannya bisa sepanas ratusan derajat.'.split(' ') },
+  { t0: 24.71, t1: 40.26, words: 'Yang menjepitnya dua kampas — satu di tiap sisi. Kampas ini bukan besi, tapi bahan gesek yang sengaja dibuat cepat aus, supaya piringannya yang awet. Dua sisi supaya jepitannya seimbang: kalau cuma satu sisi, piringan bengkok.'.split(' ') },
+  { t0: 40.26, t1: 53.71, words: 'Yang menjepitnya kaliper ini. Kalipernya dibaut kaku ke knuckle — tidak bergeser. Minyak rem mendorong piston di dua sisi sekaligus, dan kedua kampas menjepit piringan dengan gaya yang sama besar.'.split(' ') },
+  { t0: 53.71, t1: 67.86, words: 'Tenaga itu datang lewat selang ini — isinya minyak rem. Minyak hampir tidak bisa dimampatkan, jadi tekanan dari pedal sampai ke kaliper tanpa berkurang sedikit pun. Selangnya lentur, supaya ikut bergerak saat roda naik-turun.'.split(' ') },
+  { t0: 67.86, t1: 84.43, words: 'Semuanya bermula di sini — master cylinder. Pedal itu tuas: injakanmu dilipatgandakan empat kali, ditambah booster, lalu menekan piston kecil. Piston kecil itu yang mengubah injakan jadi tekanan — dan tekanan itu yang bekerja di semua roda sekaligus.'.split(' ') },
+  { t0: 84.43, t1: 117.77, words: 'Begitu rantai lengkapnya: injakan 220 newton berubah jadi jepitan 17.750 newton — 81 kali lipat. Kalau angka ini bikin kamu kaget, tekan suka, bagikan ke temanmu, dan ikuti — masih banyak yang mau kita bongkar. Gesekan itu mengubah gerak jadi panas, dan panasnya dibuang sirip secepat ia dibuat. Hasilnya: mobil 1 ton berhenti dari 100 kilometer per jam dalam sekitar 35 meter. Rem tromol kalah di sini: tertutup, panasnya terperangkap, remnya ngempos.'.split(' ') },
+  { t0: 117.77, t1: 129, words: 'Jadi, yang menghentikan mobil bukan remnya yang kuat — tapi panas yang dibuang secepat ia dibuat. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'.split(' ') },
 ];
 const WORDS = [
-  { w: 'Bagaimana', t0: 0.00, t1: 0.78 },
-  { w: 'piringan', t0: 0.78, t1: 1.20 },
-  { w: 'kecil', t0: 1.20, t1: 1.58 },
-  { w: 'ini', t0: 1.58, t1: 1.90 },
-  { w: 'menghentikan', t0: 1.90, t1: 2.46 },
-  { w: 'mobil', t0: 2.46, t1: 2.82 },
-  { w: '1', t0: 2.82, t1: 3.24 },
-  { w: 'ton', t0: 3.24, t1: 3.60 },
-  { w: 'yang', t0: 3.60, t1: 3.86 },
-  { w: 'melaju', t0: 3.86, t1: 4.32 },
-  { w: '100', t0: 4.32, t1: 4.70 },
-  { w: 'kilometer', t0: 4.70, t1: 5.10 },
-  { w: 'per', t0: 5.10, t1: 5.48 },
-  { w: 'jam?', t0: 5.48, t1: 5.78 },
-  { w: 'Ini', t0: 6.42, t1: 6.66 },
-  { w: 'piringannya', t0: 6.66, t1: 7.24 },
-  { w: 'cuma', t0: 7.64, t1: 7.90 },
-  { w: 'selebar', t0: 7.90, t1: 8.28 },
-  { w: 'piring', t0: 8.28, t1: 8.50 },
-  { w: 'makan.', t0: 8.50, t1: 8.84 },
-  { w: 'Di', t0: 9.34, t1: 9.62 },
-  { w: 'dalamnya', t0: 9.62, t1: 10.10 },
-  { w: 'bukan', t0: 10.10, t1: 10.42 },
-  { w: 'besi', t0: 10.42, t1: 10.76 },
-  { w: 'pejal:', t0: 10.76, t1: 11.10 },
-  { w: 'dua', t0: 11.60, t1: 11.84 },
-  { w: 'cakram', t0: 11.84, t1: 12.32 },
-  { w: 'yang', t0: 12.32, t1: 12.56 },
-  { w: 'disatukan', t0: 12.56, t1: 13.08 },
-  { w: '36', t0: 13.08, t1: 13.76 },
-  { w: 'sirip.', t0: 13.76, t1: 14.34 },
-  { w: 'Saat', t0: 14.86, t1: 15.18 },
-  { w: 'berputar,', t0: 15.18, t1: 15.72 },
-  { w: 'sirip', t0: 16.02, t1: 16.26 },
-  { w: 'itu', t0: 16.26, t1: 16.48 },
-  { w: 'menyedot', t0: 16.48, t1: 16.90 },
-  { w: 'udara', t0: 16.90, t1: 17.28 },
-  { w: 'dingin', t0: 17.28, t1: 17.78 },
-  { w: 'dan', t0: 17.78, t1: 18.04 },
-  { w: 'membuang', t0: 18.04, t1: 18.52 },
-  { w: 'panas', t0: 18.52, t1: 18.92 },
-  { w: 'ke', t0: 18.92, t1: 19.08 },
-  { w: 'tepi.', t0: 19.08, t1: 19.40 },
-  { w: 'Sekali', t0: 19.90, t1: 20.28 },
-  { w: 'rem', t0: 20.28, t1: 20.48 },
-  { w: 'keras,', t0: 20.48, t1: 20.78 },
-  { w: 'permukaannya', t0: 21.16, t1: 21.78 },
-  { w: 'bisa', t0: 21.78, t1: 21.98 },
-  { w: 'sepanas', t0: 21.98, t1: 22.58 },
-  { w: 'ratusan', t0: 22.58, t1: 22.98 },
-  { w: 'derajat.', t0: 22.98, t1: 23.50 },
-  { w: 'Yang', t0: 23.94, t1: 24.32 },
-  { w: 'menjepitnya', t0: 24.32, t1: 24.98 },
-  { w: 'dua', t0: 24.98, t1: 25.16 },
-  { w: 'kampas', t0: 25.16, t1: 25.74 },
-  { w: 'satu', t0: 26.02, t1: 26.34 },
-  { w: 'di', t0: 26.34, t1: 26.56 },
-  { w: 'tiap', t0: 26.56, t1: 26.78 },
-  { w: 'sisi.', t0: 26.78, t1: 27.08 },
-  { w: 'Kampas', t0: 27.08, t1: 28.04 },
-  { w: 'ini', t0: 28.04, t1: 28.22 },
-  { w: 'bukan', t0: 28.22, t1: 28.42 },
-  { w: 'besi,', t0: 28.42, t1: 28.84 },
-  { w: 'tapi', t0: 29.14, t1: 29.38 },
-  { w: 'bahan', t0: 29.38, t1: 29.70 },
-  { w: 'gesek', t0: 29.70, t1: 30.06 },
-  { w: 'yang', t0: 30.06, t1: 30.26 },
-  { w: 'sengaja', t0: 30.26, t1: 30.72 },
-  { w: 'dibuat', t0: 30.72, t1: 31.10 },
-  { w: 'cepat', t0: 31.10, t1: 31.36 },
-  { w: 'aus,', t0: 31.36, t1: 31.76 },
-  { w: 'supaya', t0: 32.08, t1: 32.58 },
-  { w: 'piringannya', t0: 32.58, t1: 33.06 },
-  { w: 'yang', t0: 33.06, t1: 33.28 },
-  { w: 'awet.', t0: 33.28, t1: 33.62 },
-  { w: 'Dua', t0: 34.14, t1: 34.40 },
-  { w: 'sisi', t0: 34.40, t1: 34.80 },
-  { w: 'supaya', t0: 34.80, t1: 35.26 },
-  { w: 'jepitannya', t0: 35.26, t1: 35.70 },
-  { w: 'seimbang:', t0: 35.70, t1: 36.18 },
-  { w: 'kalau', t0: 36.64, t1: 36.86 },
-  { w: 'cuma', t0: 36.86, t1: 37.06 },
-  { w: 'satu', t0: 37.06, t1: 37.32 },
-  { w: 'sisi,', t0: 37.32, t1: 37.72 },
-  { w: 'piringan', t0: 38.04, t1: 38.44 },
-  { w: 'bengkok.', t0: 38.44, t1: 38.80 },
-  { w: 'Yang', t0: 39.34, t1: 39.52 },
-  { w: 'menjepitnya', t0: 39.52, t1: 40.14 },
-  { w: 'kaliper', t0: 40.14, t1: 40.56 },
-  { w: 'ini.', t0: 40.56, t1: 40.84 },
-  { w: 'Minyak', t0: 41.54, t1: 41.84 },
-  { w: 'rem', t0: 41.84, t1: 42.00 },
-  { w: 'mendorong', t0: 42.00, t1: 42.46 },
-  { w: 'piston', t0: 42.46, t1: 42.88 },
-  { w: 'piston', t0: 43.22, t1: 43.80 },
-  { w: 'menekan', t0: 43.80, t1: 44.24 },
-  { w: 'kampas', t0: 44.24, t1: 44.56 },
-  { w: 'dalam', t0: 44.56, t1: 44.84 },
-  { w: 'ke', t0: 44.84, t1: 45.00 },
-  { w: 'piringan.', t0: 45.00, t1: 45.50 },
-  { w: 'Kalipernya', t0: 46.04, t1: 46.56 },
-  { w: 'ikut', t0: 46.56, t1: 46.78 },
-  { w: 'meluncur,', t0: 46.78, t1: 47.26 },
-  { w: 'dan', t0: 47.60, t1: 47.84 },
-  { w: 'jari-jarinya', t0: 47.84, t1: 48.48 },
-  { w: 'menarik', t0: 48.48, t1: 48.82 },
-  { w: 'kampas', t0: 48.82, t1: 49.18 },
-  { w: 'luar', t0: 49.18, t1: 49.60 },
-  { w: 'dengan', t0: 49.60, t1: 49.90 },
-  { w: 'gaya', t0: 49.90, t1: 50.20 },
-  { w: 'yang', t0: 50.20, t1: 50.38 },
-  { w: 'sama', t0: 50.38, t1: 50.58 },
-  { w: 'besar.', t0: 50.58, t1: 50.84 },
-  { w: 'Tenaga', t0: 51.62, t1: 52.00 },
-  { w: 'itu', t0: 52.00, t1: 52.30 },
-  { w: 'datang', t0: 52.30, t1: 52.74 },
-  { w: 'lewat', t0: 52.74, t1: 53.00 },
-  { w: 'selang', t0: 53.00, t1: 53.28 },
-  { w: 'ini', t0: 53.28, t1: 53.56 },
-  { w: 'isinya', t0: 53.96, t1: 54.28 },
-  { w: 'minyak', t0: 54.28, t1: 54.62 },
-  { w: 'rem.', t0: 54.62, t1: 54.84 },
-  { w: 'Minyak', t0: 54.84, t1: 55.80 },
-  { w: 'hampir', t0: 55.80, t1: 56.20 },
-  { w: 'tidak', t0: 56.20, t1: 56.42 },
-  { w: 'bisa', t0: 56.42, t1: 56.66 },
-  { w: 'dimampatkan,', t0: 56.66, t1: 57.40 },
-  { w: 'jadi', t0: 57.60, t1: 58.26 },
-  { w: 'tekanan', t0: 58.26, t1: 58.82 },
-  { w: 'dari', t0: 58.82, t1: 59.00 },
-  { w: 'pedal', t0: 59.00, t1: 59.30 },
-  { w: 'sampai', t0: 59.30, t1: 59.70 },
-  { w: 'ke', t0: 59.70, t1: 59.88 },
-  { w: 'kaliper', t0: 59.88, t1: 60.36 },
-  { w: 'tanpa', t0: 60.36, t1: 60.90 },
-  { w: 'berkurang', t0: 60.90, t1: 61.34 },
-  { w: 'sedikit', t0: 61.34, t1: 61.66 },
-  { w: 'pun.', t0: 61.66, t1: 61.90 },
-  { w: 'Selangnya', t0: 62.30, t1: 62.94 },
-  { w: 'lentur,', t0: 62.94, t1: 63.36 },
-  { w: 'supaya', t0: 63.62, t1: 63.96 },
-  { w: 'ikut', t0: 63.96, t1: 64.22 },
-  { w: 'bergerak', t0: 64.22, t1: 64.66 },
-  { w: 'saat', t0: 64.66, t1: 64.88 },
-  { w: 'roda', t0: 64.88, t1: 65.20 },
-  { w: 'naik-turun.', t0: 65.20, t1: 65.82 },
-  { w: 'Semuanya', t0: 66.36, t1: 67.00 },
-  { w: 'bermula', t0: 67.00, t1: 67.48 },
-  { w: 'di', t0: 67.48, t1: 67.63 },
-  { w: 'sini', t0: 67.63, t1: 67.92 },
-  { w: 'master', t0: 68.30, t1: 68.54 },
-  { w: 'cylinder.', t0: 68.54, t1: 69.02 },
-  { w: 'Pedal', t0: 69.66, t1: 70.00 },
-  { w: 'itu', t0: 70.00, t1: 70.14 },
-  { w: 'tuas:', t0: 70.14, t1: 70.62 },
-  { w: 'injakanmu', t0: 71.12, t1: 71.74 },
-  { w: 'dilipatgandakan', t0: 71.74, t1: 72.60 },
-  { w: 'empat', t0: 72.60, t1: 73.00 },
-  { w: 'kali,', t0: 73.00, t1: 73.34 },
-  { w: 'ditambah', t0: 73.70, t1: 74.10 },
-  { w: 'booster,', t0: 74.10, t1: 74.38 },
-  { w: 'lalu', t0: 74.86, t1: 75.34 },
-  { w: 'menekan', t0: 75.34, t1: 75.78 },
-  { w: 'piston', t0: 75.78, t1: 76.10 },
-  { w: 'kecil.', t0: 76.10, t1: 76.48 },
-  { w: 'Piston', t0: 76.80, t1: 77.44 },
-  { w: 'kecil', t0: 77.44, t1: 77.78 },
-  { w: 'itu', t0: 77.78, t1: 78.04 },
-  { w: 'yang', t0: 78.04, t1: 78.26 },
-  { w: 'mengubah', t0: 78.26, t1: 78.70 },
-  { w: 'injakan', t0: 78.70, t1: 79.12 },
-  { w: 'jadi', t0: 79.12, t1: 79.36 },
-  { w: 'tekanan', t0: 79.36, t1: 79.90 },
-  { w: 'dan', t0: 80.16, t1: 80.50 },
-  { w: 'tekanan', t0: 80.50, t1: 81.00 },
-  { w: 'itu', t0: 81.00, t1: 81.22 },
-  { w: 'yang', t0: 81.22, t1: 81.48 },
-  { w: 'bekerja', t0: 81.48, t1: 81.94 },
-  { w: 'di', t0: 81.94, t1: 82.10 },
-  { w: 'semua', t0: 82.10, t1: 82.40 },
-  { w: 'roda', t0: 82.40, t1: 82.72 },
-  { w: 'sekaligus.', t0: 82.72, t1: 83.26 },
-  { w: 'Begitu', t0: 83.82, t1: 84.38 },
-  { w: 'rantai', t0: 84.38, t1: 84.68 },
-  { w: 'lengkapnya:', t0: 84.68, t1: 85.22 },
-  { w: 'injakan', t0: 85.70, t1: 86.18 },
-  { w: '220', t0: 86.18, t1: 86.59 },
-  { w: 'newton', t0: 86.59, t1: 87.42 },
-  { w: 'berubah', t0: 87.42, t1: 88.28 },
-  { w: 'jadi', t0: 88.28, t1: 88.48 },
-  { w: 'jepitan', t0: 88.48, t1: 88.98 },
-  { w: '17.750', t0: 88.98, t1: 90.22 },
-  { w: 'newton', t0: 90.22, t1: 91.46 },
-  { w: '81', t0: 91.88, t1: 92.42 },
-  { w: 'kali', t0: 92.42, t1: 93.02 },
-  { w: 'lipat.', t0: 93.02, t1: 93.38 },
-  { w: 'Gesekan', t0: 93.86, t1: 94.36 },
-  { w: 'itu', t0: 94.36, t1: 94.62 },
-  { w: 'mengubah', t0: 94.62, t1: 95.02 },
-  { w: 'gerak', t0: 95.02, t1: 95.30 },
-  { w: 'jadi', t0: 95.30, t1: 95.54 },
-  { w: 'panas,', t0: 95.54, t1: 96.06 },
-  { w: 'dan', t0: 96.38, t1: 96.50 },
-  { w: 'panasnya', t0: 96.50, t1: 97.04 },
-  { w: 'dibuang', t0: 97.04, t1: 97.40 },
-  { w: 'sirip', t0: 97.40, t1: 97.74 },
-  { w: 'secepat', t0: 97.74, t1: 98.22 },
-  { w: 'ia', t0: 98.22, t1: 98.36 },
-  { w: 'dibuat.', t0: 98.36, t1: 98.86 },
-  { w: 'Hasilnya:', t0: 99.36, t1: 99.98 },
-  { w: 'mobil', t0: 100.26, t1: 100.44 },
-  { w: '1', t0: 100.44, t1: 100.84 },
-  { w: 'ton', t0: 100.84, t1: 101.12 },
-  { w: 'berhenti', t0: 101.12, t1: 101.56 },
-  { w: 'dari', t0: 101.56, t1: 101.82 },
-  { w: '100', t0: 101.82, t1: 102.14 },
-  { w: 'kilometer', t0: 102.14, t1: 102.50 },
-  { w: 'per', t0: 102.50, t1: 102.86 },
-  { w: 'jam', t0: 102.86, t1: 103.12 },
-  { w: 'dalam', t0: 103.12, t1: 103.54 },
-  { w: 'sekitar', t0: 103.54, t1: 104.04 },
-  { w: '35', t0: 104.04, t1: 104.64 },
-  { w: 'meter.', t0: 104.64, t1: 105.16 },
-  { w: 'Rem', t0: 105.72, t1: 106.06 },
-  { w: 'tromol', t0: 106.06, t1: 106.48 },
-  { w: 'kalah', t0: 106.48, t1: 106.74 },
-  { w: 'di', t0: 106.74, t1: 106.87 },
-  { w: 'sini:', t0: 106.87, t1: 107.12 },
-  { w: 'tertutup,', t0: 107.48, t1: 108.04 },
-  { w: 'panasnya', t0: 108.30, t1: 108.76 },
-  { w: 'terperangkap,', t0: 108.76, t1: 109.32 },
-  { w: 'remnya', t0: 109.70, t1: 110.08 },
-  { w: 'ngempos.', t0: 110.08, t1: 110.42 },
-  { w: 'Jadi,', t0: 111.14, t1: 111.54 },
-  { w: 'yang', t0: 111.88, t1: 112.06 },
-  { w: 'menghentikan', t0: 112.06, t1: 112.56 },
-  { w: 'mobil', t0: 112.56, t1: 112.88 },
-  { w: 'bukan', t0: 112.88, t1: 113.26 },
-  { w: 'remnya', t0: 113.26, t1: 113.66 },
-  { w: 'yang', t0: 113.66, t1: 113.80 },
-  { w: 'kuat', t0: 113.80, t1: 114.14 },
-  { w: 'tapi', t0: 114.30, t1: 115.64 },
-  { w: 'panas', t0: 115.64, t1: 116.04 },
-  { w: 'yang', t0: 116.04, t1: 116.16 },
-  { w: 'dibuang', t0: 116.16, t1: 116.58 },
-  { w: 'secepat', t0: 116.58, t1: 117.03 },
-  { w: 'ia', t0: 117.03, t1: 117.16 },
-  { w: 'dibuat.', t0: 117.16, t1: 117.64 },
-  { w: 'Video', t0: 118.44, t1: 119.12 },
-  { w: 'apa', t0: 119.12, t1: 119.46 },
-  { w: 'yang', t0: 119.46, t1: 119.64 },
-  { w: 'mau', t0: 119.64, t1: 119.78 },
-  { w: 'kamu', t0: 119.78, t1: 120.00 },
-  { w: 'tonton', t0: 120.00, t1: 120.28 },
-  { w: 'selanjutnya?', t0: 120.28, t1: 120.94 },
+  { w: 'Bagaimana', t0: 0.78, t1: 1.78 },
+  { w: 'piringan', t0: 1.78, t1: 2.22 },
+  { w: 'kecil', t0: 2.22, t1: 2.54 },
+  { w: 'ini', t0: 2.54, t1: 2.78 },
+  { w: 'menghentikan', t0: 2.78, t1: 3.46 },
+  { w: 'mobil', t0: 3.46, t1: 3.82 },
+  { w: '1', t0: 3.82, t1: 4.20 },
+  { w: 'ton', t0: 4.20, t1: 4.50 },
+  { w: 'yang', t0: 4.50, t1: 4.76 },
+  { w: 'melaju', t0: 4.76, t1: 5.16 },
+  { w: '100', t0: 5.16, t1: 5.66 },
+  { w: 'kilometer', t0: 5.66, t1: 6.00 },
+  { w: 'per', t0: 6.00, t1: 6.40 },
+  { w: 'jam?', t0: 6.40, t1: 6.70 },
+  { w: 'Ini', t0: 7.46, t1: 8.08 },
+  { w: 'piringannya', t0: 8.08, t1: 8.62 },
+  { w: 'cuma', t0: 9.04, t1: 9.34 },
+  { w: 'selebar', t0: 9.34, t1: 9.70 },
+  { w: 'piring', t0: 9.70, t1: 9.92 },
+  { w: 'makan.', t0: 9.92, t1: 10.22 },
+  { w: 'Di', t0: 10.86, t1: 11.00 },
+  { w: 'dalamnya', t0: 11.00, t1: 11.56 },
+  { w: 'bukan', t0: 11.56, t1: 11.82 },
+  { w: 'besi', t0: 11.82, t1: 12.10 },
+  { w: 'pejal:', t0: 12.10, t1: 12.44 },
+  { w: 'dua', t0: 13.04, t1: 13.26 },
+  { w: 'cakram', t0: 13.26, t1: 13.68 },
+  { w: 'yang', t0: 13.68, t1: 13.84 },
+  { w: 'disatukan', t0: 13.84, t1: 14.22 },
+  { w: '36', t0: 14.22, t1: 14.80 },
+  { w: 'sirip.', t0: 14.80, t1: 15.34 },
+  { w: 'Saat', t0: 15.90, t1: 16.28 },
+  { w: 'berputar,', t0: 16.28, t1: 16.84 },
+  { w: 'sirip', t0: 17.16, t1: 17.40 },
+  { w: 'itu', t0: 17.40, t1: 17.66 },
+  { w: 'menyedot', t0: 17.66, t1: 18.12 },
+  { w: 'udara', t0: 18.12, t1: 18.44 },
+  { w: 'dingin', t0: 18.44, t1: 18.82 },
+  { w: 'dan', t0: 18.82, t1: 18.98 },
+  { w: 'membuang', t0: 18.98, t1: 19.48 },
+  { w: 'panas', t0: 19.48, t1: 19.80 },
+  { w: 'ke', t0: 19.80, t1: 19.95 },
+  { w: 'tepi.', t0: 19.95, t1: 20.26 },
+  { w: 'Sekali', t0: 20.86, t1: 21.16 },
+  { w: 'rem', t0: 21.16, t1: 21.41 },
+  { w: 'keras,', t0: 21.41, t1: 21.82 },
+  { w: 'permukaannya', t0: 22.12, t1: 22.70 },
+  { w: 'bisa', t0: 22.70, t1: 22.92 },
+  { w: 'sepanas', t0: 22.92, t1: 23.62 },
+  { w: 'ratusan', t0: 23.62, t1: 24.01 },
+  { w: 'derajat.', t0: 24.01, t1: 24.40 },
+  { w: 'Yang', t0: 25.02, t1: 25.52 },
+  { w: 'menjepitnya', t0: 25.52, t1: 26.02 },
+  { w: 'dua', t0: 26.02, t1: 26.18 },
+  { w: 'kampas', t0: 26.18, t1: 26.80 },
+  { w: 'satu', t0: 27.06, t1: 27.46 },
+  { w: 'di', t0: 27.46, t1: 27.66 },
+  { w: 'tiap', t0: 27.66, t1: 27.86 },
+  { w: 'sisi.', t0: 27.86, t1: 28.16 },
+  { w: 'Kampas', t0: 28.16, t1: 29.12 },
+  { w: 'ini', t0: 29.12, t1: 29.28 },
+  { w: 'bukan', t0: 29.28, t1: 29.50 },
+  { w: 'besi,', t0: 29.50, t1: 29.90 },
+  { w: 'tapi', t0: 30.16, t1: 30.50 },
+  { w: 'bahan', t0: 30.50, t1: 30.78 },
+  { w: 'gesek', t0: 30.78, t1: 31.08 },
+  { w: 'yang', t0: 31.08, t1: 31.26 },
+  { w: 'sengaja', t0: 31.26, t1: 31.68 },
+  { w: 'dibuat', t0: 31.68, t1: 32.04 },
+  { w: 'cepat', t0: 32.04, t1: 32.28 },
+  { w: 'aus,', t0: 32.28, t1: 32.72 },
+  { w: 'supaya', t0: 32.72, t1: 33.38 },
+  { w: 'piringannya', t0: 33.38, t1: 33.88 },
+  { w: 'yang', t0: 33.88, t1: 34.04 },
+  { w: 'awet.', t0: 34.04, t1: 34.34 },
+  { w: 'Dua', t0: 34.96, t1: 35.32 },
+  { w: 'sisi', t0: 35.32, t1: 35.68 },
+  { w: 'supaya', t0: 35.68, t1: 36.06 },
+  { w: 'jepitannya', t0: 36.06, t1: 36.50 },
+  { w: 'seimbang:', t0: 36.50, t1: 36.96 },
+  { w: 'kalau', t0: 37.44, t1: 37.66 },
+  { w: 'cuma', t0: 37.66, t1: 37.88 },
+  { w: 'satu', t0: 37.88, t1: 38.14 },
+  { w: 'sisi,', t0: 38.14, t1: 38.48 },
+  { w: 'piringan', t0: 38.84, t1: 39.16 },
+  { w: 'bengkok.', t0: 39.16, t1: 39.52 },
+  { w: 'Yang', t0: 40.80, t1: 41.04 },
+  { w: 'menjepitnya', t0: 41.04, t1: 41.60 },
+  { w: 'kaliper', t0: 41.60, t1: 41.98 },
+  { w: 'ini.', t0: 41.98, t1: 42.22 },
+  { w: 'Kalipernya', t0: 42.86, t1: 43.44 },
+  { w: 'dibaut', t0: 43.44, t1: 43.76 },
+  { w: 'kaku', t0: 43.76, t1: 44.14 },
+  { w: 'ke', t0: 44.14, t1: 44.28 },
+  { w: 'knuckle', t0: 44.28, t1: 44.82 },
+  { w: 'tidak', t0: 45.22, t1: 45.58 },
+  { w: 'bergeser.', t0: 45.58, t1: 46.10 },
+  { w: 'Minyak', t0: 46.90, t1: 47.30 },
+  { w: 'rem', t0: 47.30, t1: 47.44 },
+  { w: 'mendorong', t0: 47.44, t1: 47.84 },
+  { w: 'piston', t0: 47.84, t1: 48.14 },
+  { w: 'di', t0: 48.14, t1: 48.38 },
+  { w: 'dua', t0: 48.38, t1: 48.54 },
+  { w: 'sisi', t0: 48.54, t1: 48.84 },
+  { w: 'sekaligus,', t0: 48.84, t1: 49.48 },
+  { w: 'dan', t0: 49.84, t1: 50.20 },
+  { w: 'kedua', t0: 50.20, t1: 50.46 },
+  { w: 'kampas', t0: 50.46, t1: 50.96 },
+  { w: 'menjepit', t0: 50.96, t1: 51.32 },
+  { w: 'piringan', t0: 51.32, t1: 51.80 },
+  { w: 'dengan', t0: 51.80, t1: 51.98 },
+  { w: 'gaya', t0: 51.98, t1: 52.36 },
+  { w: 'yang', t0: 52.36, t1: 52.54 },
+  { w: 'sama', t0: 52.54, t1: 52.76 },
+  { w: 'besar.', t0: 52.76, t1: 53.02 },
+  { w: 'Tenaga', t0: 54.08, t1: 54.38 },
+  { w: 'itu', t0: 54.38, t1: 54.62 },
+  { w: 'datang', t0: 54.62, t1: 54.94 },
+  { w: 'lewat', t0: 54.94, t1: 55.14 },
+  { w: 'selang', t0: 55.14, t1: 55.34 },
+  { w: 'ini', t0: 55.34, t1: 55.58 },
+  { w: 'isinya', t0: 56.04, t1: 56.42 },
+  { w: 'minyak', t0: 56.42, t1: 56.78 },
+  { w: 'rem.', t0: 56.78, t1: 56.96 },
+  { w: 'Minyak', t0: 56.96, t1: 58.16 },
+  { w: 'hampir', t0: 58.16, t1: 58.54 },
+  { w: 'tidak', t0: 58.54, t1: 58.74 },
+  { w: 'bisa', t0: 58.74, t1: 58.96 },
+  { w: 'dimampatkan,', t0: 58.96, t1: 59.58 },
+  { w: 'jadi', t0: 59.84, t1: 60.28 },
+  { w: 'tekanan', t0: 60.28, t1: 60.70 },
+  { w: 'dari', t0: 60.70, t1: 60.86 },
+  { w: 'pedal', t0: 60.86, t1: 61.12 },
+  { w: 'sampai', t0: 61.12, t1: 61.50 },
+  { w: 'ke', t0: 61.50, t1: 61.72 },
+  { w: 'kaliper', t0: 61.72, t1: 62.08 },
+  { w: 'tanpa', t0: 62.08, t1: 62.50 },
+  { w: 'berkurang', t0: 62.50, t1: 62.90 },
+  { w: 'sedikit', t0: 62.90, t1: 63.22 },
+  { w: 'pun.', t0: 63.22, t1: 63.44 },
+  { w: 'Selangnya', t0: 63.94, t1: 64.66 },
+  { w: 'lentur,', t0: 64.66, t1: 65.04 },
+  { w: 'supaya', t0: 65.04, t1: 65.60 },
+  { w: 'ikut', t0: 65.60, t1: 65.86 },
+  { w: 'bergerak', t0: 65.86, t1: 66.28 },
+  { w: 'saat', t0: 66.28, t1: 66.52 },
+  { w: 'roda', t0: 66.52, t1: 66.86 },
+  { w: 'naik-turun.', t0: 66.86, t1: 67.44 },
+  { w: 'Semuanya', t0: 68.14, t1: 68.64 },
+  { w: 'bermula', t0: 68.64, t1: 69.02 },
+  { w: 'di', t0: 69.02, t1: 69.16 },
+  { w: 'sini', t0: 69.16, t1: 69.38 },
+  { w: 'master', t0: 69.88, t1: 70.18 },
+  { w: 'cylinder.', t0: 70.18, t1: 70.56 },
+  { w: 'Pedal', t0: 71.28, t1: 71.84 },
+  { w: 'itu', t0: 71.84, t1: 72.06 },
+  { w: 'tuas:', t0: 72.06, t1: 72.50 },
+  { w: 'injakanmu', t0: 73.02, t1: 73.58 },
+  { w: 'dilipatgandakan', t0: 73.58, t1: 74.32 },
+  { w: 'empat', t0: 74.32, t1: 74.62 },
+  { w: 'kali,', t0: 74.62, t1: 74.98 },
+  { w: 'ditambah', t0: 75.32, t1: 75.72 },
+  { w: 'booster,', t0: 75.72, t1: 76.02 },
+  { w: 'lalu', t0: 76.56, t1: 76.76 },
+  { w: 'menekan', t0: 76.76, t1: 77.16 },
+  { w: 'piston', t0: 77.16, t1: 77.38 },
+  { w: 'kecil.', t0: 77.38, t1: 77.78 },
+  { w: 'Piston', t0: 78.32, t1: 78.78 },
+  { w: 'kecil', t0: 78.78, t1: 79.10 },
+  { w: 'itu', t0: 79.10, t1: 79.32 },
+  { w: 'yang', t0: 79.32, t1: 79.48 },
+  { w: 'mengubah', t0: 79.48, t1: 79.82 },
+  { w: 'injakan', t0: 79.82, t1: 80.14 },
+  { w: 'jadi', t0: 80.14, t1: 80.40 },
+  { w: 'tekanan', t0: 80.40, t1: 80.92 },
+  { w: 'dan', t0: 81.32, t1: 81.64 },
+  { w: 'tekanan', t0: 81.64, t1: 82.00 },
+  { w: 'itu', t0: 82.00, t1: 82.22 },
+  { w: 'yang', t0: 82.22, t1: 82.46 },
+  { w: 'bekerja', t0: 82.46, t1: 82.82 },
+  { w: 'di', t0: 82.82, t1: 82.94 },
+  { w: 'semua', t0: 82.94, t1: 83.16 },
+  { w: 'roda', t0: 83.16, t1: 83.56 },
+  { w: 'sekaligus.', t0: 83.56, t1: 84.06 },
+  { w: 'Begitu', t0: 84.60, t1: 85.00 },
+  { w: 'rantai', t0: 85.00, t1: 85.26 },
+  { w: 'lengkapnya:', t0: 85.26, t1: 85.72 },
+  { w: 'injakan', t0: 85.72, t1: 86.84 },
+  { w: '220', t0: 86.84, t1: 87.20 },
+  { w: 'newton', t0: 87.20, t1: 87.92 },
+  { w: 'berubah', t0: 88.38, t1: 88.86 },
+  { w: 'jadi', t0: 88.86, t1: 89.06 },
+  { w: 'jepitan', t0: 89.06, t1: 89.40 },
+  { w: '17.750', t0: 89.40, t1: 90.41 },
+  { w: 'newton', t0: 90.41, t1: 91.42 },
+  { w: '81', t0: 91.94, t1: 92.46 },
+  { w: 'kali', t0: 92.46, t1: 93.04 },
+  { w: 'lipat.', t0: 93.04, t1: 93.44 },
+  { w: 'Kalau', t0: 94.06, t1: 94.38 },
+  { w: 'angka', t0: 94.38, t1: 94.58 },
+  { w: 'ini', t0: 94.58, t1: 94.72 },
+  { w: 'bikin', t0: 94.72, t1: 94.98 },
+  { w: 'kamu', t0: 94.98, t1: 95.14 },
+  { w: 'kaget,', t0: 95.14, t1: 95.56 },
+  { w: 'tekan', t0: 95.98, t1: 96.16 },
+  { w: 'suka,', t0: 96.16, t1: 96.38 },
+  { w: 'bagikan', t0: 96.96, t1: 97.20 },
+  { w: 'ke', t0: 97.20, t1: 97.38 },
+  { w: 'temanmu,', t0: 97.38, t1: 97.78 },
+  { w: 'dan', t0: 98.10, t1: 98.18 },
+  { w: 'ikuti', t0: 98.18, t1: 98.50 },
+  { w: 'masih', t0: 99.08, t1: 99.38 },
+  { w: 'banyak', t0: 99.38, t1: 99.58 },
+  { w: 'yang', t0: 99.58, t1: 99.80 },
+  { w: 'mau', t0: 99.80, t1: 99.94 },
+  { w: 'kita', t0: 99.94, t1: 100.10 },
+  { w: 'bongkar.', t0: 100.10, t1: 100.46 },
+  { w: 'Gesekan', t0: 101.44, t1: 101.96 },
+  { w: 'itu', t0: 101.96, t1: 102.16 },
+  { w: 'mengubah', t0: 102.16, t1: 102.56 },
+  { w: 'gerak', t0: 102.56, t1: 102.86 },
+  { w: 'jadi', t0: 102.86, t1: 103.08 },
+  { w: 'panas,', t0: 103.08, t1: 103.54 },
+  { w: 'dan', t0: 104.04, t1: 104.14 },
+  { w: 'panasnya', t0: 104.14, t1: 104.52 },
+  { w: 'dibuang', t0: 104.52, t1: 104.78 },
+  { w: 'sirip', t0: 104.78, t1: 105.12 },
+  { w: 'secepat', t0: 105.12, t1: 105.60 },
+  { w: 'ia', t0: 105.60, t1: 105.78 },
+  { w: 'dibuat.', t0: 105.78, t1: 106.18 },
+  { w: 'Hasilnya:', t0: 106.74, t1: 107.34 },
+  { w: 'mobil', t0: 107.34, t1: 107.86 },
+  { w: '1', t0: 107.86, t1: 108.16 },
+  { w: 'ton', t0: 108.16, t1: 108.38 },
+  { w: 'berhenti', t0: 108.38, t1: 108.94 },
+  { w: 'dari', t0: 108.94, t1: 109.14 },
+  { w: '100', t0: 109.14, t1: 109.50 },
+  { w: 'kilometer', t0: 109.50, t1: 109.78 },
+  { w: 'per', t0: 109.78, t1: 110.10 },
+  { w: 'jam', t0: 110.10, t1: 110.32 },
+  { w: 'dalam', t0: 110.32, t1: 110.60 },
+  { w: 'sekitar', t0: 110.60, t1: 111.08 },
+  { w: '35', t0: 111.08, t1: 111.58 },
+  { w: 'meter.', t0: 111.58, t1: 112.04 },
+  { w: 'Rem', t0: 112.70, t1: 112.93 },
+  { w: 'tromol', t0: 112.93, t1: 113.38 },
+  { w: 'kalah', t0: 113.38, t1: 113.64 },
+  { w: 'di', t0: 113.64, t1: 113.74 },
+  { w: 'sini:', t0: 113.74, t1: 113.92 },
+  { w: 'tertutup,', t0: 113.92, t1: 115.10 },
+  { w: 'panasnya', t0: 115.32, t1: 115.68 },
+  { w: 'terperangkap,', t0: 115.68, t1: 116.24 },
+  { w: 'remnya', t0: 116.70, t1: 117.00 },
+  { w: 'ngempos.', t0: 117.00, t1: 117.38 },
+  { w: 'Jadi,', t0: 117.88, t1: 118.34 },
+  { w: 'yang', t0: 118.34, t1: 118.86 },
+  { w: 'menghentikan', t0: 118.86, t1: 119.42 },
+  { w: 'mobil', t0: 119.42, t1: 119.78 },
+  { w: 'bukan', t0: 119.78, t1: 120.18 },
+  { w: 'remnya', t0: 120.18, t1: 120.66 },
+  { w: 'yang', t0: 120.66, t1: 120.78 },
+  { w: 'kuat', t0: 120.78, t1: 121.20 },
+  { w: 'tapi', t0: 121.48, t1: 121.96 },
+  { w: 'panas', t0: 121.96, t1: 122.46 },
+  { w: 'yang', t0: 122.46, t1: 122.62 },
+  { w: 'dibuang', t0: 122.62, t1: 123.06 },
+  { w: 'secepat', t0: 123.06, t1: 123.66 },
+  { w: 'ia', t0: 123.66, t1: 123.78 },
+  { w: 'dibuat.', t0: 123.78, t1: 124.28 },
+  { w: 'Video', t0: 124.88, t1: 125.22 },
+  { w: 'apa', t0: 125.22, t1: 125.50 },
+  { w: 'yang', t0: 125.50, t1: 125.70 },
+  { w: 'mau', t0: 125.70, t1: 125.86 },
+  { w: 'kamu', t0: 125.86, t1: 126.06 },
+  { w: 'tonton', t0: 126.06, t1: 126.32 },
+  { w: 'selanjutnya?', t0: 126.32, t1: 126.96 },
+  { w: 'Tulis', t0: 127.70, t1: 128.18 },
+  { w: 'di', t0: 128.18, t1: 128.28 },
+  { w: 'komentar.', t0: 128.28, t1: 128.62 },
 ];
 const SCENE_END = SCENE_WORDS.map(s => s.t1);
 function wordTime(w) { const f = WORDS.find(x => x.w.toLowerCase().replace(/[^a-z0-9]/g, '') === w.toLowerCase()); return f ? f.t0 : 0; }
 const SUBS = [
-  { t0: 0, t1: 6.16, headline: ['REM CAKRAM'], keys: ['piringan', '1', '100'] },
-  { t0: 6.16, t1: 23.82, headline: ['PIRINGAN'], keys: ['piringan', '36', 'sirip', 'ratusan'] },
-  { t0: 23.82, t1: 39.08, headline: ['KAMPAS REM'], keys: ['kampas', 'dua', 'bengkok'] },
-  { t0: 39.08, t1: 51.37, headline: ['KALIPER + PISTON'], keys: ['kaliper', 'piston', 'minyak'] },
-  { t0: 51.37, t1: 66.14, headline: ['MINYAK REM'], keys: ['minyak', 'tekanan', 'pedal'] },
-  { t0: 66.14, t1: 83.74, headline: ['MASTER CYLINDER'], keys: ['master', 'pedal', 'piston', 'empat'] },
-  { t0: 83.74, t1: 110.97, headline: ['RANTAI GAYA'], keys: ['220', '17750', '81', '35', 'panas'] },
-  { t0: 110.97, t1: 122, headline: null, keys: ['panas'] },
+  { t0: 0, t1: 7.01, headline: ['REM CAKRAM'], keys: ['piringan', '1', '100'] },
+  { t0: 7.01, t1: 24.71, headline: ['PIRINGAN'], keys: ['piringan', '36', 'sirip', 'ratusan'] },
+  { t0: 24.71, t1: 40.26, headline: ['KAMPAS REM'], keys: ['kampas', 'dua', 'bengkok'] },
+  { t0: 40.26, t1: 53.71, headline: ['KALIPER + PISTON'], keys: ['kaliper', 'piston', 'minyak'] },
+  { t0: 53.71, t1: 67.86, headline: ['MINYAK REM'], keys: ['minyak', 'tekanan', 'pedal'] },
+  { t0: 67.86, t1: 84.43, headline: ['MASTER CYLINDER'], keys: ['master', 'pedal', 'piston', 'empat'] },
+  { t0: 84.43, t1: 117.77, headline: ['RANTAI GAYA'], keys: ['220', '17750', '81', '35', 'panas'] },
+  { t0: 117.77, t1: 129, headline: null, keys: ['panas'] },
 ];
 
 // ---- Renderer / scene ----
-const W = 720, H = 1280, DUR = 122;
+const W = 720, H = 1280, DUR = 129;
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
-renderer.setSize(W, H, false);
+renderer.setSize(W, H);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -411,13 +442,13 @@ function box(w, h, d, mat, x = 0, y = 0, z = 0, parent = scene) {
 const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.3);
 function clipAmount(t) {
   // 0 = utuh, 1 = belah penuh. Belah 5.16-6.66, tutup 110.97-113.97.
-  return smoothstep(5.16, 6.66, t) * (1 - smoothstep(110.97, 113.97, t));
+  return smoothstep(6.01, 7.51, t) * (1 - smoothstep(117.77, 120.77, t));
 }
 
 // ================= GLB =================
 const loader = new GLTFLoader();
 const rotorGltf = await loader.loadAsync('ref-model-asli/rotor-vented.glb');
-const caliperGltf = await loader.loadAsync('ref-model-asli/caliper-floating.glb');
+const caliperGltf = await loader.loadAsync('ref-model-asli/caliper-blender-v1.glb'); // Brembo Blender (FIXED, sudah di jam 9 — disetujui Kartika 9 Des 11.31)
 const masterGltf = await loader.loadAsync('ref-model-asli/master-pedal.glb');
 const velgGltf = await loader.loadAsync('ref-model-asli/velg-alloy-mint.glb');
 
@@ -507,6 +538,9 @@ spinGroup.add(tireGroup);
 
 const caliperGroup = caliperGltf.scene;
 caliperGroup.position.set(0, ROTOR_Y, 0);
+// KALIPER BREMBO BLENDER DI SISI JAM 9 (koreksi Kartika 9 Des): GLB ini sudah
+// dimodel di jam 9 dalam frame lokal — JANGAN tambah rotation.z (dulu
+// +90° untuk kaliper prosedural; kalau dipasang di sini kaliper jatuh ke jam 6).
 caliperGroup.traverse(o => {
   if (o.isMesh) {
     o.castShadow = true; o.receiveShadow = true;
@@ -517,9 +551,10 @@ caliperGroup.traverse(o => {
 scene.add(caliperGroup);
 const parts = {};
 caliperGroup.traverse(o => { if (o.name) parts[o.name] = o; });
-// Kampas: DIBESARKAN + bahan gesek coklat gelap supaya jelas beda dari
-// kaliper merah (perbaikan stills 9 Des). Hanya lebar/tinggi diperbesar
-// (sumbu x/y lokal); tebal (z) tetap supaya tidak menembus piringan.
+// Kampas: bahan gesek coklat gelap supaya jelas beda dari kaliper merah
+// (perbaikan stills 9 Des). Hanya warna — TANPA scale: kampas Blender sudah
+// dimodel sesuai ukuran (scale node lama 1.25x akan menggeser kampas karena
+// geometrinya baked di titik pusat roda).
 const padFrictionMat = M(0x8a5a30, 0.95, 0.0);
 const padBackMat = M(0x4e565e, 0.45, 0.7);
 caliperGroup.traverse(o => {
@@ -527,14 +562,18 @@ caliperGroup.traverse(o => {
   if (o.name.includes('Friction')) {
     o.material = padFrictionMat; o.material.side = THREE.DoubleSide;
     o.material.clippingPlanes = [clipPlane]; o.material.envMapIntensity = 0.6;
-    o.scale.set(1.25, 1.2, 1);
   } else if (o.name.includes('PAD_') && o.name.includes('_Back')) {
     o.material = padBackMat; o.material.side = THREE.DoubleSide;
     o.material.clippingPlanes = [clipPlane]; o.material.envMapIntensity = 0.7;
-    o.scale.set(1.2, 1.15, 1);
   }
 });
-const PISTON_Z0 = parts.PISTON ? parts.PISTON.position.z : -0.034;
+// PISTON GANDA (kaliper TETAP / fixed, revisi 9 Des): piston dalam (z<0) dan
+// piston luar (z>0) mendorong kedua kampas sekaligus — badan kaliper DIAM
+// (tidak meluncur seperti floating). Z0 ditangkap per piston.
+const PISTON_IN_Z0 = {};
+const PISTON_OUT_Z0 = {};
+for (const n of ['PISTON', 'PISTON_IN_R']) if (parts[n]) PISTON_IN_Z0[n] = parts[n].position.z;
+for (const n of ['PISTON_OUT', 'PISTON_OUT_R']) if (parts[n]) PISTON_OUT_Z0[n] = parts[n].position.z;
 const PADIN_Z0 = {};
 for (const n of ['PAD_IN_Back', 'PAD_IN_Friction']) if (parts[n]) PADIN_Z0[n] = parts[n].position.z;
 const PADOUT_Z0 = {};
@@ -600,15 +639,40 @@ const PUSHROD_X0 = mparts.Pushrod ? mparts.Pushrod.position.x : 0.02;
 
 // Selang minyak: dari inlet kaliper ke outlet master cylinder (TubeGeometry, statis).
 // Busur RENDAH (sebelumnya menjulang ke y=0.98 dan memotong teks) + tipis + abu gelap.
+// Kurva + material di-hoist ke scope modul: dipakai panah fluida (S4+S5).
+const HOSE_CURVE = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-0.182, ROTOR_Y - 0.045, -0.01), // inlet kaliper Brembo Blender di sisi jam 9 (x=-0.182, y=0.265)
+  new THREE.Vector3(-0.24, 0.50, 0.03),
+  new THREE.Vector3(-0.33, 0.59, 0.03),
+  new THREE.Vector3(-0.41, 0.62, 0.02), // outlet master cylinder
+]);
+const HOSE_MAT = M(0x23262b, 0.6, 0.1);
+HOSE_MAT.transparent = true; HOSE_MAT.depthWrite = false; // tembus pandang saat fluida aktif
 {
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.06, ROTOR_Y + 0.18, -0.01), // inlet kaliper (0.06, 0.49)
-    new THREE.Vector3(-0.02, 0.60, 0.04),
-    new THREE.Vector3(-0.22, 0.63, 0.04),
-    new THREE.Vector3(-0.41, 0.62, 0.02), // outlet master cylinder
-  ]);
-  const hose = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.007, 10), M(0x23262b, 0.6, 0.1));
+  const hose = new THREE.Mesh(new THREE.TubeGeometry(HOSE_CURVE, 32, 0.007, 10), HOSE_MAT);
   hose.castShadow = true; scene.add(hose);
+}
+// FLUIDA MINYAK REM (koreksi Kartika 9 Des 11.47): panah kecil DI DALAM selang,
+// mengalir master -> kaliper, terlihat saat S4 (piston menjepit) + S5. Selang
+// jadi tembus pandang saat fluida aktif supaya panahnya kelihatan. Inti amber
+// tipis (r=0.0032) + 5 kerucut (r=0.006) di tengah selang (r=0.007) — kecil,
+// tidak menutupi selang; arah gerak = arah aliran (u=1 master -> u=0 kaliper).
+const FLUID_MAT = M(0xd98a1f, 0.35, 0.1); // inti fluida amber (lebih redup dari panah)
+FLUID_MAT.emissive = new THREE.Color(0x5a3a00); FLUID_MAT.emissiveIntensity = 0.5;
+FLUID_MAT.clippingPlanes = [clipPlane];
+const FLUID_ARROW_MAT = M(0xffd60a, 0.3, 0.1); // panah kuning terang — kontras dari inti
+FLUID_ARROW_MAT.emissive = new THREE.Color(0x7a5c00); FLUID_ARROW_MAT.emissiveIntensity = 0.7;
+FLUID_ARROW_MAT.clippingPlanes = [clipPlane];
+const FLUID_CORE = new THREE.Mesh(new THREE.TubeGeometry(HOSE_CURVE, 32, 0.0032, 8), FLUID_MAT.clone());
+FLUID_CORE.material.transparent = true; FLUID_CORE.material.clippingPlanes = [clipPlane];
+FLUID_CORE.castShadow = false; scene.add(FLUID_CORE);
+const FLUID_ARROWS = [FLUID_CORE];
+{
+  const coneGeo = new THREE.ConeGeometry(0.006, 0.02, 10); // hampir selebar isi selang (r=0.007) supaya terbaca sebagai panah
+  for (let i = 0; i < 5; i++) {
+    const a = new THREE.Mesh(coneGeo, FLUID_ARROW_MAT);
+    a.castShadow = false; scene.add(a); FLUID_ARROWS.push(a);
+  }
 }
 
 // ================= KONTEKS MOBIL — BODI SAMPING + SUSPENSI =================
@@ -683,8 +747,10 @@ function tubeBetween(a, b, r, mat) {
   box(0.55, 0.04, 0.05, STEEL_D, -0.01, 0.19, -0.13); // subframe
   box(0.03, 0.13, 0.04, STEEL_D, -0.24, 0.25, -0.14); // dudukan subframe kiri
   box(0.03, 0.13, 0.04, STEEL_D, 0.22, 0.25, -0.14); // dudukan subframe kanan
-  // braket kaliper -> knuckle (kaliper mengambang menempel di knuckle, bukan melayang)
-  box(0.10, 0.14, 0.03, CUT_STEEL_D, 0.03, 0.44, -0.045);
+  // braket kaliper -> knuckle (kaliper mengambang menempel di knuckle, bukan melayang).
+  // Kaliper kini di SISI jam 9: braket horizontal menghubungkan kaliper (x≈-0.16)
+  // ke knuckle (x≈0) pada ketinggian sumbu roda.
+  box(0.14, 0.10, 0.03, CUT_STEEL_D, -0.10, 0.31, -0.045);
 }
 
 // ---- Sudut putar rotor: lookup terintegrasi dari profil kecepatan ----
@@ -694,9 +760,9 @@ const SPIN = (() => {
   for (let t = dt; t <= DUR + dt; t += dt) {
     const tt = t - dt / 2;
     let v = 0;
-    if (tt < 5.5) v = 14;
-    else if (tt < 6.16) v = 14 * (1 - smoothstep(5.5, 6.16, tt));
-    else if (tt < 110.97) v = 1.2;
+    if (tt < 6.35) v = 14;
+    else if (tt < 7.01) v = 14 * (1 - smoothstep(6.35, 7.01, tt));
+    else if (tt < 117.77) v = 1.2;
     else v = 0;
     arr.push(arr[arr.length - 1] + v * dt);
   }
@@ -735,8 +801,8 @@ function drawBigNumbers(t) {
     { v: '35 m', label: 'BERHENTI DARI 100 KM/JAM', t0: t35, y: 380 },
   ];
   for (const c of cards) {
-    if (t < c.t0 || t > 110.97) continue;
-    const a = Math.min(1, (t - c.t0) / 0.12, (110.97 - t) / 0.5);
+    if (t < c.t0 || t > 117.77) continue;
+    const a = Math.min(1, (t - c.t0) / 0.12, (117.77 - t) / 0.5);
     g.save(); g.globalAlpha = a;
     const w = 520, h = 190, x = (W - w) / 2;
     g.fillStyle = '#080e18'; rr(x, c.y, w, h, 18); g.fill();
@@ -751,8 +817,8 @@ function drawBigNumbers(t) {
 }
 function drawSpeedLines(t) {
   // S1: garis kecepatan — mobil melaju (+X = ke kanan layar), dunia mengalir ke kiri
-  if (t >= 6.16) return;
-  const a = (1 - smoothstep(5.0, 6.16, t)) * 0.5;
+  if (t >= 7.01) return;
+  const a = (1 - smoothstep(5.85, 7.01, t)) * 0.5;
   g.save(); g.globalAlpha = a;
   g.strokeStyle = '#ffffff'; g.lineCap = 'round';
   for (let i = 0; i < 18; i++) {
@@ -856,25 +922,25 @@ function drawLabel(text, v, t0, t1, t, dx = 90, dy = -46) {
 // [t, px, py, pz, tx, ty, tz]
 const CAM = [
   [0.0, 1.15, 0.85, 1.75, 0, 0.42, 0],
-  [3.36, 0.70, 0.66, 1.12, 0, 0.35, 0],
-  [6.16, 0.32, 0.48, 0.68, 0, 0.31, 0],
-  [12.95, 0.58, 0.52, 0.82, 0, 0.31, 0],
-  [23.82, 0.52, 0.54, 0.78, 0, 0.33, 0],
-  [32.14, 0.42, 0.56, 0.66, 0, 0.38, 0],
-  [42.15, 0.42, 0.58, 0.66, 0, 0.40, 0],
-  [51.37, 0.08, 0.62, 0.92, -0.15, 0.44, 0],
-  [59.43, -0.28, 0.82, 1.50, -0.25, 0.48, 0],
-  [69.07, -0.52, 0.82, 1.05, -0.55, 0.55, 0],
-  [80.81, -0.82, 0.80, 0.88, -0.64, 0.56, 0],
-  [89.19, -0.30, 0.95, 1.32, -0.30, 0.50, 0],
-  [100.08, -0.05, 1.12, 1.80, -0.30, 0.55, 0],
-  [110.97, 0.15, 1.05, 1.65, -0.30, 0.52, 0],
-  [116.31, 0.65, 1.05, 1.55, -0.28, 0.50, 0],
-  [122.0, 0.75, 1.08, 1.60, -0.28, 0.50, 0],
+  [3.82, 0.70, 0.66, 1.12, 0, 0.35, 0],
+  [7.01, 0.32, 0.48, 0.68, 0, 0.31, 0],
+  [13.82, 0.58, 0.52, 0.82, 0, 0.31, 0],
+  [24.71, 0.52, 0.54, 0.78, 0, 0.33, 0],
+  [33.19, 0.42, 0.56, 0.66, 0, 0.38, 0],
+  [43.62, 0.42, 0.58, 0.66, 0, 0.40, 0],
+  [53.71, 0.08, 0.62, 0.92, -0.15, 0.44, 0],
+  [61.43, -0.28, 0.82, 1.50, -0.25, 0.48, 0],
+  [70.62, -0.52, 0.82, 1.05, -0.55, 0.55, 0],
+  [81.67, -0.82, 0.80, 0.88, -0.64, 0.56, 0],
+  [91.1, -0.30, 0.95, 1.32, -0.30, 0.50, 0],
+  [104.44, -0.05, 1.12, 1.80, -0.30, 0.55, 0],
+  [117.77, 0.15, 1.05, 1.65, -0.30, 0.52, 0],
+  [123.21, 0.65, 1.05, 1.55, -0.28, 0.50, 0],
+  [129.0, 0.75, 1.08, 1.60, -0.28, 0.50, 0],
 ];
 // FOV: 44 normal; 49 untuk bidikan lebar S7-S8 (sebelumnya 52 — terlalu lebar,
 // dua display terasa berjauhan).
-function fovAt(t) { return 44 + 5 * smoothstep(87.82, 91.82, t); }
+function fovAt(t) { return 44 + 5 * smoothstep(90.64, 94.64, t); }
 function camPath(t) {
   if (t <= CAM[0][0]) return CAM[0].slice(1);
   for (let i = 0; i < CAM.length - 1; i++) {
@@ -887,17 +953,19 @@ function camPath(t) {
   return CAM[CAM.length - 1].slice(1);
 }
 
-// Label anchors (world coords; pusat roda y=0.31, master tetap y=0.62)
+// Label anchors (world coords; pusat roda y=0.31, master tetap y=0.62).
+// Jangkar kaliper/kampas/piston DIHITUNG ULANG 9 Des setelah kaliper pindah ke
+// sisi jam 9: lokal (x,y) -> dunia (-y, x) + (0, 0.31, 0).
 const A = {
-  rotorEdge: new THREE.Vector3(-0.15, 0.31, 0), // tepi kiri (separuh +x terpotong clip)
+  rotorEdge: new THREE.Vector3(-0.02, 0.46, 0), // tepi ATAS piringan (kini bebas kaliper)
   fins: new THREE.Vector3(-0.02, 0.39, 0), // puncak cincin sirip di bidang potong
-  airIn: new THREE.Vector3(-0.08, 0.31, 0.02),
-  pad: new THREE.Vector3(0, 0.44, -0.018),
-  padMat: new THREE.Vector3(0.04, 0.47, -0.018),
-  piston: new THREE.Vector3(0, 0.445, -0.034),
-  caliper: new THREE.Vector3(0.06, 0.50, 0),
-  hose: new THREE.Vector3(-0.15, 0.60, 0.05),
-  pressure: new THREE.Vector3(-0.30, 0.60, 0.05),
+  airIn: new THREE.Vector3(0.06, 0.24, 0.02), // muka piringan kanan-bawah (jauh dari kaliper)
+  pad: new THREE.Vector3(-0.1173, 0.31, 0.0245), // muka baja PAD_OUT_Back (tengah kampas, sisi kamera)
+  padMat: new THREE.Vector3(-0.095, 0.31, 0.018), // tepi bahan gesek coklat PAD_OUT_Friction (sisi piringan) — dulu (-0.16,0.35): jatuh di badan kaliper merah; (-0.088): masih di permukaan piringan
+  piston: new THREE.Vector3(-0.1215, 0.3420, 0.0305), // muka piston LUAR atas PISTON_OUT_R (sisi kamera) — dulu (-0.1215,0.31,-0.0203): y di tengah dua piston + z sisi dalam, titiknya jatuh di kampas
+  caliper: new THREE.Vector3(-0.15, 0.36, 0.032), // badan kaliper Brembo (muka luar, dekat logo)
+  hose: new THREE.Vector3(-0.38, 0.615, 0.03), // ujung selang dekat master (atas)
+  pressure: new THREE.Vector3(-0.21, 0.40, 0.02), // tengah selang dekat kaliper (bawah)
   master: new THREE.Vector3(-0.495, 0.62, 0),
   booster: new THREE.Vector3(-0.62, 0.62, 0),
   pedal: new THREE.Vector3(-0.74, 0.48, 0), // di lengan pedal saat terinjak (bukan -0.78: lengan bergeser +x saat pedal ditekan)
@@ -910,26 +978,45 @@ function renderFrame(t) {
   const ca = clipAmount(t);
   clipPlane.constant = lerp(0.3, 0, ca);
   // --- velg + ban: ada di S1, hilang saat belah, kembali di S8 ---
-  const velgFade = smoothstep(5.16, 6.16, t) * (1 - smoothstep(111.97, 113.97, t));
+  const velgFade = smoothstep(6.01, 7.01, t) * (1 - smoothstep(118.77, 120.77, t));
   velg.traverse(o => { if (o.isMesh) { o.visible = velgFade < 0.99; o.material.opacity = 1 - velgFade; } });
   tireGroup.traverse(o => { if (o.isMesh) { o.visible = velgFade < 0.99; o.material.transparent = true; o.material.opacity = 1 - velgFade; } });
   // --- putar rotor + velg ---
   spinGroup.rotation.z = -SPIN(t);
-  // --- jepit S4: piston + kampas (35-47) ---
-  const press = smoothstep(42.0, 45.0, t) * (1 - smoothstep(48.37, 51.37, t));
-  if (parts.PISTON) parts.PISTON.position.z = PISTON_Z0 + 0.004 * press;
+  // --- jepit S4: PISTON GANDA (fixed) — dalam + luar mendorong bersama ---
+  const press = smoothstep(47.44, 50.44, t) * (1 - smoothstep(50.71, 53.71, t));
+  for (const n of Object.keys(PISTON_IN_Z0)) if (parts[n]) parts[n].position.z = PISTON_IN_Z0[n] + 0.004 * press;
+  for (const n of Object.keys(PISTON_OUT_Z0)) if (parts[n]) parts[n].position.z = PISTON_OUT_Z0[n] - 0.004 * press;
   for (const n of Object.keys(PADIN_Z0)) if (parts[n]) parts[n].position.z = PADIN_Z0[n] + 0.003 * press;
   for (const n of Object.keys(PADOUT_Z0)) if (parts[n]) parts[n].position.z = PADOUT_Z0[n] - 0.003 * press;
-  if (caliperGroup) caliperGroup.position.z = -0.0015 * press;
+  // (kaliper FIXED: badan tidak meluncur — baris geser caliperGroup DIHAPUS)
   // --- pedal + piston master S6 (58-70) ---
-  const pedalPress = smoothstep(75.34, 78.34, t) * (1 - smoothstep(80.74, 83.74, t));
+  const pedalPress = smoothstep(76.76, 79.76, t) * (1 - smoothstep(81.43, 84.43, t));
   if (pedalNew) pedalNew.rotation.z = 0.18 * pedalPress;
   if (mparts.Master_Piston) mparts.Master_Piston.position.x = MASTER_PISTON_X0 + 0.015 * pedalPress;
   if (mparts.Pushrod) mparts.Pushrod.position.x = PUSHROD_X0 + 0.015 * pedalPress;
   // --- panas S7: glow piringan + lampu panas ---
-  const heat = smoothstep(95.54, 103.54, t) * (1 - smoothstep(104.97, 110.97, t));
+  const heat = smoothstep(103.08, 111.08, t) * (1 - smoothstep(111.77, 117.77, t));
   if (ironMat) ironMat.emissiveIntensity = 1.4 * heat;
   heatLight.intensity = 2.0 * heat;
+  // --- fluida minyak rem S4+S5: panah mengalir master -> kaliper ---
+  // Terlihat saat piston menjepit (S4) + adegan minyak rem (S5); selang jadi
+  // tembus pandang supaya panah di dalamnya kelihatan. Satu lintasan ~2,9 dtk.
+  const flowVis = smoothstep(40.26, 41.5, t) * (1 - smoothstep(66.5, 67.86, t));
+  HOSE_MAT.opacity = 1 - 0.7 * flowVis;
+  const fluidOn = flowVis > 0.01;
+  for (const a of FLUID_ARROWS) a.visible = fluidOn;
+  if (fluidOn) {
+    FLUID_CORE.material.opacity = 0.9 * flowVis;
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let i = 1; i < FLUID_ARROWS.length; i++) {
+      const frac = (t * 0.35 + (i - 1) / 5) % 1;
+      const u = 0.97 - frac * 0.94; // u=1 master -> u=0 kaliper (arah aliran)
+      const a = FLUID_ARROWS[i];
+      a.position.copy(HOSE_CURVE.getPointAt(u));
+      a.quaternion.setFromUnitVectors(up, HOSE_CURVE.getTangentAt(u).negate());
+    }
+  }
   // --- kamera ---
   const c = camPath(t);
   const swayX = Math.sin(t * 0.5) * 0.01, swayY = Math.cos(t * 0.37) * 0.008;
@@ -945,22 +1032,22 @@ function renderFrame(t) {
   drawSpeedLines(t);
   if (s === 6) drawBigNumbers(t);
   // label per adegan (jangkar di objeknya sendiri)
-  drawLabel('PIRINGAN', A.rotorEdge, wordTime('piringannya'), 23.82, t, 60, -70);
-  drawLabel('36 SIRIP', A.fins, wordTime('36'), 23.82, t, 120, -90);
-  drawLabel('UDARA DINGIN MASUK', A.airIn, wordTime('menyedot'), 23.82, t, -330, -60);
-  drawLabel('KAMPAS REM', A.pad, wordTime('kampas'), 39.08, t, 60, -70);
-  drawLabel('BAHAN GESEK — CEPAT AUS', A.padMat, wordTime('gesek'), 39.08, t, -340, 60);
-  drawLabel('PISTON', A.piston, wordTime('piston'), 51.37, t, 60, -80);
-  drawLabel('KALIPER', A.caliper, wordTime('kaliper'), 51.37, t, 60, -70);
-  drawLabel('MINYAK REM', A.hose, wordTime('selang'), 66.14, t, -300, -60);
-  drawLabel('TEKANAN 77 BAR', A.pressure, wordTime('tekanan'), 66.14, t, -300, 60);
-  drawLabel('MASTER CYLINDER', A.master, wordTime('master'), 83.74, t, 60, -70);
-  drawLabel('BOOSTER', A.booster, wordTime('booster'), 83.74, t, -260, 60);
-  // Label PEDAL hanya di S6 (t0=66.14): di S5 kata 'pedal' sudah diucapkan tapi
+  drawLabel('PIRINGAN', A.rotorEdge, wordTime('piringannya'), 24.71, t, 60, -70);
+  drawLabel('36 SIRIP', A.fins, wordTime('36'), 24.71, t, 120, -90);
+  drawLabel('UDARA DINGIN MASUK', A.airIn, wordTime('menyedot'), 24.71, t, -330, -60);
+  drawLabel('KAMPAS REM', A.pad, wordTime('kampas'), 40.26, t, 60, -70);
+  drawLabel('BAHAN GESEK — CEPAT AUS', A.padMat, wordTime('gesek'), 40.26, t, 80, 90);
+  drawLabel('PISTON', A.piston, wordTime('piston'), 53.71, t, 60, -80);
+  drawLabel('KALIPER', A.caliper, wordTime('kaliper'), 53.71, t, 60, -70);
+  drawLabel('MINYAK REM', A.hose, wordTime('selang'), 67.86, t, -300, -60);
+  drawLabel('TEKANAN 77 BAR', A.pressure, wordTime('tekanan'), 67.86, t, -300, 60);
+  drawLabel('MASTER CYLINDER', A.master, wordTime('master'), 84.43, t, 60, -70);
+  drawLabel('BOOSTER', A.booster, wordTime('booster'), 84.43, t, -260, 60);
+  // Label PEDAL hanya di S6 (t0=67.86): di S5 kata 'pedal' sudah diucapkan tapi
   // pedalnya di luar frame — labelnya dulu menunjuk ke luar frame.
-  drawLabel('PEDAL — TUAS 4x', A.pedal, 66.14, 83.74, t, -300, 60);
+  drawLabel('PEDAL — TUAS 4x', A.pedal, 67.86, 84.43, t, -300, 60);
   drawCaptions(t);
-  drawClosingText(114.3, 122, t);
+  drawClosingText(121.48, 129, t);
 }
 window.WORDS = WORDS;
 window.SCENE_END = SCENE_END;
@@ -982,21 +1069,21 @@ window.__ready = true;
       audio=document.getElementById('nar'),
       glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
       recC=document.getElementById('rec'), rctx=recC.getContext('2d');
-  var DUR=122, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  var DUR=129, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
   try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
     var s=parseInt(q.get('scene'),10); if(s>=1&&s<=8) PARAM_SCENE=s-1;
     var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
-  var SCENE_END=[6.16,23.82,39.08,51.37,66.14,83.74,110.97,121.17];
-  var SCENE_START=[0,6.16,23.82,39.08,51.37,66.14,83.74,110.97];
+  var SCENE_END=[7.01,24.71,40.26,53.71,67.86,84.43,117.77,129];
+  var SCENE_START=[0,7.01,24.71,40.26,53.71,67.86,84.43,117.77];
   var SCENES=[
     {title:'Hook — piringan kecil vs mobil 1 ton', sent:'Bagaimana piringan kecil ini menghentikan mobil 1 ton yang melaju 100 kilometer per jam?'},
     {title:'Piringan — 36 sirip buang panas', sent:'Ini piringannya — cuma selebar piring makan. Di dalamnya bukan besi pejal: dua cakram yang disatukan 36 sirip. Saat berputar, sirip itu menyedot udara dingin dan membuang panas ke tepi. Sekali rem keras, permukaannya bisa sepanas ratusan derajat.'},
     {title:'Kampas rem — dua sisi menjepit', sent:'Yang menjepitnya dua kampas — satu di tiap sisi. Kampas ini bukan besi, tapi bahan gesek yang sengaja dibuat cepat aus, supaya piringannya yang awet. Dua sisi supaya jepitannya seimbang: kalau cuma satu sisi, piringan bengkok.'},
-    {title:'Kaliper + piston', sent:'Yang menjepitnya kaliper ini. Minyak rem mendorong piston — piston menekan kampas dalam ke piringan. Kalipernya ikut meluncur, dan jari-jarinya menarik kampas luar dengan gaya yang sama besar.'},
+    {title:'Kaliper + piston', sent:'Yang menjepitnya kaliper ini. Kalipernya dibaut kaku ke knuckle — tidak bergeser. Minyak rem mendorong piston di dua sisi sekaligus, dan kedua kampas menjepit piringan dengan gaya yang sama besar.'},
     {title:'Minyak rem — tekanan 77 bar', sent:'Tenaga itu datang lewat selang ini — isinya minyak rem. Minyak hampir tidak bisa dimampatkan, jadi tekanan dari pedal sampai ke kaliper tanpa berkurang sedikit pun. Selangnya lentur, supaya ikut bergerak saat roda naik-turun.'},
     {title:'Master cylinder + pedal', sent:'Semuanya bermula di sini — master cylinder. Pedal itu tuas: injakanmu dilipatgandakan empat kali, ditambah booster, lalu menekan piston kecil. Piston kecil itu yang mengubah injakan jadi tekanan — dan tekanan itu yang bekerja di semua roda sekaligus.'},
-    {title:'Rantai gaya — 81x lipat', sent:'Begitu rantai lengkapnya: injakan 220 newton berubah jadi jepitan 17.750 newton — 81 kali lipat. Gesekan itu mengubah gerak jadi panas, dan panasnya dibuang sirip secepat ia dibuat. Hasilnya: mobil 1 ton berhenti dari 100 kilometer per jam dalam sekitar 35 meter. Rem tromol kalah di sini: tertutup, panasnya terperangkap, remnya ngempos.'},
-    {title:'Penutup', sent:'Jadi, yang menghentikan mobil bukan remnya yang kuat — tapi panas yang dibuang secepat ia dibuat. Video apa yang mau kamu tonton selanjutnya?'}
+    {title:'Rantai gaya — 81x lipat', sent:'Begitu rantai lengkapnya: injakan 220 newton berubah jadi jepitan 17.750 newton — 81 kali lipat. Kalau angka ini bikin kamu kaget, tekan suka, bagikan ke temanmu, dan ikuti — masih banyak yang mau kita bongkar. Gesekan itu mengubah gerak jadi panas, dan panasnya dibuang sirip secepat ia dibuat. Hasilnya: mobil 1 ton berhenti dari 100 kilometer per jam dalam sekitar 35 meter. Rem tromol kalah di sini: tertutup, panasnya terperangkap, remnya ngempos.'},
+    {title:'Penutup', sent:'Jadi, yang menghentikan mobil bukan remnya yang kuat — tapi panas yang dibuang secepat ia dibuat. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'}
   ];
   // Kalimat per kalimat dari WORDS (timing Whisper asli) — untuk bar info.
   // Dibangun LAZY di warmup(): IIFE ini jalan SEBELUM module script, jadi
