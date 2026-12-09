@@ -1,0 +1,1257 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Rem Cakram — Penonton Adegan</title>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<style>
+/* --- PENONTON ADEGAN (8 Des 2026) --- */
+html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
+#info{padding:12px 14px;background:#141a22;border-bottom:1px solid #2a3340}
+#infoScene{font-size:20px;font-weight:800;color:#ffd60a}
+#infoSentence{font-size:15px;line-height:1.5;margin-top:6px;min-height:44px}
+#infoTime{font-size:14px;color:#9fb0c3;margin-top:4px}
+#stage{position:relative;width:min(100vw,56.25vh);max-width:480px;aspect-ratio:9/16;margin:8px auto;background:#000}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+#panel{max-width:720px;margin:0 auto;padding:10px 12px 28px}
+#sceneGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sceneBtn{text-align:left;background:#1a222d;color:#fff;border:2px solid #2a3340;border-radius:12px;padding:10px 12px;font:14px/1.45 monospace;cursor:pointer}
+.sceneBtn b{display:block;font-size:15px;color:#ffd60a}
+.sceneBtn .tm{color:#9fb0c3;font-size:12px}
+.sceneBtn .sent{display:block;margin-top:4px;font-size:12px;color:#dbe4ee;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sceneBtn.active{border-color:#f26b1d;background:#2a2118}
+#controls{display:flex;gap:10px;margin-top:12px}
+#playAllBtn{flex:1;font-size:18px;font-weight:800;padding:16px 10px;background:#1e8e3e;color:#fff;border:0;border-radius:12px}
+#recBtn{font-size:20px;font-weight:800;padding:16px 22px;background:#d21f1f;color:#fff;border:0;border-radius:12px}
+#recBtn:disabled{opacity:.5}
+#status{font-size:14px;margin-top:12px;min-height:20px}
+#dlBtn{display:inline-block;margin-top:10px;font-size:18px;font-weight:700;padding:14px 26px;background:#1e8e3e;color:#fff;border-radius:12px;text-decoration:none}
+body.recording #info,body.recording #panel{display:none}
+body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
+</style>
+</head><body>
+<div id="info"><div id="infoScene">Rem Cakram — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 122 dtk</div></div>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
+<div id="panel">
+<div id="sceneGrid"></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (122 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="status"></div>
+<a id="dlBtn" style="display:none" download="tol-rem-cakram-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ===== KITA BEDAH — REM CAKRAM (stills per shot, 8 Des 2026) =====
+// PERBAIKAN 9 Des (koreksi Kartika: rem jangan di tiang display):
+// tiang DIHAPUS total; roda di mobil sungguhan — pusat roda y=0.31 (ban R0.31
+// menyentuh jalan), panel bodi + sumur roda, suspensi (strut + A-arm + knuckle),
+// firewall di belakang booster/master. Satu jalur kamera, tanpa hard cut.
+// PERBAIKAN 9 Des siang (koreksi Kartika: "bodi mobil harus tembus pandang"):
+// panel bodi + firewall + detail bodi jadi GHOST semi-transparan (opacity
+// ~0.30) supaya rakitan rem di dalamnya terlihat MENEMBUS bodi; rakitan rem
+// sendiri TETAP solid. depthWrite:false supaya ghost tidak menutupi rem.
+// Naskah 8 adegan, 255 kata, 121.17 dtk (kanon: ~/workspace/konten-fb/draf-rabu-9-des-rem-cakram.md).
+// Visual: SATU rakitan rem TERBELAH UTUH (penampang penuh, keadaan terakit) —
+// kamera masuk ke penampang saat tiap bagian dibahas. BUKAN exploded, BUKAN diagram.
+// ATURAN KERAS: frasa terlarang (yang dihapus Kartika 8 Des) TIDAK BOLEH muncul
+// di mana pun (naskah/label/subtitle).
+// Adegan (batas klip = titik tengah jeda hening): S1 0-6.16, S2 6.16-23.82,
+// S3 23.82-39.08, S4 39.08-51.37, S5 51.37-66.14, S6 66.14-83.74,
+// S7 83.74-110.97, S8 110.97-122. DUR=122.
+// WORDS = timestamp kata Whisper ASLI (narasi Kore, take 9 Des 2026,
+// 255/255 kata terverifikasi; S8 diperlambat +1.5 dtk jeda).
+
+// ---- Naskah -> WORDS (proporsional per adegan, placeholder) ----
+const SCENE_WORDS = [
+  { t0: 0, t1: 6.16, words: 'Bagaimana piringan kecil ini menghentikan mobil 1 ton yang melaju 100 kilometer per jam?'.split(' ') },
+  { t0: 6.16, t1: 23.82, words: 'Ini piringannya — cuma selebar piring makan. Di dalamnya bukan besi pejal: dua cakram yang disatukan 36 sirip. Saat berputar, sirip itu menyedot udara dingin dan membuang panas ke tepi. Sekali rem keras, permukaannya bisa sepanas ratusan derajat.'.split(' ') },
+  { t0: 23.82, t1: 39.08, words: 'Yang menjepitnya dua kampas — satu di tiap sisi. Kampas ini bukan besi, tapi bahan gesek yang sengaja dibuat cepat aus, supaya piringannya yang awet. Dua sisi supaya jepitannya seimbang: kalau cuma satu sisi, piringan bengkok.'.split(' ') },
+  { t0: 39.08, t1: 51.37, words: 'Yang menjepitnya kaliper ini. Minyak rem mendorong piston — piston menekan kampas dalam ke piringan. Kalipernya ikut meluncur, dan jari-jarinya menarik kampas luar dengan gaya yang sama besar.'.split(' ') },
+  { t0: 51.37, t1: 66.14, words: 'Tenaga itu datang lewat selang ini — isinya minyak rem. Minyak hampir tidak bisa dimampatkan, jadi tekanan dari pedal sampai ke kaliper tanpa berkurang sedikit pun. Selangnya lentur, supaya ikut bergerak saat roda naik-turun.'.split(' ') },
+  { t0: 66.14, t1: 83.74, words: 'Semuanya bermula di sini — master cylinder. Pedal itu tuas: injakanmu dilipatgandakan empat kali, ditambah booster, lalu menekan piston kecil. Piston kecil itu yang mengubah injakan jadi tekanan — dan tekanan itu yang bekerja di semua roda sekaligus.'.split(' ') },
+  { t0: 83.74, t1: 110.97, words: 'Begitu rantai lengkapnya: injakan 220 newton berubah jadi jepitan 17.750 newton — 81 kali lipat. Gesekan itu mengubah gerak jadi panas, dan panasnya dibuang sirip secepat ia dibuat. Hasilnya: mobil 1 ton berhenti dari 100 kilometer per jam dalam sekitar 35 meter. Rem tromol kalah di sini: tertutup, panasnya terperangkap, remnya ngempos.'.split(' ') },
+  { t0: 110.97, t1: 122, words: 'Jadi, yang menghentikan mobil bukan remnya yang kuat — tapi panas yang dibuang secepat ia dibuat. Video apa yang mau kamu tonton selanjutnya?'.split(' ') },
+];
+const WORDS = [
+  { w: 'Bagaimana', t0: 0.00, t1: 0.78 },
+  { w: 'piringan', t0: 0.78, t1: 1.20 },
+  { w: 'kecil', t0: 1.20, t1: 1.58 },
+  { w: 'ini', t0: 1.58, t1: 1.90 },
+  { w: 'menghentikan', t0: 1.90, t1: 2.46 },
+  { w: 'mobil', t0: 2.46, t1: 2.82 },
+  { w: '1', t0: 2.82, t1: 3.24 },
+  { w: 'ton', t0: 3.24, t1: 3.60 },
+  { w: 'yang', t0: 3.60, t1: 3.86 },
+  { w: 'melaju', t0: 3.86, t1: 4.32 },
+  { w: '100', t0: 4.32, t1: 4.70 },
+  { w: 'kilometer', t0: 4.70, t1: 5.10 },
+  { w: 'per', t0: 5.10, t1: 5.48 },
+  { w: 'jam?', t0: 5.48, t1: 5.78 },
+  { w: 'Ini', t0: 6.42, t1: 6.66 },
+  { w: 'piringannya', t0: 6.66, t1: 7.24 },
+  { w: 'cuma', t0: 7.64, t1: 7.90 },
+  { w: 'selebar', t0: 7.90, t1: 8.28 },
+  { w: 'piring', t0: 8.28, t1: 8.50 },
+  { w: 'makan.', t0: 8.50, t1: 8.84 },
+  { w: 'Di', t0: 9.34, t1: 9.62 },
+  { w: 'dalamnya', t0: 9.62, t1: 10.10 },
+  { w: 'bukan', t0: 10.10, t1: 10.42 },
+  { w: 'besi', t0: 10.42, t1: 10.76 },
+  { w: 'pejal:', t0: 10.76, t1: 11.10 },
+  { w: 'dua', t0: 11.60, t1: 11.84 },
+  { w: 'cakram', t0: 11.84, t1: 12.32 },
+  { w: 'yang', t0: 12.32, t1: 12.56 },
+  { w: 'disatukan', t0: 12.56, t1: 13.08 },
+  { w: '36', t0: 13.08, t1: 13.76 },
+  { w: 'sirip.', t0: 13.76, t1: 14.34 },
+  { w: 'Saat', t0: 14.86, t1: 15.18 },
+  { w: 'berputar,', t0: 15.18, t1: 15.72 },
+  { w: 'sirip', t0: 16.02, t1: 16.26 },
+  { w: 'itu', t0: 16.26, t1: 16.48 },
+  { w: 'menyedot', t0: 16.48, t1: 16.90 },
+  { w: 'udara', t0: 16.90, t1: 17.28 },
+  { w: 'dingin', t0: 17.28, t1: 17.78 },
+  { w: 'dan', t0: 17.78, t1: 18.04 },
+  { w: 'membuang', t0: 18.04, t1: 18.52 },
+  { w: 'panas', t0: 18.52, t1: 18.92 },
+  { w: 'ke', t0: 18.92, t1: 19.08 },
+  { w: 'tepi.', t0: 19.08, t1: 19.40 },
+  { w: 'Sekali', t0: 19.90, t1: 20.28 },
+  { w: 'rem', t0: 20.28, t1: 20.48 },
+  { w: 'keras,', t0: 20.48, t1: 20.78 },
+  { w: 'permukaannya', t0: 21.16, t1: 21.78 },
+  { w: 'bisa', t0: 21.78, t1: 21.98 },
+  { w: 'sepanas', t0: 21.98, t1: 22.58 },
+  { w: 'ratusan', t0: 22.58, t1: 22.98 },
+  { w: 'derajat.', t0: 22.98, t1: 23.50 },
+  { w: 'Yang', t0: 23.94, t1: 24.32 },
+  { w: 'menjepitnya', t0: 24.32, t1: 24.98 },
+  { w: 'dua', t0: 24.98, t1: 25.16 },
+  { w: 'kampas', t0: 25.16, t1: 25.74 },
+  { w: 'satu', t0: 26.02, t1: 26.34 },
+  { w: 'di', t0: 26.34, t1: 26.56 },
+  { w: 'tiap', t0: 26.56, t1: 26.78 },
+  { w: 'sisi.', t0: 26.78, t1: 27.08 },
+  { w: 'Kampas', t0: 27.08, t1: 28.04 },
+  { w: 'ini', t0: 28.04, t1: 28.22 },
+  { w: 'bukan', t0: 28.22, t1: 28.42 },
+  { w: 'besi,', t0: 28.42, t1: 28.84 },
+  { w: 'tapi', t0: 29.14, t1: 29.38 },
+  { w: 'bahan', t0: 29.38, t1: 29.70 },
+  { w: 'gesek', t0: 29.70, t1: 30.06 },
+  { w: 'yang', t0: 30.06, t1: 30.26 },
+  { w: 'sengaja', t0: 30.26, t1: 30.72 },
+  { w: 'dibuat', t0: 30.72, t1: 31.10 },
+  { w: 'cepat', t0: 31.10, t1: 31.36 },
+  { w: 'aus,', t0: 31.36, t1: 31.76 },
+  { w: 'supaya', t0: 32.08, t1: 32.58 },
+  { w: 'piringannya', t0: 32.58, t1: 33.06 },
+  { w: 'yang', t0: 33.06, t1: 33.28 },
+  { w: 'awet.', t0: 33.28, t1: 33.62 },
+  { w: 'Dua', t0: 34.14, t1: 34.40 },
+  { w: 'sisi', t0: 34.40, t1: 34.80 },
+  { w: 'supaya', t0: 34.80, t1: 35.26 },
+  { w: 'jepitannya', t0: 35.26, t1: 35.70 },
+  { w: 'seimbang:', t0: 35.70, t1: 36.18 },
+  { w: 'kalau', t0: 36.64, t1: 36.86 },
+  { w: 'cuma', t0: 36.86, t1: 37.06 },
+  { w: 'satu', t0: 37.06, t1: 37.32 },
+  { w: 'sisi,', t0: 37.32, t1: 37.72 },
+  { w: 'piringan', t0: 38.04, t1: 38.44 },
+  { w: 'bengkok.', t0: 38.44, t1: 38.80 },
+  { w: 'Yang', t0: 39.34, t1: 39.52 },
+  { w: 'menjepitnya', t0: 39.52, t1: 40.14 },
+  { w: 'kaliper', t0: 40.14, t1: 40.56 },
+  { w: 'ini.', t0: 40.56, t1: 40.84 },
+  { w: 'Minyak', t0: 41.54, t1: 41.84 },
+  { w: 'rem', t0: 41.84, t1: 42.00 },
+  { w: 'mendorong', t0: 42.00, t1: 42.46 },
+  { w: 'piston', t0: 42.46, t1: 42.88 },
+  { w: 'piston', t0: 43.22, t1: 43.80 },
+  { w: 'menekan', t0: 43.80, t1: 44.24 },
+  { w: 'kampas', t0: 44.24, t1: 44.56 },
+  { w: 'dalam', t0: 44.56, t1: 44.84 },
+  { w: 'ke', t0: 44.84, t1: 45.00 },
+  { w: 'piringan.', t0: 45.00, t1: 45.50 },
+  { w: 'Kalipernya', t0: 46.04, t1: 46.56 },
+  { w: 'ikut', t0: 46.56, t1: 46.78 },
+  { w: 'meluncur,', t0: 46.78, t1: 47.26 },
+  { w: 'dan', t0: 47.60, t1: 47.84 },
+  { w: 'jari-jarinya', t0: 47.84, t1: 48.48 },
+  { w: 'menarik', t0: 48.48, t1: 48.82 },
+  { w: 'kampas', t0: 48.82, t1: 49.18 },
+  { w: 'luar', t0: 49.18, t1: 49.60 },
+  { w: 'dengan', t0: 49.60, t1: 49.90 },
+  { w: 'gaya', t0: 49.90, t1: 50.20 },
+  { w: 'yang', t0: 50.20, t1: 50.38 },
+  { w: 'sama', t0: 50.38, t1: 50.58 },
+  { w: 'besar.', t0: 50.58, t1: 50.84 },
+  { w: 'Tenaga', t0: 51.62, t1: 52.00 },
+  { w: 'itu', t0: 52.00, t1: 52.30 },
+  { w: 'datang', t0: 52.30, t1: 52.74 },
+  { w: 'lewat', t0: 52.74, t1: 53.00 },
+  { w: 'selang', t0: 53.00, t1: 53.28 },
+  { w: 'ini', t0: 53.28, t1: 53.56 },
+  { w: 'isinya', t0: 53.96, t1: 54.28 },
+  { w: 'minyak', t0: 54.28, t1: 54.62 },
+  { w: 'rem.', t0: 54.62, t1: 54.84 },
+  { w: 'Minyak', t0: 54.84, t1: 55.80 },
+  { w: 'hampir', t0: 55.80, t1: 56.20 },
+  { w: 'tidak', t0: 56.20, t1: 56.42 },
+  { w: 'bisa', t0: 56.42, t1: 56.66 },
+  { w: 'dimampatkan,', t0: 56.66, t1: 57.40 },
+  { w: 'jadi', t0: 57.60, t1: 58.26 },
+  { w: 'tekanan', t0: 58.26, t1: 58.82 },
+  { w: 'dari', t0: 58.82, t1: 59.00 },
+  { w: 'pedal', t0: 59.00, t1: 59.30 },
+  { w: 'sampai', t0: 59.30, t1: 59.70 },
+  { w: 'ke', t0: 59.70, t1: 59.88 },
+  { w: 'kaliper', t0: 59.88, t1: 60.36 },
+  { w: 'tanpa', t0: 60.36, t1: 60.90 },
+  { w: 'berkurang', t0: 60.90, t1: 61.34 },
+  { w: 'sedikit', t0: 61.34, t1: 61.66 },
+  { w: 'pun.', t0: 61.66, t1: 61.90 },
+  { w: 'Selangnya', t0: 62.30, t1: 62.94 },
+  { w: 'lentur,', t0: 62.94, t1: 63.36 },
+  { w: 'supaya', t0: 63.62, t1: 63.96 },
+  { w: 'ikut', t0: 63.96, t1: 64.22 },
+  { w: 'bergerak', t0: 64.22, t1: 64.66 },
+  { w: 'saat', t0: 64.66, t1: 64.88 },
+  { w: 'roda', t0: 64.88, t1: 65.20 },
+  { w: 'naik-turun.', t0: 65.20, t1: 65.82 },
+  { w: 'Semuanya', t0: 66.36, t1: 67.00 },
+  { w: 'bermula', t0: 67.00, t1: 67.48 },
+  { w: 'di', t0: 67.48, t1: 67.63 },
+  { w: 'sini', t0: 67.63, t1: 67.92 },
+  { w: 'master', t0: 68.30, t1: 68.54 },
+  { w: 'cylinder.', t0: 68.54, t1: 69.02 },
+  { w: 'Pedal', t0: 69.66, t1: 70.00 },
+  { w: 'itu', t0: 70.00, t1: 70.14 },
+  { w: 'tuas:', t0: 70.14, t1: 70.62 },
+  { w: 'injakanmu', t0: 71.12, t1: 71.74 },
+  { w: 'dilipatgandakan', t0: 71.74, t1: 72.60 },
+  { w: 'empat', t0: 72.60, t1: 73.00 },
+  { w: 'kali,', t0: 73.00, t1: 73.34 },
+  { w: 'ditambah', t0: 73.70, t1: 74.10 },
+  { w: 'booster,', t0: 74.10, t1: 74.38 },
+  { w: 'lalu', t0: 74.86, t1: 75.34 },
+  { w: 'menekan', t0: 75.34, t1: 75.78 },
+  { w: 'piston', t0: 75.78, t1: 76.10 },
+  { w: 'kecil.', t0: 76.10, t1: 76.48 },
+  { w: 'Piston', t0: 76.80, t1: 77.44 },
+  { w: 'kecil', t0: 77.44, t1: 77.78 },
+  { w: 'itu', t0: 77.78, t1: 78.04 },
+  { w: 'yang', t0: 78.04, t1: 78.26 },
+  { w: 'mengubah', t0: 78.26, t1: 78.70 },
+  { w: 'injakan', t0: 78.70, t1: 79.12 },
+  { w: 'jadi', t0: 79.12, t1: 79.36 },
+  { w: 'tekanan', t0: 79.36, t1: 79.90 },
+  { w: 'dan', t0: 80.16, t1: 80.50 },
+  { w: 'tekanan', t0: 80.50, t1: 81.00 },
+  { w: 'itu', t0: 81.00, t1: 81.22 },
+  { w: 'yang', t0: 81.22, t1: 81.48 },
+  { w: 'bekerja', t0: 81.48, t1: 81.94 },
+  { w: 'di', t0: 81.94, t1: 82.10 },
+  { w: 'semua', t0: 82.10, t1: 82.40 },
+  { w: 'roda', t0: 82.40, t1: 82.72 },
+  { w: 'sekaligus.', t0: 82.72, t1: 83.26 },
+  { w: 'Begitu', t0: 83.82, t1: 84.38 },
+  { w: 'rantai', t0: 84.38, t1: 84.68 },
+  { w: 'lengkapnya:', t0: 84.68, t1: 85.22 },
+  { w: 'injakan', t0: 85.70, t1: 86.18 },
+  { w: '220', t0: 86.18, t1: 86.59 },
+  { w: 'newton', t0: 86.59, t1: 87.42 },
+  { w: 'berubah', t0: 87.42, t1: 88.28 },
+  { w: 'jadi', t0: 88.28, t1: 88.48 },
+  { w: 'jepitan', t0: 88.48, t1: 88.98 },
+  { w: '17.750', t0: 88.98, t1: 90.22 },
+  { w: 'newton', t0: 90.22, t1: 91.46 },
+  { w: '81', t0: 91.88, t1: 92.42 },
+  { w: 'kali', t0: 92.42, t1: 93.02 },
+  { w: 'lipat.', t0: 93.02, t1: 93.38 },
+  { w: 'Gesekan', t0: 93.86, t1: 94.36 },
+  { w: 'itu', t0: 94.36, t1: 94.62 },
+  { w: 'mengubah', t0: 94.62, t1: 95.02 },
+  { w: 'gerak', t0: 95.02, t1: 95.30 },
+  { w: 'jadi', t0: 95.30, t1: 95.54 },
+  { w: 'panas,', t0: 95.54, t1: 96.06 },
+  { w: 'dan', t0: 96.38, t1: 96.50 },
+  { w: 'panasnya', t0: 96.50, t1: 97.04 },
+  { w: 'dibuang', t0: 97.04, t1: 97.40 },
+  { w: 'sirip', t0: 97.40, t1: 97.74 },
+  { w: 'secepat', t0: 97.74, t1: 98.22 },
+  { w: 'ia', t0: 98.22, t1: 98.36 },
+  { w: 'dibuat.', t0: 98.36, t1: 98.86 },
+  { w: 'Hasilnya:', t0: 99.36, t1: 99.98 },
+  { w: 'mobil', t0: 100.26, t1: 100.44 },
+  { w: '1', t0: 100.44, t1: 100.84 },
+  { w: 'ton', t0: 100.84, t1: 101.12 },
+  { w: 'berhenti', t0: 101.12, t1: 101.56 },
+  { w: 'dari', t0: 101.56, t1: 101.82 },
+  { w: '100', t0: 101.82, t1: 102.14 },
+  { w: 'kilometer', t0: 102.14, t1: 102.50 },
+  { w: 'per', t0: 102.50, t1: 102.86 },
+  { w: 'jam', t0: 102.86, t1: 103.12 },
+  { w: 'dalam', t0: 103.12, t1: 103.54 },
+  { w: 'sekitar', t0: 103.54, t1: 104.04 },
+  { w: '35', t0: 104.04, t1: 104.64 },
+  { w: 'meter.', t0: 104.64, t1: 105.16 },
+  { w: 'Rem', t0: 105.72, t1: 106.06 },
+  { w: 'tromol', t0: 106.06, t1: 106.48 },
+  { w: 'kalah', t0: 106.48, t1: 106.74 },
+  { w: 'di', t0: 106.74, t1: 106.87 },
+  { w: 'sini:', t0: 106.87, t1: 107.12 },
+  { w: 'tertutup,', t0: 107.48, t1: 108.04 },
+  { w: 'panasnya', t0: 108.30, t1: 108.76 },
+  { w: 'terperangkap,', t0: 108.76, t1: 109.32 },
+  { w: 'remnya', t0: 109.70, t1: 110.08 },
+  { w: 'ngempos.', t0: 110.08, t1: 110.42 },
+  { w: 'Jadi,', t0: 111.14, t1: 111.54 },
+  { w: 'yang', t0: 111.88, t1: 112.06 },
+  { w: 'menghentikan', t0: 112.06, t1: 112.56 },
+  { w: 'mobil', t0: 112.56, t1: 112.88 },
+  { w: 'bukan', t0: 112.88, t1: 113.26 },
+  { w: 'remnya', t0: 113.26, t1: 113.66 },
+  { w: 'yang', t0: 113.66, t1: 113.80 },
+  { w: 'kuat', t0: 113.80, t1: 114.14 },
+  { w: 'tapi', t0: 114.30, t1: 115.64 },
+  { w: 'panas', t0: 115.64, t1: 116.04 },
+  { w: 'yang', t0: 116.04, t1: 116.16 },
+  { w: 'dibuang', t0: 116.16, t1: 116.58 },
+  { w: 'secepat', t0: 116.58, t1: 117.03 },
+  { w: 'ia', t0: 117.03, t1: 117.16 },
+  { w: 'dibuat.', t0: 117.16, t1: 117.64 },
+  { w: 'Video', t0: 118.44, t1: 119.12 },
+  { w: 'apa', t0: 119.12, t1: 119.46 },
+  { w: 'yang', t0: 119.46, t1: 119.64 },
+  { w: 'mau', t0: 119.64, t1: 119.78 },
+  { w: 'kamu', t0: 119.78, t1: 120.00 },
+  { w: 'tonton', t0: 120.00, t1: 120.28 },
+  { w: 'selanjutnya?', t0: 120.28, t1: 120.94 },
+];
+const SCENE_END = SCENE_WORDS.map(s => s.t1);
+function wordTime(w) { const f = WORDS.find(x => x.w.toLowerCase().replace(/[^a-z0-9]/g, '') === w.toLowerCase()); return f ? f.t0 : 0; }
+const SUBS = [
+  { t0: 0, t1: 6.16, headline: ['REM CAKRAM'], keys: ['piringan', '1', '100'] },
+  { t0: 6.16, t1: 23.82, headline: ['PIRINGAN'], keys: ['piringan', '36', 'sirip', 'ratusan'] },
+  { t0: 23.82, t1: 39.08, headline: ['KAMPAS REM'], keys: ['kampas', 'dua', 'bengkok'] },
+  { t0: 39.08, t1: 51.37, headline: ['KALIPER + PISTON'], keys: ['kaliper', 'piston', 'minyak'] },
+  { t0: 51.37, t1: 66.14, headline: ['MINYAK REM'], keys: ['minyak', 'tekanan', 'pedal'] },
+  { t0: 66.14, t1: 83.74, headline: ['MASTER CYLINDER'], keys: ['master', 'pedal', 'piston', 'empat'] },
+  { t0: 83.74, t1: 110.97, headline: ['RANTAI GAYA'], keys: ['220', '17750', '81', '35', 'panas'] },
+  { t0: 110.97, t1: 122, headline: null, keys: ['panas'] },
+];
+
+// ---- Renderer / scene ----
+const W = 720, H = 1280, DUR = 122;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.localClippingEnabled = true;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xbfd9ee);
+scene.fog = new THREE.Fog(0xdfe9f2, 8, 30);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(44, W / H, 0.05, 100);
+{
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g2 = c.getContext('2d'); const gr = g2.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#8fb8dd'); gr.addColorStop(0.55, '#c3d9ec'); gr.addColorStop(0.8, '#f2e8d5'); gr.addColorStop(1, '#f7efdd');
+  g2.fillStyle = gr; g2.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(40, 24, 16), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false }));
+  scene.add(sky);
+}
+scene.add(new THREE.HemisphereLight(0xfff3df, 0x8a7a66, 0.55));
+const sun = new THREE.DirectionalLight(0xFFF8E7, 2.4);
+sun.position.set(2.5, 4, 2.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -3; sun.shadow.camera.right = 3;
+sun.shadow.camera.top = 3; sun.shadow.camera.bottom = -3;
+sun.shadow.camera.far = 20; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.01;
+scene.add(sun); scene.add(sun.target);
+const fill = new THREE.DirectionalLight(0xcfe0ff, 0.55); fill.position.set(2.5, 2, 3); scene.add(fill); // depan-kanan: menerangi muka penampang
+const rim = new THREE.DirectionalLight(0xfff0d8, 0.5); rim.position.set(-2, 1.5, -2.5); scene.add(rim);
+const heatLight = new THREE.PointLight(0xff5500, 0, 1.0, 1.5);
+heatLight.position.set(0, 0.31, 0.18); scene.add(heatLight);
+
+// ================= HELPERS =================
+function lerp(a, b, u) { return a + (b - a) * u; }
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function smooth(x) { return x * x * (3 - 2 * x); }
+function smoothstep(a, b, x) { return smooth(clamp((x - a) / (b - a), 0, 1)); }
+const M = (c, r = 0.9, m = 0.0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
+// GHOST: material bodi tembus pandang (koreksi Kartika 9 Des). depthWrite:false
+// supaya panel tidak menulis depth yang menutupi rem/suspensi di baliknya;
+// DoubleSide supaya kedua muka kulit bodi tetap terbaca sebagai bodi.
+const GHOST = (c, o = 0.30) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.4, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false });
+function box(w, h, d, mat, x = 0, y = 0, z = 0, parent = scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+// Jalan aspal + lantai (tanah). TIDAK ADA lagi tiang display / panggung —
+// rem terpasang di mobil sungguhan (koreksi Kartika 9 Des).
+{
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), M(0x3a3f46, 0.95, 0));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = 0; floor.receiveShadow = true; scene.add(floor);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.1), M(0x2b2e33, 0.98, 0));
+  road.rotation.x = -Math.PI / 2; road.position.set(0, 0.001, 0); road.receiveShadow = true; scene.add(road);
+  // garis tepi jalan (sisi jauh) + garis tengah putus-putus (sisi dekat)
+  box(7, 0.002, 0.025, M(0xb9bec4, 0.9, 0), 0, 0.004, -0.48);
+  for (let x = -3.3; x <= 3.3; x += 0.6) box(0.32, 0.002, 0.03, M(0xd7dade, 0.9, 0), x, 0.004, 0.42);
+}
+
+// ================= CLIP PLANE (belah utuh) =================
+// Bidang x=0: hapus separuh kanan (x>0), kamera di sisi +X melihat penampang.
+// constant 0.3 = tidak ada yang terpotong (rakitan max x 0.09); 0 = belah penuh.
+const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.3);
+function clipAmount(t) {
+  // 0 = utuh, 1 = belah penuh. Belah 5.16-6.66, tutup 110.97-113.97.
+  return smoothstep(5.16, 6.66, t) * (1 - smoothstep(110.97, 113.97, t));
+}
+
+// ================= GLB =================
+const loader = new GLTFLoader();
+const rotorGltf = await loader.loadAsync('ref-model-asli/rotor-vented.glb');
+const caliperGltf = await loader.loadAsync('ref-model-asli/caliper-floating.glb');
+const masterGltf = await loader.loadAsync('ref-model-asli/master-pedal.glb');
+const velgGltf = await loader.loadAsync('ref-model-asli/velg-alloy-mint.glb');
+
+const ROTOR_Y = 0.31; // pusat roda = tinggi sumbu roda mobil asli (ban R0.31 menyentuh jalan)
+const spinGroup = new THREE.Group(); // rotor + velg (berputar)
+spinGroup.position.set(0, ROTOR_Y, 0);
+scene.add(spinGroup);
+const rotorGroup = rotorGltf.scene;
+rotorGroup.traverse(o => {
+  if (o.isMesh) {
+    o.castShadow = true; o.receiveShadow = true;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) { m.side = THREE.DoubleSide; m.clippingPlanes = [clipPlane]; m.envMapIntensity = 0.5; }
+  }
+});
+spinGroup.add(rotorGroup);
+// Material piringan (besi cor) untuk glow panas S7 — digelapkan + tekstur cincin
+// aus (lingkaran konsentris) supaya muka piringan tidak putih polos.
+let ironMat = null;
+rotorGroup.traverse(o => { if (o.isMesh && o.name && o.name.startsWith('Rotor_Plate')) ironMat = o.material; });
+if (ironMat) {
+  ironMat.emissive = new THREE.Color(0xff4400); ironMat.emissiveIntensity = 0;
+  // DITERANGKAN (perbaikan stills 9 Des): piringan hampir hitam pekat karena
+  // color gelap x map gelap x metalness tinggi. Base terang + metalness turun.
+  ironMat.color.set(0xd8dce1); ironMat.roughness = 0.5; ironMat.metalness = 0.55;
+  ironMat.envMapIntensity = 0.9;
+  const rc = document.createElement('canvas'); rc.width = rc.height = 512;
+  const rx = rc.getContext('2d');
+  rx.fillStyle = '#c9ccd1'; rx.fillRect(0, 0, 512, 512);
+  for (let r = 40; r < 256; r += 5) {
+    rx.beginPath(); rx.arc(256, 256, r, 0, Math.PI * 2);
+    rx.strokeStyle = r % 10 === 0 ? 'rgba(70,73,78,0.35)' : 'rgba(150,153,158,0.18)';
+    rx.lineWidth = 2; rx.stroke();
+  }
+  const rtex = new THREE.CanvasTexture(rc); rtex.colorSpace = THREE.SRGBColorSpace;
+  ironMat.map = rtex; ironMat.needsUpdate = true;
+}
+// Sirip + top hat + as: diterangkan supaya penampang terbaca (perbaikan 9 Des).
+const finMat = M(0x9aa0a8, 0.4, 0.7);
+rotorGroup.traverse(o => {
+  if (!o.isMesh || !o.name) return;
+  if (o.name.startsWith('Rotor_Fin')) {
+    o.material = finMat; o.material.side = THREE.DoubleSide;
+    o.material.clippingPlanes = [clipPlane]; o.material.envMapIntensity = 0.9;
+  } else if (o.name.startsWith('Rotor_Hat') || o.name.startsWith('Rotor_Axle')) {
+    o.material.color.set(0x7d8187); o.material.envMapIntensity = 0.8;
+  }
+});
+
+const velg = velgGltf.scene;
+velg.scale.setScalar(0.21);
+velg.position.z = 0.035; // jari-jari velg DI DEPAN muka piringan (bukan terkubur di dalamnya)
+velg.traverse(o => {
+  if (o.isMesh) {
+    o.castShadow = true; o.receiveShadow = true;
+    o.material = o.material.clone();
+    o.material.transparent = true; o.material.envMapIntensity = 0.6;
+  }
+});
+spinGroup.add(velg);
+
+// ---- Ban (lathe profil tapak + dinding samping), di spinGroup: ikut berputar,
+// muncul di S1 + S8, hilang saat belah (seperti velg). R luar 0.31 = menyentuh jalan. ----
+const tireGroup = new THREE.Group();
+spinGroup.add(tireGroup);
+{
+  const prof = [
+    [0.198, -0.085], [0.205, -0.098], [0.230, -0.104], [0.260, -0.100],
+    [0.290, -0.088], [0.306, -0.075], [0.312, -0.055], [0.312, 0.055],
+    [0.306, 0.075], [0.290, 0.088], [0.260, 0.100], [0.230, 0.104],
+    [0.205, 0.098], [0.198, 0.085], [0.198, -0.085],
+  ].map(p => new THREE.Vector2(p[0], p[1]));
+  const tg = new THREE.LatheGeometry(prof, 48);
+  tg.rotateX(Math.PI / 2); // sumbu lathe Y -> Z (sumbu roda)
+  const tire = new THREE.Mesh(tg, M(0x17181a, 0.95, 0));
+  tire.castShadow = true; tire.receiveShadow = true; tireGroup.add(tire);
+  // alur tapak (3 cincin) + ring dinding samping
+  for (const z of [-0.03, 0, 0.03]) {
+    const gr = new THREE.Mesh(new THREE.TorusGeometry(0.3125, 0.002, 6, 48), M(0x0c0c0d, 0.95, 0));
+    gr.position.z = z; tireGroup.add(gr);
+  }
+  for (const z of [-0.101, 0.101]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.0025, 6, 48), M(0x2a2c2e, 0.9, 0));
+    ring.position.z = z; tireGroup.add(ring);
+  }
+}
+
+const caliperGroup = caliperGltf.scene;
+caliperGroup.position.set(0, ROTOR_Y, 0);
+caliperGroup.traverse(o => {
+  if (o.isMesh) {
+    o.castShadow = true; o.receiveShadow = true;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) { m.side = THREE.DoubleSide; m.clippingPlanes = [clipPlane]; m.envMapIntensity = 0.5; }
+  }
+});
+scene.add(caliperGroup);
+const parts = {};
+caliperGroup.traverse(o => { if (o.name) parts[o.name] = o; });
+// Kampas: DIBESARKAN + bahan gesek coklat gelap supaya jelas beda dari
+// kaliper merah (perbaikan stills 9 Des). Hanya lebar/tinggi diperbesar
+// (sumbu x/y lokal); tebal (z) tetap supaya tidak menembus piringan.
+const padFrictionMat = M(0x8a5a30, 0.95, 0.0);
+const padBackMat = M(0x4e565e, 0.45, 0.7);
+caliperGroup.traverse(o => {
+  if (!o.isMesh || !o.name) return;
+  if (o.name.includes('Friction')) {
+    o.material = padFrictionMat; o.material.side = THREE.DoubleSide;
+    o.material.clippingPlanes = [clipPlane]; o.material.envMapIntensity = 0.6;
+    o.scale.set(1.25, 1.2, 1);
+  } else if (o.name.includes('PAD_') && o.name.includes('_Back')) {
+    o.material = padBackMat; o.material.side = THREE.DoubleSide;
+    o.material.clippingPlanes = [clipPlane]; o.material.envMapIntensity = 0.7;
+    o.scale.set(1.2, 1.15, 1);
+  }
+});
+const PISTON_Z0 = parts.PISTON ? parts.PISTON.position.z : -0.034;
+const PADIN_Z0 = {};
+for (const n of ['PAD_IN_Back', 'PAD_IN_Friction']) if (parts[n]) PADIN_Z0[n] = parts[n].position.z;
+const PADOUT_Z0 = {};
+for (const n of ['PAD_OUT_Back', 'PAD_OUT_Friction']) if (parts[n]) PADOUT_Z0[n] = parts[n].position.z;
+
+const masterGroup = masterGltf.scene;
+masterGroup.position.set(-0.62, 0.62, 0); // master TETAP di tinggi firewall (bukan ikut turun dgn roda)
+masterGroup.traverse(o => {
+  if (o.isMesh) {
+    o.castShadow = true; o.receiveShadow = true;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) { m.side = THREE.DoubleSide; m.envMapIntensity = 0.5; }
+  }
+});
+scene.add(masterGroup);
+const mparts = {};
+masterGroup.traverse(o => { if (o.name) mparts[o.name] = o; });
+// PEDAL BARU (prosedural, perbaikan stills 9 Des): pedal GLB bentuknya balok
+// abu polos — diganti bantalan karet bergerigi + sudut miring + lengan bertingkat.
+// Pivot sama dengan GLB: (-0.16, 0.10, 0) di ruang lokal masterGroup.
+if (mparts.PEDAL) mparts.PEDAL.visible = false;
+const pedalNew = new THREE.Group();
+pedalNew.position.set(-0.16, 0.10, 0);
+masterGroup.add(pedalNew);
+{
+  const armMat = M(0x3a3d42, 0.5, 0.7);
+  box(0.026, 0.30, 0.022, armMat, 0, -0.14, 0, pedalNew); // lengan utama
+  const armLow = box(0.024, 0.11, 0.020, armMat, 0.012, -0.275, 0, pedalNew);
+  armLow.rotation.z = 0.22; // tekukan bawah lengan
+  const padG = new THREE.Group();
+  padG.position.set(0.032, -0.315, 0); padG.rotation.x = -0.42; // bantalan miring ~24°
+  pedalNew.add(padG);
+  box(0.09, 0.065, 0.014, M(0x6a6e75, 0.45, 0.7), 0, 0, 0, padG); // pelat bantalan
+  box(0.084, 0.059, 0.007, M(0x17181a, 0.95, 0.0), 0, 0, 0.009, padG); // muka karet
+  for (let i = 0; i < 4; i++) box(0.080, 0.007, 0.004, M(0x33353a, 0.9, 0.1), 0, -0.021 + i * 0.014, 0.0135, padG); // gerigi karet
+}
+const MASTER_PISTON_X0 = mparts.Master_Piston ? mparts.Master_Piston.position.x : 0.10;
+const PUSHROD_X0 = mparts.Pushrod ? mparts.Pushrod.position.x : 0.02;
+
+// ================= KONTEKS MOBIL — FIREWALL / RUANG MESIN =================
+// Firewall: panel vertikal (bidang YZ) di x=-0.70, tepat di belakang booster.
+// Sengaja HANYA sampai z=+0.06 (sisi kamera dipotong ala cutaway) supaya kamera
+// S6 tetap bisa melihat pedal (sisi kabin) + master (sisi mesin).
+{
+  // Panel firewall utuh dari lantai (y=0.05) sampai cowl (y=1.02): partisi bodi,
+  // bukan tiang. TEMBUS PANDANG (GHOST, koreksi Kartika 9 Des) supaya master
+  // cylinder + booster + pedal di depannya tetap terlihat menembus firewall.
+  const fw = box(0.03, 0.97, 0.51, GHOST(0x274b73, 0.30), -0.70, 0.535, -0.195);
+  fw.castShadow = false; fw.receiveShadow = false;
+  // cowl: lis horizontal di puncak firewall (alas kaca depan) — firewall terbaca
+  // sebagai struktur bodi (bentuk L), bukan papan lepas.
+  const cowl = box(0.28, 0.025, 0.51, GHOST(0x274b73, 0.30), -0.56, 1.015, -0.195);
+  cowl.castShadow = false; cowl.receiveShadow = false;
+  // stud pemasangan booster -> firewall (4 baut di lingkaran baut booster)
+  for (const [dy, dz] of [[0.07, 0.05], [0.07, -0.05], [-0.07, 0.05], [-0.07, -0.05]]) {
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 10), M(0x6a6e75, 0.4, 0.8));
+    s.rotation.z = Math.PI / 2; s.position.set(-0.675, 0.62 + dy, dz); scene.add(s);
+  }
+  // braket pedal: dari firewall ke pivot pedal (-0.78, 0.72, 0)
+  const br = box(0.10, 0.03, 0.035, M(0x2c2f34, 0.6, 0.5), -0.74, 0.725, 0);
+  br.rotation.z = -0.12;
+}
+
+// Selang minyak: dari inlet kaliper ke outlet master cylinder (TubeGeometry, statis).
+// Busur RENDAH (sebelumnya menjulang ke y=0.98 dan memotong teks) + tipis + abu gelap.
+{
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.06, ROTOR_Y + 0.18, -0.01), // inlet kaliper (0.06, 0.49)
+    new THREE.Vector3(-0.02, 0.60, 0.04),
+    new THREE.Vector3(-0.22, 0.63, 0.04),
+    new THREE.Vector3(-0.41, 0.62, 0.02), // outlet master cylinder
+  ]);
+  const hose = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.007, 10), M(0x23262b, 0.6, 0.1));
+  hose.castShadow = true; scene.add(hose);
+}
+
+// ================= KONTEKS MOBIL — BODI SAMPING + SUSPENSI =================
+// Mobil menghadap +X (depan = +X, kabin = -X). Panel bodi di z=-0.19 (sisi
+// dalam / cutaway): roda + rem terlihat utuh di depannya, panel jadi latar
+// "ini mobil sungguhan". Ban R0.31 menyentuh jalan (pusat roda y=0.31).
+{
+  const s = new THREE.Shape();
+  s.moveTo(1.05, 0.31); s.lineTo(1.05, 0.78); s.lineTo(0.55, 0.92);
+  s.lineTo(-1.05, 0.92); s.lineTo(-1.05, 0.31); s.lineTo(-0.35, 0.31);
+  s.absarc(0, 0.31, 0.35, Math.PI, 0, false); // lengkung roda (atas)
+  s.lineTo(1.05, 0.31);
+  const panel = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }), GHOST(0x274b73, 0.30));
+  panel.position.z = -0.19; panel.castShadow = false; panel.receiveShadow = false;
+  scene.add(panel);
+  // sumur roda (liner gelap) di belakang ban — ikut GHOST supaya tidak jadi
+  // lubang hitam di balik ban saat bodi tembus pandang.
+  const well = new THREE.Mesh(new THREE.CircleGeometry(0.44, 40), GHOST(0x14161a, 0.30));
+  well.position.set(0, 0.31, -0.178); well.receiveShadow = false; scene.add(well);
+  // lis lengkung roda
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(0.355, 0.012, 8, 40, Math.PI), GHOST(0x1c2f42, 0.35));
+  trim.position.set(0, 0.31, -0.172); scene.add(trim);
+  // garis pintu + gagang + lis bawah (di muka panel, z=-0.168) — ikut GHOST,
+  // garis bodi tetap terbaca samar sebagai kulit mobil, bukan papan pekat.
+  const dark = GHOST(0x14181c, 0.40);
+  const dl1 = box(0.008, 0.55, 0.006, dark, -0.40, 0.62, -0.168);
+  const dl2 = box(0.008, 0.55, 0.006, dark, -0.90, 0.62, -0.168);
+  const hd = box(0.09, 0.018, 0.008, GHOST(0x8a9098, 0.40), -0.78, 0.80, -0.167);
+  const lb1 = box(0.68, 0.055, 0.008, GHOST(0x1c2f42, 0.35), 0.70, 0.335, -0.168); // lis bawah depan
+  const lb2 = box(0.68, 0.055, 0.008, GHOST(0x1c2f42, 0.35), -0.70, 0.335, -0.168); // lis bawah belakang
+  const hl = box(0.10, 0.07, 0.012, GHOST(0xdfe8f0, 0.35), 0.99, 0.70, -0.167);
+  for (const b of [dl1, dl2, hd, lb1, lb2, hl]) { b.castShadow = false; b.receiveShadow = false; }
+}
+// ---- Suspensi: knuckle + strut + lower control arm (semua statis, z≈-0.13) ----
+const STEEL = M(0x4a4e55, 0.45, 0.75);
+const STEEL_D = M(0x2c2f34, 0.55, 0.6);
+function tubeBetween(a, b, r, mat) {
+  const d = new THREE.Vector3().subVectors(b, a);
+  const len = d.length();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mat);
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+  m.castShadow = true; scene.add(m); return m;
+}
+{
+  // knuckle + hub + braket kaliper: ikut TERBELAH di bidang x=0 seperti rem —
+  // kalau utuh, separuh kanannya menonjol melewati bidang belah seperti drum.
+  const CUT_STEEL = M(0x4a4e55, 0.45, 0.75, { side: THREE.DoubleSide, clippingPlanes: [clipPlane] });
+  const CUT_STEEL_D = M(0x2c2f34, 0.55, 0.6, { side: THREE.DoubleSide, clippingPlanes: [clipPlane] });
+  const kn = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.12, 24), CUT_STEEL_D);
+  kn.rotation.x = Math.PI / 2; kn.position.set(0, 0.31, -0.08); kn.castShadow = true; scene.add(kn);
+  const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.015, 24), CUT_STEEL);
+  fl.rotation.x = Math.PI / 2; fl.position.set(0, 0.31, -0.018); scene.add(fl);
+  // strut (coilover): tabung + per keong + dudukan atas ke bodi
+  // (puncak diturunkan 0.07 supaya dudukan atas tidak terpotong tepi frame di S1)
+  tubeBetween(new THREE.Vector3(0.02, 0.375, -0.13), new THREE.Vector3(0.10, 0.77, -0.13), 0.020, STEEL);
+  tubeBetween(new THREE.Vector3(0.035, 0.375, -0.13), new THREE.Vector3(0.065, 0.56, -0.13), 0.030, STEEL_D);
+  const helixPts = [];
+  for (let i = 0; i <= 60; i++) {
+    const u = i / 60, ang = u * Math.PI * 2 * 4.5;
+    helixPts.push(new THREE.Vector3(0.055 + u * 0.041 + Math.cos(ang) * 0.038, 0.58 + u * 0.17, -0.13 + Math.sin(ang) * 0.038));
+  }
+  const spring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helixPts), 120, 0.008, 8), M(0x22252a, 0.5, 0.5));
+  spring.castShadow = true; scene.add(spring);
+  box(0.11, 0.03, 0.07, STEEL_D, 0.10, 0.785, -0.15); // dudukan atas strut
+  box(0.05, 0.03, 0.06, STEEL_D, 0.10, 0.78, -0.175); // penghubung ke panel bodi
+  // lower control arm (A-arm) + ball joint + subframe
+  tubeBetween(new THREE.Vector3(-0.24, 0.20, -0.13), new THREE.Vector3(0, 0.25, -0.13), 0.016, STEEL);
+  tubeBetween(new THREE.Vector3(0.22, 0.20, -0.13), new THREE.Vector3(0, 0.25, -0.13), 0.016, STEEL);
+  const bj = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12), STEEL);
+  bj.position.set(0, 0.25, -0.13); scene.add(bj);
+  box(0.55, 0.04, 0.05, STEEL_D, -0.01, 0.19, -0.13); // subframe
+  box(0.03, 0.13, 0.04, STEEL_D, -0.24, 0.25, -0.14); // dudukan subframe kiri
+  box(0.03, 0.13, 0.04, STEEL_D, 0.22, 0.25, -0.14); // dudukan subframe kanan
+  // braket kaliper -> knuckle (kaliper mengambang menempel di knuckle, bukan melayang)
+  box(0.10, 0.14, 0.03, CUT_STEEL_D, 0.03, 0.44, -0.045);
+}
+
+// ---- Sudut putar rotor: lookup terintegrasi dari profil kecepatan ----
+// S1: 14 rad/dtk -> 0 pada 8-11 dtk. S2-S7: 1.2 rad/dtk pelan. S8: 0.
+const SPIN = (() => {
+  const dt = 0.05, arr = [0];
+  for (let t = dt; t <= DUR + dt; t += dt) {
+    const tt = t - dt / 2;
+    let v = 0;
+    if (tt < 5.5) v = 14;
+    else if (tt < 6.16) v = 14 * (1 - smoothstep(5.5, 6.16, tt));
+    else if (tt < 110.97) v = 1.2;
+    else v = 0;
+    arr.push(arr[arr.length - 1] + v * dt);
+  }
+  return (t) => {
+    const i = clamp(Math.floor(t / dt), 0, arr.length - 2);
+    const u = (t - i * dt) / dt;
+    return arr[i] * (1 - u) + arr[i + 1] * u;
+  };
+})();
+
+// ================= OVERLAY 2D (gaya Aspal v6 / Cipali) =================
+const ov = document.getElementById('ov');
+const g = ov.getContext('2d');
+function rr(x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+function drawHeadline(lines, t0, t1, t) {
+  if (t < t0 || t > t1 || !lines.length) return;
+  const a = Math.min(1, (t1 - t) / 0.25);
+  g.save(); g.globalAlpha = a;
+  const y = 58, pad = 26, lh = 52;
+  g.font = '900 44px "IBM Plex Mono", monospace';
+  let maxw = 0; for (const L of lines) maxw = Math.max(maxw, g.measureText(L).width);
+  const w = maxw + pad * 2, h = lines.length * lh + 30;
+  g.fillStyle = 'rgba(8,14,24,0.82)'; rr(36, y, w, h, 14); g.fill();
+  g.fillStyle = '#f26b1d'; g.fillRect(36, y, 8, h);
+  g.fillStyle = '#f5f7fa'; g.textAlign = 'left'; g.textBaseline = 'top';
+  lines.forEach((L, i) => g.fillText(L, 36 + pad + 8, y + 16 + i * lh));
+  g.restore();
+}
+function drawBigNumbers(t) {
+  // S7: kartu angka besar "81x" dan "35 m" — muncul saat diucapkan
+  const t81 = wordTime('81'), t35 = wordTime('35');
+  const cards = [
+    { v: '81x', label: 'LIPAT GAYA · INJAKAN JADI JEPITAN', t0: t81, y: 150 },
+    { v: '35 m', label: 'BERHENTI DARI 100 KM/JAM', t0: t35, y: 380 },
+  ];
+  for (const c of cards) {
+    if (t < c.t0 || t > 110.97) continue;
+    const a = Math.min(1, (t - c.t0) / 0.12, (110.97 - t) / 0.5);
+    g.save(); g.globalAlpha = a;
+    const w = 520, h = 190, x = (W - w) / 2;
+    g.fillStyle = '#080e18'; rr(x, c.y, w, h, 18); g.fill();
+    g.strokeStyle = '#f26b1d'; g.lineWidth = 3; rr(x, c.y, w, h, 18); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 110px "IBM Plex Mono", monospace';
+    g.fillStyle = '#f26b1d'; g.fillText(c.v, W / 2, c.y + 72);
+    g.font = '700 22px "IBM Plex Mono", monospace';
+    g.fillStyle = '#f5f7fa'; g.fillText(c.label, W / 2, c.y + 160);
+    g.restore();
+  }
+}
+function drawSpeedLines(t) {
+  // S1: garis kecepatan — mobil melaju (+X = ke kanan layar), dunia mengalir ke kiri
+  if (t >= 6.16) return;
+  const a = (1 - smoothstep(5.0, 6.16, t)) * 0.5;
+  g.save(); g.globalAlpha = a;
+  g.strokeStyle = '#ffffff'; g.lineCap = 'round';
+  for (let i = 0; i < 18; i++) {
+    const y = 200 + ((i * 97) % 700);
+    const len = 70 + ((i * 53) % 90);
+    const x0 = (((((i * 173) % 760) - t * 260) % 820) + 820) % 820 - 50;
+    g.lineWidth = 2 + (i % 3);
+    g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + len, y); g.stroke();
+  }
+  g.restore();
+}
+function drawCaptions(t) {
+  const cur = WORDS.filter(w => t >= w.t0 && t < w.t1);
+  const act = WORDS.filter(w => t >= w.t0 && t < w.t1 + 0.9).slice(-4);
+  if (!act.length) return;
+  const sceneIdx = SCENE_END.findIndex(e => t < e);
+  const sub = SUBS[sceneIdx < 0 ? 7 : sceneIdx];
+  g.save();
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  let fs = 40;
+  const measure = (f) => {
+    let tot = 0;
+    for (const w of act) {
+      const isCurW = cur.includes(w);
+      g.font = (isCurW ? '900 ' : '700 ') + (isCurW ? f + 6 : f) + 'px "IBM Plex Mono", monospace';
+      tot += g.measureText(w.w).width + 14;
+    }
+    return tot;
+  };
+  let total = measure(fs);
+  if (total > 672) { fs = Math.max(28, Math.floor(fs * 672 / total)); total = measure(fs); }
+  g.font = '700 ' + fs + 'px "IBM Plex Mono", monospace';
+  const slots = act.map(w => {
+    const isCurW = cur.includes(w);
+    g.font = (isCurW ? '900 ' : '700 ') + (isCurW ? fs + 6 : fs) + 'px "IBM Plex Mono", monospace';
+    return g.measureText(w.w).width + 14;
+  });
+  total = slots.reduce((a, v) => a + v, 0);
+  let x = W / 2 - total / 2;
+  x = Math.max(24, Math.min(x, W - 24 - total));
+  for (let i = 0; i < act.length; i++) {
+    const w = act[i];
+    const isCur = cur.includes(w);
+    const isKey = sub.keys.includes(w.w.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    g.font = (isCur ? '900 ' : '700 ') + (isCur ? fs + 6 : fs) + 'px "IBM Plex Mono", monospace';
+    const cx = x + slots[i] / 2, y = 990 + (isCur ? -3 : 0);
+    g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,0.85)';
+    g.strokeText(w.w, cx, y);
+    g.fillStyle = isKey ? '#f26b1d' : (isCur ? '#ffffff' : '#e8eef4');
+    g.fillText(w.w, cx, y);
+    x += slots[i];
+  }
+  g.restore();
+}
+function drawClosingText(t0, t1, t) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) / 0.3, (t1 - t) / 0.3);
+  g.save(); g.globalAlpha = a;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.font = '900 44px "IBM Plex Mono", monospace';
+  g.lineWidth = 8; g.strokeStyle = 'rgba(0,0,0,0.85)';
+  g.strokeText('PANAS DIBUANG', W / 2, 300);
+  g.fillStyle = '#ffd60a'; g.fillText('PANAS DIBUANG', W / 2, 300);
+  g.font = '900 40px "IBM Plex Mono", monospace';
+  g.strokeText('SECEPAT IA DIBUAT', W / 2, 365);
+  g.fillStyle = '#f26b1d'; g.fillText('SECEPAT IA DIBUAT', W / 2, 365);
+  g.font = '700 26px "IBM Plex Mono", monospace';
+  g.lineWidth = 6; g.strokeText('Video apa yang mau kamu tonton selanjutnya?', W / 2, 430);
+  g.fillStyle = '#f5f7fa'; g.fillText('Video apa yang mau kamu tonton selanjutnya?', W / 2, 430);
+  g.restore();
+}
+const V3 = new THREE.Vector3();
+function project(v) {
+  V3.copy(v).project(camera);
+  return { x: (V3.x * 0.5 + 0.5) * W, y: (-V3.y * 0.5 + 0.5) * H, behind: V3.z > 1 };
+}
+function drawLabel(text, v, t0, t1, t, dx = 90, dy = -46) {
+  if (t < t0 || t > t1) return;
+  const p = project(v); if (p.behind) return;
+  if (p.x < -100 || p.x > W + 100 || p.y < -100 || p.y > H + 100) return;
+  const a = Math.min(1, (t - t0) / 0.12, (t1 - t) / 0.25);
+  g.save(); g.globalAlpha = a;
+  g.font = '700 24px "IBM Plex Mono", monospace';
+  const lw = g.measureText(text).width + 26;
+  const tx = Math.max(16, Math.min(p.x + dx, W - 16 - lw));
+  const ty = Math.max(16, Math.min(p.y + dy, H - 16 - 38));
+  g.strokeStyle = '#ffd60a'; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(tx - 8, ty + 14); g.stroke();
+  g.fillStyle = '#ffd60a'; g.beginPath(); g.arc(p.x, p.y, 6, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(8,14,24,0.85)'; rr(tx, ty, lw, 38, 8); g.fill();
+  g.fillStyle = '#ffd60a'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillText(text, tx + 13, ty + 20);
+  g.restore();
+}
+
+// ================= CAMERA PATH (satu jalur, tanpa hard cut) =================
+// Jalur dihitung ulang 9 Des: pusat roda turun 0.62 -> 0.31 (ban menyentuh jalan),
+// master tetap di y=0.62. Satu jalur kontinu, tanpa lompatan.
+// [t, px, py, pz, tx, ty, tz]
+const CAM = [
+  [0.0, 1.15, 0.85, 1.75, 0, 0.42, 0],
+  [3.36, 0.70, 0.66, 1.12, 0, 0.35, 0],
+  [6.16, 0.32, 0.48, 0.68, 0, 0.31, 0],
+  [12.95, 0.58, 0.52, 0.82, 0, 0.31, 0],
+  [23.82, 0.52, 0.54, 0.78, 0, 0.33, 0],
+  [32.14, 0.42, 0.56, 0.66, 0, 0.38, 0],
+  [42.15, 0.42, 0.58, 0.66, 0, 0.40, 0],
+  [51.37, 0.08, 0.62, 0.92, -0.15, 0.44, 0],
+  [59.43, -0.28, 0.82, 1.50, -0.25, 0.48, 0],
+  [69.07, -0.52, 0.82, 1.05, -0.55, 0.55, 0],
+  [80.81, -0.82, 0.80, 0.88, -0.64, 0.56, 0],
+  [89.19, -0.30, 0.95, 1.32, -0.30, 0.50, 0],
+  [100.08, -0.05, 1.12, 1.80, -0.30, 0.55, 0],
+  [110.97, 0.15, 1.05, 1.65, -0.30, 0.52, 0],
+  [116.31, 0.65, 1.05, 1.55, -0.28, 0.50, 0],
+  [122.0, 0.75, 1.08, 1.60, -0.28, 0.50, 0],
+];
+// FOV: 44 normal; 49 untuk bidikan lebar S7-S8 (sebelumnya 52 — terlalu lebar,
+// dua display terasa berjauhan).
+function fovAt(t) { return 44 + 5 * smoothstep(87.82, 91.82, t); }
+function camPath(t) {
+  if (t <= CAM[0][0]) return CAM[0].slice(1);
+  for (let i = 0; i < CAM.length - 1; i++) {
+    const a = CAM[i], b = CAM[i + 1];
+    if (t >= a[0] && t <= b[0]) {
+      const u = smoothstep(a[0], b[0], t);
+      return [lerp(a[1], b[1], u), lerp(a[2], b[2], u), lerp(a[3], b[3], u), lerp(a[4], b[4], u), lerp(a[5], b[5], u), lerp(a[6], b[6], u)];
+    }
+  }
+  return CAM[CAM.length - 1].slice(1);
+}
+
+// Label anchors (world coords; pusat roda y=0.31, master tetap y=0.62)
+const A = {
+  rotorEdge: new THREE.Vector3(-0.15, 0.31, 0), // tepi kiri (separuh +x terpotong clip)
+  fins: new THREE.Vector3(-0.02, 0.39, 0), // puncak cincin sirip di bidang potong
+  airIn: new THREE.Vector3(-0.08, 0.31, 0.02),
+  pad: new THREE.Vector3(0, 0.44, -0.018),
+  padMat: new THREE.Vector3(0.04, 0.47, -0.018),
+  piston: new THREE.Vector3(0, 0.445, -0.034),
+  caliper: new THREE.Vector3(0.06, 0.50, 0),
+  hose: new THREE.Vector3(-0.15, 0.60, 0.05),
+  pressure: new THREE.Vector3(-0.30, 0.60, 0.05),
+  master: new THREE.Vector3(-0.495, 0.62, 0),
+  booster: new THREE.Vector3(-0.62, 0.62, 0),
+  pedal: new THREE.Vector3(-0.74, 0.48, 0), // di lengan pedal saat terinjak (bukan -0.78: lengan bergeser +x saat pedal ditekan)
+};
+
+// ================= RENDERFRAME =================
+function renderFrame(t) {
+  t = Math.min(Math.max(t, 0), DUR);
+  // --- belah utuh: animasi constant bidang potong ---
+  const ca = clipAmount(t);
+  clipPlane.constant = lerp(0.3, 0, ca);
+  // --- velg + ban: ada di S1, hilang saat belah, kembali di S8 ---
+  const velgFade = smoothstep(5.16, 6.16, t) * (1 - smoothstep(111.97, 113.97, t));
+  velg.traverse(o => { if (o.isMesh) { o.visible = velgFade < 0.99; o.material.opacity = 1 - velgFade; } });
+  tireGroup.traverse(o => { if (o.isMesh) { o.visible = velgFade < 0.99; o.material.transparent = true; o.material.opacity = 1 - velgFade; } });
+  // --- putar rotor + velg ---
+  spinGroup.rotation.z = -SPIN(t);
+  // --- jepit S4: piston + kampas (35-47) ---
+  const press = smoothstep(42.0, 45.0, t) * (1 - smoothstep(48.37, 51.37, t));
+  if (parts.PISTON) parts.PISTON.position.z = PISTON_Z0 + 0.004 * press;
+  for (const n of Object.keys(PADIN_Z0)) if (parts[n]) parts[n].position.z = PADIN_Z0[n] + 0.003 * press;
+  for (const n of Object.keys(PADOUT_Z0)) if (parts[n]) parts[n].position.z = PADOUT_Z0[n] - 0.003 * press;
+  if (caliperGroup) caliperGroup.position.z = -0.0015 * press;
+  // --- pedal + piston master S6 (58-70) ---
+  const pedalPress = smoothstep(75.34, 78.34, t) * (1 - smoothstep(80.74, 83.74, t));
+  if (pedalNew) pedalNew.rotation.z = 0.18 * pedalPress;
+  if (mparts.Master_Piston) mparts.Master_Piston.position.x = MASTER_PISTON_X0 + 0.015 * pedalPress;
+  if (mparts.Pushrod) mparts.Pushrod.position.x = PUSHROD_X0 + 0.015 * pedalPress;
+  // --- panas S7: glow piringan + lampu panas ---
+  const heat = smoothstep(95.54, 103.54, t) * (1 - smoothstep(104.97, 110.97, t));
+  if (ironMat) ironMat.emissiveIntensity = 1.4 * heat;
+  heatLight.intensity = 2.0 * heat;
+  // --- kamera ---
+  const c = camPath(t);
+  const swayX = Math.sin(t * 0.5) * 0.01, swayY = Math.cos(t * 0.37) * 0.008;
+  camera.position.set(c[0] + swayX, c[1] + swayY, c[2]);
+  camera.lookAt(c[3], c[4], c[5]);
+  camera.fov = fovAt(t); camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  renderer.render(scene, camera);
+  // --- overlay 2D ---
+  g.clearRect(0, 0, W, H);
+  const si = SCENE_END.findIndex(e => t < e); const s = si < 0 ? 7 : si;
+  if (SUBS[s].headline) drawHeadline(SUBS[s].headline, SUBS[s].t0, SUBS[s].t1, t);
+  drawSpeedLines(t);
+  if (s === 6) drawBigNumbers(t);
+  // label per adegan (jangkar di objeknya sendiri)
+  drawLabel('PIRINGAN', A.rotorEdge, wordTime('piringannya'), 23.82, t, 60, -70);
+  drawLabel('36 SIRIP', A.fins, wordTime('36'), 23.82, t, 120, -90);
+  drawLabel('UDARA DINGIN MASUK', A.airIn, wordTime('menyedot'), 23.82, t, -330, -60);
+  drawLabel('KAMPAS REM', A.pad, wordTime('kampas'), 39.08, t, 60, -70);
+  drawLabel('BAHAN GESEK — CEPAT AUS', A.padMat, wordTime('gesek'), 39.08, t, -340, 60);
+  drawLabel('PISTON', A.piston, wordTime('piston'), 51.37, t, 60, -80);
+  drawLabel('KALIPER', A.caliper, wordTime('kaliper'), 51.37, t, 60, -70);
+  drawLabel('MINYAK REM', A.hose, wordTime('selang'), 66.14, t, -300, -60);
+  drawLabel('TEKANAN 77 BAR', A.pressure, wordTime('tekanan'), 66.14, t, -300, 60);
+  drawLabel('MASTER CYLINDER', A.master, wordTime('master'), 83.74, t, 60, -70);
+  drawLabel('BOOSTER', A.booster, wordTime('booster'), 83.74, t, -260, 60);
+  // Label PEDAL hanya di S6 (t0=66.14): di S5 kata 'pedal' sudah diucapkan tapi
+  // pedalnya di luar frame — labelnya dulu menunjuk ke luar frame.
+  drawLabel('PEDAL — TUAS 4x', A.pedal, 66.14, 83.74, t, -300, 60);
+  drawCaptions(t);
+  drawClosingText(114.3, 122, t);
+}
+window.WORDS = WORDS;
+window.SCENE_END = SCENE_END;
+window.renderFrame = renderFrame;
+window.__ready = true;
+</script>
+<audio id="nar" src="narasi-rem-cakram.mp3" preload="auto"></audio>
+<canvas id="rec" width="720" height="1280" style="display:none"></canvas>
+<script>
+(function(){
+  var infoScene=document.getElementById('infoScene'),
+      infoSentence=document.getElementById('infoSentence'),
+      infoTime=document.getElementById('infoTime'),
+      stage=document.getElementById('stage'),
+      grid=document.getElementById('sceneGrid'),
+      playAllBtn=document.getElementById('playAllBtn'),
+      btn=document.getElementById('recBtn'),
+      statusEl=document.getElementById('status'), dl=document.getElementById('dlBtn'),
+      audio=document.getElementById('nar'),
+      glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
+      recC=document.getElementById('rec'), rctx=recC.getContext('2d');
+  var DUR=122, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
+    var s=parseInt(q.get('scene'),10); if(s>=1&&s<=8) PARAM_SCENE=s-1;
+    var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
+  var SCENE_END=[6.16,23.82,39.08,51.37,66.14,83.74,110.97,121.17];
+  var SCENE_START=[0,6.16,23.82,39.08,51.37,66.14,83.74,110.97];
+  var SCENES=[
+    {title:'Hook — piringan kecil vs mobil 1 ton', sent:'Bagaimana piringan kecil ini menghentikan mobil 1 ton yang melaju 100 kilometer per jam?'},
+    {title:'Piringan — 36 sirip buang panas', sent:'Ini piringannya — cuma selebar piring makan. Di dalamnya bukan besi pejal: dua cakram yang disatukan 36 sirip. Saat berputar, sirip itu menyedot udara dingin dan membuang panas ke tepi. Sekali rem keras, permukaannya bisa sepanas ratusan derajat.'},
+    {title:'Kampas rem — dua sisi menjepit', sent:'Yang menjepitnya dua kampas — satu di tiap sisi. Kampas ini bukan besi, tapi bahan gesek yang sengaja dibuat cepat aus, supaya piringannya yang awet. Dua sisi supaya jepitannya seimbang: kalau cuma satu sisi, piringan bengkok.'},
+    {title:'Kaliper + piston', sent:'Yang menjepitnya kaliper ini. Minyak rem mendorong piston — piston menekan kampas dalam ke piringan. Kalipernya ikut meluncur, dan jari-jarinya menarik kampas luar dengan gaya yang sama besar.'},
+    {title:'Minyak rem — tekanan 77 bar', sent:'Tenaga itu datang lewat selang ini — isinya minyak rem. Minyak hampir tidak bisa dimampatkan, jadi tekanan dari pedal sampai ke kaliper tanpa berkurang sedikit pun. Selangnya lentur, supaya ikut bergerak saat roda naik-turun.'},
+    {title:'Master cylinder + pedal', sent:'Semuanya bermula di sini — master cylinder. Pedal itu tuas: injakanmu dilipatgandakan empat kali, ditambah booster, lalu menekan piston kecil. Piston kecil itu yang mengubah injakan jadi tekanan — dan tekanan itu yang bekerja di semua roda sekaligus.'},
+    {title:'Rantai gaya — 81x lipat', sent:'Begitu rantai lengkapnya: injakan 220 newton berubah jadi jepitan 17.750 newton — 81 kali lipat. Gesekan itu mengubah gerak jadi panas, dan panasnya dibuang sirip secepat ia dibuat. Hasilnya: mobil 1 ton berhenti dari 100 kilometer per jam dalam sekitar 35 meter. Rem tromol kalah di sini: tertutup, panasnya terperangkap, remnya ngempos.'},
+    {title:'Penutup', sent:'Jadi, yang menghentikan mobil bukan remnya yang kuat — tapi panas yang dibuang secepat ia dibuat. Video apa yang mau kamu tonton selanjutnya?'}
+  ];
+  // Kalimat per kalimat dari WORDS (timing Whisper asli) — untuk bar info.
+  // Dibangun LAZY di warmup(): IIFE ini jalan SEBELUM module script, jadi
+  // window.WORDS belum ada saat file ini di-parse.
+  var SENTENCES=[];
+  function buildSentences(){
+    if(SENTENCES.length) return;
+    try{
+      var cur=null;
+      (window.WORDS||[]).forEach(function(w){
+        if(!cur) cur={t0:w.t0,t1:w.t1,text:w.w};
+        else { cur.t1=w.t1; cur.text+=' '+w.w; }
+        if(/[.!?]$/.test(w.w)){ SENTENCES.push(cur); cur=null; }
+      });
+      if(cur) SENTENCES.push(cur);
+    }catch(e){}
+  }
+  function sentenceAt(t){
+    buildSentences();
+    for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
+    return '';
+  }
+  function fmt(t){ var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+  SCENES.forEach(function(sc,i){
+    var b=document.createElement('button');
+    b.className='sceneBtn'; b.id='sceneBtn'+i;
+    b.innerHTML='<b>Adegan '+(i+1)+' · '+sc.title+'</b><span class="tm">'+fmt(SCENE_START[i])+'–'+fmt(SCENE_END[i])+' · '+(SCENE_END[i]-SCENE_START[i]).toFixed(1)+' dtk</span><span class="sent">'+sc.sent+'</span>';
+    b.onclick=function(){ if(recording) return; playScene(i); };
+    grid.appendChild(b);
+  });
+  // Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan — VP9
+  // software di HP hanya sanggup ~14,5 fps), lalu VP8, terakhir VP9.
+  // ?codec=vp8 / ?codec=vp9 memaksa codec tertentu (untuk tes).
+  function pickMime(){
+    var prefs = CODEC==='vp9'
+      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+      : CODEC==='vp8'
+      ? ['video/webm;codecs=vp8,opus','video/webm']
+      : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+         'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+    for(var i=0;i<prefs.length;i++){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+    }
+    return '';
+  }
+  function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
+  var actx=null, mediaDest=null, wakeLock=null, rec=null, chunks=[], recording=false,
+      endWall=0, lastRender=0, lastInfo=0, lastT=0, framesDrawn=0,
+      mode='idle', playEnd=DUR, playStartWall=0, playT0=0, rafRunning=false, lastMime='', lastScene=-1, warmed=false;
+
+  function rendererInfo(){
+    try{
+      var gl=glC.getContext('webgl2')||glC.getContext('webgl');
+      var ext=gl.getExtension('WEBGL_debug_renderer_info');
+      return ext? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    }catch(e){ return 'n/a'; }
+  }
+  var iv=setInterval(function(){
+    if(window.__ready){
+      clearInterval(iv);
+      warmup();
+    }
+  },200);
+
+  // Pemanasan: render 3 frame representatif (awal / interior / rumble) supaya
+  // shader terkompilasi SEBELUM REC ditekan — di HP ~instan, di SwiftShader
+  // beberapa detik. Preview akhir di t=0.
+  async function warmup(){
+    statusEl.textContent='Memuat scene Rem Cakram…';
+    for (const wt of [0, 45, 75]) {
+      window.renderFrame(wt);
+      rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+    window.renderFrame(0);
+    rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+    warmed=true;
+    buildSentences();
+    statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
+    btn.disabled=false;
+    if(PARAM_SCENE>=0){ seekPreview(SCENE_START[PARAM_SCENE]); }
+    else if(PARAM_T>=0){ seekPreview(PARAM_T); }
+    else { updateInfo(0); }
+  }
+
+  function updateInfo(t){
+    var si=SCENE_END.findIndex(function(e){return t<e;}); if(si<0) si=7;
+    if(mode!=='idle') lastScene=si;
+    infoScene.textContent='Adegan '+(si+1)+' · '+SCENES[si].title;
+    var s=sentenceAt(t); if(s) infoSentence.textContent='“'+s+'”';
+    infoTime.textContent='t = '+t.toFixed(1)+' / '+DUR+' dtk';
+    for(var i=0;i<8;i++){ var b=document.getElementById('sceneBtn'+i); if(b) b.classList.toggle('active', i===lastScene); }
+  }
+  function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
+
+  // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
+  // Narasi 62,83 dtk, video 64 dtk: setelah audio habis, t jalan dari jam dinding.
+  // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
+  // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
+  // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
+  // Chrome (tanpa output audio) jam audio bisa lari ~6x lebih cepat dari waktu
+  // nyata — tanpa pengaman ini rekaman berhenti prematur. Di HP asli jam audio
+  // = jam hardware (real-time) sehingga pengaman ini tidak pernah aktif.
+  function wallT(now){ return (now-playStartWall)/1000; }
+  audio.addEventListener('ended', function(){ if(!endWall) endWall=performance.now(); });
+  function audioTime(now){
+    if(audio.ended && endWall) return Math.min(audio.duration + (now-endWall)/1000, DUR);
+    return Math.min(audio.currentTime, DUR);
+  }
+  // Seek yang tahan banting: currentTime yang dipasang SEBELUM metadata
+  // termuat diabaikan diam-diam oleh browser — tunggu metadata dulu, lalu
+  // pasang, lalu verifikasi; bila meleset, pasang ulang sekali.
+  async function seekAudio(t0){
+    if(audio.readyState<1){
+      await new Promise(function(res){
+        var done=false;
+        function fin(){ if(!done){ done=true; res(); } }
+        try{ audio.addEventListener('loadedmetadata', fin, {once:true}); }catch(e){}
+        setTimeout(fin, 3000);
+      });
+    }
+    try{ audio.currentTime=t0; }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 120); });
+    try{ if(Math.abs(audio.currentTime-t0)>0.5) audio.currentTime=t0; }catch(e){}
+  }
+  async function lockWake(){
+    try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='visible' && recording && !wakeLock) lockWake();
+  });
+
+  function stopPlayback(){ mode='idle'; try{ audio.pause(); }catch(e){} }
+  async function playFrom(t0, end, newMode){
+    if(recording) return;
+    stopPlayback();
+    endWall=0;
+    await seekAudio(t0);
+    mode=newMode; playEnd=end; playT0=t0; playStartWall=performance.now();
+    lastRender=0; lastInfo=0;
+    var p=audio.play();
+    if(p && p.catch) p.catch(function(e){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; mode='idle'; });
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+    updateInfo(t0);
+    try{ stage.scrollIntoView({block:'start'}); }catch(e){}
+  }
+  function playScene(i){ playFrom(SCENE_START[i], SCENE_END[i], 'scene'); }
+  function playAll(){ playFrom(0, DUR, 'all'); }
+  playAllBtn.onclick=function(){ playAll(); };
+
+  function tick(now){
+    if(mode==='idle' && !recording){ rafRunning=false; return; }
+    var t=Math.min(audioTime(now), playT0 + wallT(now)+0.5);
+    lastT=t;
+    var endT=recording?DUR:playEnd;
+    if(t>=endT){
+      if(recording){ recording=false; mode='idle'; audio.pause(); try{ rec.stop(); }catch(e){} }
+      else { window.renderFrame(Math.min(endT,DUR)); updateInfo(Math.min(endT,DUR)); mode='idle'; audio.pause(); }
+      rafRunning=false; return;
+    }
+    if(now-lastRender>=33){ // render ~30 fps cukup untuk capture 24 fps
+      lastRender=now;
+      window.renderFrame(t);
+      if(recording){ rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0); framesDrawn++; }
+    }
+    if(now-lastInfo>150){
+      lastInfo=now; updateInfo(t);
+      if(recording){ statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(lastMime); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  btn.onclick=async function(){
+    if(recording) return;
+    stopPlayback();
+    btn.disabled=true; btn.style.display='none';
+    dl.style.display='none';
+    statusEl.textContent='Menyiapkan perekam…';
+    try{ await lockWake(); }catch(e){}
+    try{ await document.documentElement.requestFullscreen(); }catch(e){}
+    try{
+      if(!actx){
+        actx=new (window.AudioContext||window.webkitAudioContext)();
+        var src=actx.createMediaElementSource(audio);
+        mediaDest=actx.createMediaStreamDestination();
+        src.connect(mediaDest);
+        src.connect(actx.destination);
+      }
+      await actx.resume();
+    }catch(e){ statusEl.textContent='Audio gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    var vStream=recC.captureStream(24);
+    var stream=new MediaStream(vStream.getVideoTracks().concat(mediaDest.stream.getAudioTracks()));
+    var mime=pickMime();
+    if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
+    chunks=[];
+    try{
+      var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
+    }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    lastMime=mime;
+    window.__recDebug={mime:mime,actxState:function(){return actx?actx.state:'none';},
+      tracks:function(){return stream.getTracks().map(function(t){return t.kind+':'+t.readyState+(t.muted?':muted':'');});},
+      chunks:function(){return chunks.length;}, recState:function(){return rec?rec.state:'none';},
+      audioT:function(){return audio.currentTime;}, sceneT:function(){return lastT;},
+      frames:function(){return framesDrawn;}, warmed:function(){return warmed;}, errors:[],
+      grab: async function(){
+        try{
+          const t = stream.getVideoTracks()[0];
+          const bmp = await new ImageCapture(t).grabFrame();
+          return bmp.width+'x'+bmp.height;
+        }catch(e){ return 'ERR:'+e.message; }
+      }};
+    rec.onerror=function(ev){ window.__recDebug.errors.push(String((ev.error&&ev.error.name)||ev.error||'unknown')); };
+    rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop=function(){
+      console.log('[rekam] onstop chunks='+chunks.length);
+      var isMp4 = mime.indexOf('mp4')>=0;
+      var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
+      var url=URL.createObjectURL(blob);
+      dl.href=url; dl.download='tol-rem-cakram-rekam-hp.'+(isMp4?'mp4':'webm');
+      dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+      dl.style.display='inline-block';
+      statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
+      infoScene.textContent='Rekaman selesai.';
+      btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
+      document.body.classList.remove('recording');
+      if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+      if(document.fullscreenElement){ try{document.exitFullscreen();}catch(e){} }
+    };
+    document.body.classList.add('recording');
+    audio.currentTime=0; endWall=0;
+    try{ await audio.play(); }catch(e){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; }
+    recording=true;
+    mode='rec';
+    playT0=0;
+    playStartWall=performance.now();
+    rec.start(1000);
+    console.log('[rekam] mulai mime='+mime);
+    infoScene.textContent='● MEREKAM — jangan keluar dari halaman ini';
+    infoSentence.textContent='Codec: '+codecLabel(mime);
+    infoTime.textContent='t = 0,0 / '+DUR+' dtk';
+    lastRender=0; lastInfo=0;
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+  };
+
+  window.__sceneDebug={
+    scene:function(){ var si=SCENE_END.findIndex(function(e){return lastT<e;}); return si<0?7:si; },
+    t:function(){ return lastT; },
+    mode:function(){ return mode; },
+    playScene:playScene, playAll:playAll,
+    info:function(){ return infoScene.textContent+' | '+infoSentence.textContent+' | '+infoTime.textContent; },
+    audioT:function(){ return audio.currentTime; },
+    warmed:function(){ return warmed; },
+    sentences:function(){ return SENTENCES.length; }
+  };
+})();
+</script>
+</body></html>
