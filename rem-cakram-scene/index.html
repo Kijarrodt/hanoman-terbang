@@ -374,7 +374,12 @@ const SUBS = [
 // ---- Renderer / scene ----
 const W = 720, H = 1280, DUR = 129;
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
-renderer.setSize(W, H);
+// setSize(W,H,false): JANGAN tulis inline style width/height — kalau ditulis,
+// #gl tampil 720x1280 CSS px sementara #ov ikut stylesheet (ukuran stage),
+// sehingga label di #ov bergeser dari objek 3D di layar HP (cacat 9 Des pk 12.15:
+// titik KAMPAS REM melayang di ruang kosong padahal di still bitmap benar).
+// Dengan false, ukuran tampil kedua canvas sama-sama diatur stylesheet (100%).
+renderer.setSize(W, H, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
