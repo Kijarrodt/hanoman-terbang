@@ -805,26 +805,51 @@ function bigCard(main, sub, t0, dur, t, color = '#F4B63F', y = 430, w = 420, h =
   ov.fillText(sub, W / 2, y + h * 0.8);
   ov.restore();
 }
-function label(anchorV, text, sub, t0, t1, t, side = 1, dy = 0) {
+function label(anchorV, text, sub, t0, t1, t, side = 1, dy = 0, opts = {}) {
   if (t < t0 || t > t1 || !anchorV) return;
   const p = project(anchorV); if (p.behind) return;
   const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
   ov.save(); ov.globalAlpha = a;
-  ov.fillStyle = '#FFC400';
-  ov.beginPath(); ov.arc(p.x, p.y, 7, 0, Math.PI * 2); ov.fill();
-  ov.strokeStyle = 'rgba(255,255,255,0.9)'; ov.lineWidth = 2; ov.stroke();
   ov.font = 'bold 19px ' + FONT;
   // lebar kotak = teks terpanjang (judul atau sub) agar sub tidak meluber
   let tw = ov.measureText(text).width + 24;
   if (sub) { ov.font = '15px ' + FONT; tw = Math.max(tw, ov.measureText(sub).width + 24); ov.font = 'bold 19px ' + FONT; }
-  const bx = clamp(p.x + 14 * side - (side < 0 ? tw : 0), 8, W - tw - 8);
-  const by = clamp(p.y - 46 + dy, 70, H - 90);
+  // boxH 38 = sub DI BAWAH kotak (pola lama); 60 = sub DI DALAM kotak
+  // (dipakai label yang sub-nya rawan dilintasi garis 3D, mis. RIB S3 —
+  // garis spar oranye melintasi "penahan bentuk", QA HP v1).
+  const boxH = opts.subInBox ? 60 : 38;
+  let bx, by;
+  if (opts.pin) {
+    // Kotak DISEMAT di posisi layar tetap (KANTILEVER S3): tidak ikut
+    // jangkar 3D yang hanyut ke bawah pita subtitle saat kamera menyapu
+    // (QA HP v1: label hilang t≈19,5–24,2). Garis penunjuk tipis
+    // menghubungkan kotak ke dot jangkar; ujung garis dijepit di atas
+    // pita subtitle bila jangkarnya sudah di balik pita.
+    bx = clamp(opts.pin.x, 8, W - tw - 8);
+    by = clamp(opts.pin.y, 70, H - 90);
+  } else {
+    bx = clamp(p.x + 14 * side - (side < 0 ? tw : 0), 8, W - tw - 8);
+    by = clamp(p.y - 46 + dy, 70, H - 90);
+  }
+  if (opts.pin) {
+    const ex = clamp(p.x, 8, W - 8), ey = Math.min(p.y, 1040);
+    const sx = clamp(bx + tw / 2, 8, W - 8), sy = by + boxH;
+    ov.lineCap = 'round';
+    for (const [col, w] of [['rgba(16,20,26,0.9)', 5], ['rgba(255,255,255,0.9)', 2]]) {
+      ov.strokeStyle = col; ov.lineWidth = w;
+      ov.beginPath(); ov.moveTo(sx, sy); ov.lineTo(ex, ey); ov.stroke();
+    }
+  }
+  ov.fillStyle = '#FFC400';
+  ov.beginPath(); ov.arc(p.x, p.y, 7, 0, Math.PI * 2); ov.fill();
+  ov.strokeStyle = 'rgba(255,255,255,0.9)'; ov.lineWidth = 2; ov.stroke();
   ov.fillStyle = 'rgba(16,20,26,0.88)';
-  ov.beginPath(); ov.roundRect(bx, by, tw, 38, 8); ov.fill();
+  ov.beginPath(); ov.roundRect(bx, by, tw, boxH, 8); ov.fill();
   ov.strokeStyle = 'rgba(244,182,63,0.9)'; ov.lineWidth = 1.5; ov.stroke();
   ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.font = 'bold 19px ' + FONT;
   ov.fillText(text, bx + 12, by + 20);
-  if (sub) { ov.fillStyle = '#FFC400'; ov.font = '15px ' + FONT; ov.fillText(sub, bx + 12, by + 52); }
+  if (sub) { ov.fillStyle = '#FFC400'; ov.font = '15px ' + FONT; ov.fillText(sub, bx + 12, by + (opts.subInBox ? 46 : 52)); }
   ov.restore();
 }
 function gustArrows(t) { // panah turbulensi S3 (overlay 2D): anak panah kuning
@@ -1057,7 +1082,14 @@ const CAM_KEYS = [
   [35.04, 35, 4.5, 2.0, 30, 2.0, -4, 50],
   [38.1, 33, 3.8, -1.5, 26, 1.6, -6.5, 55],
   [45.52, 33, 3.8, -1.5, 26, 1.6, -6.5, 55],
-  [53.12, 33, 3.8, -1.5, 26, 1.6, -6.5, 55],
+  // Dorongan kamera PELAN 45.52->53.12 (QA HP v1: adegan nyaris BEKU
+  // t≈48–52, diff 0,07–0,10 — kamera diam total saat hold LOLOS):
+  // dolly-in ~1,2 m SEPANJANG sumbu pandang (dari (33,3.8,-1.5) ke
+  // (32.1,3.5,-2.2)) — pesawat membesar ~13% tapi TETAP di tengah frame.
+  // Dorongan 2 m (percobaan pertama) terlalu jauh: hidung terpotong tepi
+  // kanan di t≈52. Bersama goyangan sayap mikro di renderFrame, diff
+  // tiap detik harus >3.
+  [53.12, 32.1, 3.5, -2.2, 26, 1.6, -6.5, 55],
   // S6 serat karbon: sayap utuh dulu dari depan-atas, lalu push-in ke
   // sayap yang di-ghost (anyaman karbon di dalamnya terlihat); kemudian
   // shot lebar untuk momen patah 777. Kamera ghost dari DEPAN (+X, sisi
@@ -1132,6 +1164,18 @@ function renderFrame(t) {
   if (si === 1) { const env = smoothstep(3.71, 4.6, t) * (1 - smoothstep(12.9, 13.84, t)); bendL = bendR = bL + 1.6 * Math.sin(t * 2.4) * env; }
   if (si === 2) { const g = 1.0 * Math.sin(t * 2.4); bendL = bendR = 4.5 + g; }
   if (si === 3) { rollDeg = 2.5 * Math.sin(t * 7); }
+  // S5: goyangan sayap MIKRO saat hold LOLOS (t≈45.5–53.1) — tanpa ini
+  // adegan nyaris beku (frame-diff 0,07–0,10, QA HP v1): sayap menahan
+  // tekuk 7,6 m, kamera diam, kartu diam. Goyangan ±0,8 m dalam satuan
+  // kunci tekuk (SATUAN MODEL — shader di-skala plane ~0,096, jadi
+  // ±0,8 di kunci = ±0,08 m di layar ≈ ±9 px di ujung sayap: getar halus
+  // sayap di bawah beban maksimum, bukan kepak). Amplitude 0,15/0,20
+  // TERBUKTI tidak berpengaruh (diff tidak berubah: 3,47–6,21) karena
+  // hanya ±2 px di layar. Envelope 0 di kedua tepi agar tidak ada
+  // lompatan tekuk di potongan adegan. Mengayun ujung sayap + kabel rig
+  // + penanda gauge; bersama dorongan kamera (CAM_KEYS 53.12) diff tiap
+  // detik harus jelas >3.
+  if (si === 4) { const env5 = smoothstep(45.52, 47.0, t) * (1 - smoothstep(52.2, 53.12, t)); bendL += 0.8 * Math.sin(t * 3.0) * env5; bendR += 0.8 * Math.sin(t * 3.0) * env5; }
   planeRig.position.set(px, py, pz);
   planeAtt.rotation.set(THREE.MathUtils.degToRad(pitchDeg), Math.PI / 2, THREE.MathUtils.degToRad(rollDeg));
   bendU.uBendL.value = bendL; bendU.uBendR.value = bendR;
@@ -1228,7 +1272,11 @@ function renderFrame(t) {
     oscArrow(t); // panah naik-turun di atas ujung sayap (koreksi Kartika 9 Des)
   }
   if (inS3) {
-    // Kotak label di-stagger vertikal (dy) agar tidak saling tumpuk —
+    // Panah turbulensi digambar SEBELUM kotak label (QA HP v1: batang
+    // panah melintasi sub "penahan bentuk" RIB) — kotak label gelap yang
+    // digambar sesudahnya menutupi batang panah, teks tetap terbaca.
+    // (Panah tetap menunjuk ke sayap di area terbuka.)
+    gustArrows(t);
     // titik-titiknya berdekatan di layar karena kamera melihat sepanjang sayap.
     // Stagger LEBAR (-130/-20/90/200): subteks menabrak kotak di bawahnya
     // saat stagger -70/0/70/140; SPAR dx=+1 (kotak di kanan titik) agar
@@ -1239,11 +1287,17 @@ function renderFrame(t) {
     // mengikuti kemiringan sayap di frame (titik akar PALING BAWAH, titik
     // ujung PALING ATAS) agar kotak label mengipas searah sayap, bukan
     // bertabrakan di tengah.
-    label(anchor(5, 4.5, 4.53), 'KANTILEVER', 'dijepit di badan', 14.28, 24.16, t, -1, 150);
+    // KANTILEVER DISEMAT di kiri-atas (24,88), di bawah headline, di atas
+    // rumput kosong — JANGAN ikut jangkar akar yang hanyut ke bawah pita
+    // subtitle t≈19,5–24,2 (QA HP v1). Sub di dalam kotak (subInBox) agar
+    // tidak meluber ke bawah tepi frame. Garis penunjuk ke dot akar.
+    label(anchor(5, 4.5, 4.53), 'KANTILEVER', 'dijepit di badan', 14.28, 24.16, t, -1, 150, { pin: { x: 24, y: 88 }, subInBox: true });
     label(anchor(12, 5.17, 1.42), 'SPAR', 'tulang utama sayap', 16.36, 24.16, t, 1, 40);
-    label(anchor(18, 5.95, -3.36), 'RIB', 'penahan bentuk', 18.01, 24.16, t, 1, -70);
+    // RIB: sub DI DALAM kotak (subInBox) — sub lama "penahan bentuk" di
+    // bawah kotak dilintasi garis spar oranye (QA HP v1); di dalam kotak
+    // gelap, spar lewat DI BELAKANG kotak, teks tetap terbaca.
+    label(anchor(18, 5.95, -3.36), 'RIB', 'penahan bentuk', 18.01, 24.16, t, 1, -70, { subInBox: true });
     label(anchor(26, 6.93, -7.21), 'PEREDAM KEJUT', 'menyerap turbulensi', 19.67, 24.16, t, -1, -170);
-    gustArrows(t);
   }
   if (inS4) {
     label(anchor(-28, 6.5, -5), 'KAKU', 'guncangan ke kabin', 24.55, 35.04, t, 1);
