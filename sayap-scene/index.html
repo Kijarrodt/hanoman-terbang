@@ -866,6 +866,41 @@ function gustArrows(t) { // panah turbulensi S3 (overlay 2D): anak panah kuning
     ov.restore();
   }
 }
+function oscArrow(t) { // panah naik-turun S2 (overlay 2D, pola gustArrows):
+  // panah vertikal DUA ARAH di atas ujung sayap kiri, mengikuti osilasi
+  // sayap — jangkar = ujung sayap (ikut tekuk), jadi panah selalu di
+  // samping ujung sayap. Saat sayap naik, panah bergeser ke atas + kepala
+  // atas membesar; saat turun, sebaliknya. Di ATAS ujung (langit/rumput
+  // kosong), tidak menutupi sayap, label, atau subtitle.
+  const P = project(anchor(-28, 6.5, -5));
+  if (P.behind) return;
+  const env = smoothstep(3.71, 4.6, t) * (1 - smoothstep(12.9, 13.84, t));
+  if (env <= 0.01) return;
+  const vel = 3.84 * Math.cos(t * 2.4); // turunan osilasi 1.6*sin(2.4t)
+  const dir = Math.tanh(vel * 0.8); // +1 naik, -1 turun (halus di titik balik)
+  const ax = clamp(P.x, 70, W - 70);
+  const cy = clamp(P.y - 130 - dir * 18, 130, H - 260);
+  const half = 60;
+  const upLen = 30 + 12 * Math.max(0, dir), dnLen = 30 + 12 * Math.max(0, -dir);
+  const spread = 0.49; // ~28°, pola gustArrows
+  ov.save(); ov.globalAlpha = env; ov.lineCap = 'round';
+  // outline gelap dulu, lalu kuning di atasnya (terbaca di langit terang)
+  for (const [col, w] of [['#1a1a1a', 11], ['#FFC400', 7]]) {
+    ov.strokeStyle = col; ov.lineWidth = w;
+    ov.beginPath(); ov.moveTo(ax, cy - half); ov.lineTo(ax, cy + half); ov.stroke();
+    // kepala atas (membesar saat naik)
+    ov.beginPath(); ov.moveTo(ax, cy - half);
+    ov.lineTo(ax - Math.sin(spread) * upLen, cy - half + Math.cos(spread) * upLen);
+    ov.moveTo(ax, cy - half);
+    ov.lineTo(ax + Math.sin(spread) * upLen, cy - half + Math.cos(spread) * upLen); ov.stroke();
+    // kepala bawah (membesar saat turun)
+    ov.beginPath(); ov.moveTo(ax, cy + half);
+    ov.lineTo(ax - Math.sin(spread) * dnLen, cy + half - Math.cos(spread) * dnLen);
+    ov.moveTo(ax, cy + half);
+    ov.lineTo(ax + Math.sin(spread) * dnLen, cy + half - Math.cos(spread) * dnLen); ov.stroke();
+  }
+  ov.restore();
+}
 function captions(t) {
   const si = SCENE_WORDS.findIndex((s, i) => t >= s.t0 && t < SCENE_END[i]);
   if (si < 0) return;
@@ -951,8 +986,10 @@ function ctaIcons(t0, t1, t) { // ikon like/share/follow halus saat CTA (S5)
 }
 
 // ---- Jalur pesawat (kunci: t, x, y, z, pitch°, roll°, bendL, bendR, breakL, breakR) ----
+// S1: pesawat MAJU (+X = arah terbang). Dulu 0 -> -22 (MUNDUR, dikoreksi
+// Kartika 9 Des); kini -44 -> -22, lalu S2 lanjut -22 -> 14 — semua maju.
 const PLANE_KEYS = [
-  [0.0, 0, 6.2, 0, 0, 0, 2.5, 2.5, 0, 0],
+  [0.0, -44, 6.2, 0, 0, 0, 2.5, 2.5, 0, 0],
   [3.71, -22, 0, 0, 0, 0, -0.8, -0.8, 0, 0],
   [8.68, -4, 0, 0, 8, 0, -0.8, -0.8, 0, 0],
   [11.66, 6, 3.2, 0, 10, 0, 4.5, 4.5, 0, 0],
@@ -964,9 +1001,14 @@ const PLANE_KEYS = [
   [38.1, 26, 0, -6.5, 0, 0, -0.8, -0.8, 0, 0],
   [41.81, 26, 0, -6.5, 0, 0, 7.6, 7.6, 0, 0],
   [53.12, 26, 0, -6.5, 0, 0, 7.6, 7.6, 0, 0],
-  [59.42, 26, 0, -6.5, 0, 0, 0, 0, 0, 0],
-  [64.31, 26, 0, -6.5, 0, 0, 0, 0, 1, 0],
-  [65.61, 26, 0, -6.5, 0, 0, 0, 0, 1, 0],
+  // S6: sayap TETAP melengkung KE ATAS (koreksi Kartika 9 Des: "sayap
+  // bengkok kebawah") — dulu 7.6 -> 0, ujung turun 7,6 m dan terbaca
+  // menekuk ke bawah; kini 7.6 -> 5.5, sayap tetap melengkung ke atas
+  // seperti saat terbang. Yang menekuk ke bawah hanya sayap 777 yang
+  // PATAH (brkL) di akhir adegan — itu momen patah 154%, sesuai naskah.
+  [59.42, 26, 0, -6.5, 0, 0, 5.5, 5.5, 0, 0],
+  [64.31, 26, 0, -6.5, 0, 0, 5.5, 5.5, 1, 0],
+  [65.61, 26, 0, -6.5, 0, 0, 5.5, 5.5, 1, 0],
   [67.74, 26, 0, -6.5, 0, 0, 0, 0, 0, 0],
   [69.59, 30, 0.8, -6.5, 6, 0, 1.5, 1.5, 0, 0],
   [76.06, 46, 8, -6.5, 6, 0, 3.5, 3.5, 0, 0],
@@ -985,22 +1027,18 @@ function keysAt(keys, t) {
 // ---- Jalur kamera (kunci: t, px,py,pz, tx,ty,tz, fov) ----
 const CAM_KEYS = [
   // S1 hook: DEKAT, kamera mengikuti pesawat — seluruh sayap menekuk jadi
-  // subjek (v2 terlalu jauh, pesawat cuma ~40% lebar frame)
-  [0.0, 7.5, 8.4, 2.2, 0, 6.6, 0, 55],
-  [1.85, -2.0, 5.6, 2.2, -11, 3.8, 0, 55],
+  // subjek (v2 terlalu jauh, pesawat cuma ~40% lebar frame). Kunci kamera
+  // digeser -22 di X mengikuti pesawat S1 (-44 -> -22); offset relatif
+  // terhadap pesawat TIDAK berubah.
+  [0.0, -36.5, 8.4, 2.2, -44, 6.6, 0, 55],
+  [1.85, -24.0, 5.6, 2.2, -33, 3.8, 0, 55],
   [3.71, -10, 2.5, 2.0, -22, 0.7, 0, 60],
-  // S2 POV jendela: kamera mengikuti pesawat SELAMA takeoff dengan kunci
-  // tiap detik (t=6,7,8,9) — kunci t=6->9 saja TIDAK cukup: pesawat bergerak
-  // smoothstep t=4->9 (di t=7 sudah 65% jalan, x=-10.3) sementara kamera
-  // smoothstep t=6->9 (di t=7 baru 26%, x=-18.8) sehingga kamera tertinggal
-  // 8,5 m di belakang pesawat dan sayap keluar frame (probe-cam). Target =
-  // ujung sayap (dunia) tiap kunci; z=2.9 (ujung), bukan 5.5.
-  [5.7, -17.2, 2.0, 0.5, -16.1, 0.5, 2.9, 55],
-  [6.69, -11.8, 1.8, 0.5, -10.8, 0.6, 2.9, 55],
-  [7.68, -7.4, 1.6, 0.5, -6.4, 0.5, 2.9, 55],
-  [8.68, -5.5, 1.3, 0.5, -4.5, 0.5, 2.9, 55],
-  [11.66, 4.5, 4.5, 0.5, 5.5, 4.3, 2.9, 55],
-  [13.84, 12.5, 7.5, 0.5, 13.5, 7.4, 2.9, 55],
+  // S2 POV jendela: kamera DIHITUNG di renderFrame (menempel di pesawat,
+  // offset tetap dalam frame pesawat) — kunci kamera S2 DIHAPUS 9 Des
+  // (koreksi Kartika: "kamera ngapain gerak kiri kanan"): interpolasi kunci
+  // dunia vs kunci pesawat tidak sinkron, kamera menyapu ~13,5 m relatif
+  // terhadap pesawat di awal adegan (t=3.71-5.7). Satu-satunya gerak di S2
+  // kini adalah sayap naik-turun (osilasi bend, lihat renderFrame).
   // S3 belah sayap: dari depan-atas, sayap utuh mengisi frame (bentang
   // melintang frame), lalu tetap di posisi ini saat kulit dikupas
   [13.84, 19.7, 11.0, -1.4, 14.2, 6.4, -1.4, 50],
@@ -1018,15 +1056,17 @@ const CAM_KEYS = [
   [53.12, 33, 3.8, -1.5, 26, 1.6, -6.5, 55],
   // S6 serat karbon: sayap utuh dulu dari depan-atas, lalu push-in ke
   // sayap yang di-ghost (anyaman karbon di dalamnya terlihat); kemudian
-  // shot lebar untuk momen patah 777
+  // shot lebar untuk momen patah 777. Kamera ghost dari DEPAN (+X, sisi
+  // leading edge) — kamera lama dari belakang (-X) melihat sayap dari
+  // arah yang membuat lengkung-ke-atas terhapus di layar (proyeksi
+  // sweep sayap membatalkan dihedral+tekuk; still t=60 terbaca datar).
+  // Dari depan, ujung yang melengkung ke atas terbaca jelas naik.
   [53.12, 31, 4.5, -8.0, 25.8, 0.8, -8.0, 50],
-  [56.16, 25.5, 3.2, -7.65, 25.47, 0.72, -7.65, 50],
-  // t=60 ghost: kamera di sisi TRAILING EDGE (-X) dan di atas, melihat ke
-  // arah leading edge (+X) agar bisa melihat MELALUI kulit atas yang
-  // transparan ke anyaman karbon di dalam sayap. Kamera lama
-  // (27.5,4.2,-6.0) melihat SEPANJANG sayap dari akar sehingga sayap jadi
-  // strip tipis, kartu 50% menutupi patch, dan anyaman terpotong tepi frame.
-  [59.42, 23.5, 3.5, -7.6, 25.5, 0.7, -7.6, 50],
+  [56.16, 29.5, 3.4, -8.2, 25.8, 0.8, -7.9, 50],
+  // t=60 ghost: kamera depan-atas (lihat komentar di atas) — BUKAN
+  // (23.5,3.5,-7.6) dari belakang; anyaman tetap terlihat menembus kulit
+  // ghost yang transparan dari sudut mana pun.
+  [59.42, 29.5, 3.4, -8.2, 25.8, 0.8, -7.9, 50],
   [64.31, 35, 3.0, -3.0, 26, 1.2, -6.5, 50],
   [65.61, 35, 3.0, -3.0, 26, 1.2, -6.5, 50],
   // S7 penutup: 787 UTUH terbang, kamera mengikuti dari depan-samping
@@ -1069,6 +1109,10 @@ function renderFrame(t) {
   // -> melengkung +5.0 di tengah adegan -> terkulai lagi). Still t=2
   // menangkap tekuk dekat maksimum.
   if (si === 0) { bendL = bendR = 2.2 + 2.8 * Math.sin(1.69 * t - 2.03); rollDeg = 2.5 * Math.sin(t * 0.9); }
+  // S2: ujung sayap NAIK-TURUN (koreksi Kartika 9 Des) — osilasi di atas
+  // baseline takeoff (terkulai -0.8 -> melengkung +6.0); envelope 0 di
+  // tepi adegan agar tidak ada lompatan tekuk di potongan adegan.
+  if (si === 1) { const env = smoothstep(3.71, 4.6, t) * (1 - smoothstep(12.9, 13.84, t)); bendL = bendR = bL + 1.6 * Math.sin(t * 2.4) * env; }
   if (si === 2) { const g = 1.0 * Math.sin(t * 2.4); bendL = bendR = 4.5 + g; }
   if (si === 3) { rollDeg = 2.5 * Math.sin(t * 7); }
   planeRig.position.set(px, py, pz);
@@ -1089,6 +1133,17 @@ function renderFrame(t) {
   camera.position.set(cx, cy, cz);
   camera.lookAt(tx, ty, tz);
   camera.fov = fov; camera.updateProjectionMatrix();
+  if (si === 1) {
+    // S2 POV jendela: kamera MENEMPEL di pesawat (koreksi Kartika 9 Des) —
+    // posisi + arah pandang dihitung dari state pesawat tiap frame (offset
+    // TETAP dalam frame pesawat), jadi TIDAK ada pan kiri-kanan.
+    // lookAt memakai up dunia sehingga horizon tetap rata meski pesawat
+    // roll saat takeoff. Offset = framing S2 lama (tengah adegan): kamera
+    // ~1,5 m di belakang-atas badan, memandang ujung sayap kiri.
+    camera.position.copy(planeAtt.localToWorld(new THREE.Vector3(-0.5, 1.5, -1.5)));
+    camera.lookAt(planeAtt.localToWorld(new THREE.Vector3(-2.9, 0.5, -0.5)));
+    camera.fov = 55; camera.updateProjectionMatrix();
+  }
   // awan melayang
   for (let i = 0; i < clouds.length; i++) { clouds[i].position.x += 0.004 * Math.sin(t * 0.1 + i); clouds[i].position.z += 0.002 * Math.cos(t * 0.07 + i); }
   // elemen adegan
@@ -1153,6 +1208,7 @@ function renderFrame(t) {
     // dari belakang-samping, ujung sayap kiri terlihat jelas di kiri bawah.
     if (t < 9.17) label(anchor(-28, 6.5, -5), 'DI DARAT — TERKULAI', null, 4.11, 9.17, t, -1);
     else label(anchor(-28, 6.5, -5), 'DI UDARA — MELENGKUNG', null, 9.47, 13.84, t, -1);
+    oscArrow(t); // panah naik-turun di atas ujung sayap (koreksi Kartika 9 Des)
   }
   if (inS3) {
     // Kotak label di-stagger vertikal (dy) agar tidak saling tumpuk —
