@@ -1009,8 +1009,12 @@ const PLANE_KEYS = [
   [59.42, 26, 0, -6.5, 0, 0, 5.5, 5.5, 0, 0],
   [64.31, 26, 0, -6.5, 0, 0, 5.5, 5.5, 1, 0],
   [65.61, 26, 0, -6.5, 0, 0, 5.5, 5.5, 1, 0],
-  [67.74, 26, 0, -6.5, 0, 0, 0, 0, 0, 0],
-  [69.59, 30, 0.8, -6.5, 6, 0, 1.5, 1.5, 0, 0],
+  // S7 penutup: 787 UTUH terbang, sayap TETAP melengkung KE ATAS sepanjang
+  // adegan (koreksi Kartika 9 Des, screenshot t=65.6: sayap kiri terkulai
+  // ke bawah). Dulu 5.5 -> 0 di t=67.74, kedua sayap merosot ke datar di
+  // awal S7; kini 5.5 -> 5.0 -> 4.0 -> 3.5, selalu jelas melengkung naik.
+  [67.74, 26, 0, -6.5, 0, 0, 5.0, 5.0, 0, 0],
+  [69.59, 30, 0.8, -6.5, 6, 0, 4.0, 4.0, 0, 0],
   [76.06, 46, 8, -6.5, 6, 0, 3.5, 3.5, 0, 0],
 ];
 function keysAt(keys, t) {
@@ -1069,10 +1073,16 @@ const CAM_KEYS = [
   [59.42, 29.5, 3.4, -8.2, 25.8, 0.8, -7.9, 50],
   [64.31, 35, 3.0, -3.0, 26, 1.2, -6.5, 50],
   [65.61, 35, 3.0, -3.0, 26, 1.2, -6.5, 50],
-  // S7 penutup: 787 UTUH terbang, kamera mengikuti dari depan-samping
-  [67.74, 38, 3.0, 3.5, 26, 1.0, -6.5, 50],
-  [71.44, 46, 5.5, 3.5, 34, 3.5, -6.5, 50],
-  [76.06, 58, 11, 3.5, 46, 9, -6.5, 50],
+  // S7 penutup: 787 UTUH terbang, kamera mengikuti dari depan-samping.
+  // Kamera MENEMPEL dekat pesawat (offset relatif seperti t=65.61 yang
+  // terbaca bagus: +9 X, +3 Y, +3.5 Z dari pesawat) — dulu kamera menjauh
+  // ke z=+3.5 / y=11, sayap kiri (sisi dekat) jadi foreshortening dan
+  // terbaca datar/menurun di layar meski tekuk model sudah ke atas
+  // (koreksi Kartika 9 Des, screenshot t=65.6). Dari dekat, tekuk ke atas
+  // kedua sayap terbaca jelas sepanjang S7.
+  [67.74, 35, 3.0, -3.0, 26, 1.0, -6.5, 50],
+  [71.44, 43, 6.0, -3.0, 34, 3.5, -6.5, 50],
+  [76.06, 55, 11, -3.0, 46, 9, -6.5, 50],
 ];
 
 // ---- Anchor (titik ruang model -> dunia, ikut tekuk shader) ----
@@ -1103,7 +1113,14 @@ function renderFrame(t) {
   t = clamp(t, 0, DUR - 0.01);
   const si = SCENE_WORDS.findIndex((s, i) => t >= s.t0 && t < SCENE_END[i]);
   // pesawat
-  const [px, py, pz, pitch, roll, bL, bR, brkL, brkR] = keysAt(PLANE_KEYS, t);
+  let [px, py, pz, pitch, roll, bL, bR, brkL, brkR] = keysAt(PLANE_KEYS, t);
+  // S7: patah 777 (brkL) HANYA milik S6 — di S7 pesawat harus UTUH.
+  // Kunci 65.61 masih brkL=1 (momen patah di akhir S6), jadi tanpa reset
+  // ini patahnya bocor ke S7 dan sayap kiri terkulai ke bawah di awal
+  // penutup (dikoreksi Kartika 9 Des, screenshot t=65.6). Reset di sini
+  // (bukan di kunci) agar S6 tidak "sembuh" — potongan adegan menutupi
+  // lompatan di batas t=65.61.
+  if (si === 6) brkL = 0;
   let bendL = bL, bendR = bR, rollDeg = roll, pitchDeg = pitch;
   // S1: sayap NAIK-TURUN — satu osilasi penuh selama adegan (terkulai -0.3
   // -> melengkung +5.0 di tengah adegan -> terkulai lagi). Still t=2
