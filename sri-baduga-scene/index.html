@@ -1,0 +1,251 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sri Baduga Maharaja — Penonton Adegan</title>
+<style>
+/* --- PENONTON ADEGAN — Sri Baduga Maharaja (video 02, 9 Des 2026) --- */
+/* Pola halaman Cipali (cipali-scene/): info bar + grid adegan + Putar Semua + REC */
+html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
+#info{padding:12px 14px;background:#141a22;border-bottom:1px solid #2a3340}
+#infoScene{font-size:20px;font-weight:800;color:#ffd60a}
+#infoSentence{font-size:15px;line-height:1.5;margin-top:6px;min-height:44px}
+#infoTime{font-size:14px;color:#9fb0c3;margin-top:4px}
+#stage{position:relative;width:min(100vw,56.25vh);max-width:480px;aspect-ratio:9/16;margin:8px auto;background:#000}
+#vid{position:absolute;inset:0;width:100%;height:100%;display:block;background:#000}
+#panel{max-width:720px;margin:0 auto;padding:10px 12px 28px}
+#sceneGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sceneBtn{text-align:left;background:#1a222d;color:#fff;border:2px solid #2a3340;border-radius:12px;padding:10px 12px;font:14px/1.45 monospace;cursor:pointer}
+.sceneBtn b{display:block;font-size:15px;color:#ffd60a}
+.sceneBtn .tm{color:#9fb0c3;font-size:12px}
+.sceneBtn .sent{display:block;margin-top:4px;font-size:12px;color:#dbe4ee;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sceneBtn.active{border-color:#f26b1d;background:#2a2118}
+#controls{display:flex;gap:10px;margin-top:12px}
+#playAllBtn{flex:1;font-size:18px;font-weight:800;padding:16px 10px;background:#1e8e3e;color:#fff;border:0;border-radius:12px;cursor:pointer}
+#recBtn{font-size:20px;font-weight:800;padding:16px 22px;background:#d21f1f;color:#fff;border:0;border-radius:12px;cursor:pointer}
+#recBtn:disabled{opacity:.5}
+#status{font-size:14px;margin-top:12px;min-height:20px}
+#dlBtn{display:inline-block;margin-top:10px;font-size:18px;font-weight:700;padding:14px 26px;background:#1e8e3e;color:#fff;border-radius:12px;text-decoration:none}
+#foot{font-size:12px;color:#9fb0c3;margin-top:16px;line-height:1.6}
+body.recording #info,body.recording #panel{display:none}
+body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
+</style>
+</head><body>
+<div id="info"><div id="infoScene">Sri Baduga Maharaja — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 64,7 dtk</div></div>
+<div id="stage"><video id="vid" src="sri-baduga-hd2d-v1.mp4" playsinline preload="metadata" controls></video></div>
+<div id="panel">
+<div id="sceneGrid"></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (64,7 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="status"></div>
+<a id="dlBtn" style="display:none" download="sri-baduga-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
+<div id="foot">Video 02 — Stickman King's Story · Lemo 2.5D Pixel Art (hd-2d) · 720×1280, 60 fps, 64,67 dtk · narasi Charon, satu take · subtitle Indonesia · foley lembut, tanpa musik.<br>Batas adegan = titik tengah jeda antar-kalimat (timing Whisper dari master narasi). Klik adegan untuk loncat &amp; memainkan adegan itu saja. REC merekam video dari awal sampai akhir, lalu unduh hasilnya.</div>
+</div>
+<script>
+(function(){
+'use strict';
+// ===== SRI BADUGA MAHARAJA — video 02, 10 adegan, DUR 64.66 dtk =====
+// Batas adegan (story.js SHOTS, timing Whisper): S1 0-2.61, S2 2.61-5.89,
+// S3 5.89-12.6, S4 12.6-18.34, S5 18.34-25.62, S6 25.62-28.57,
+// S7 28.57-38.79, S8 38.79-47.68, S9 47.68-54.5, S10 54.5-64.66.
+// Bab: I. Dua Kali Dinobatkan (S1-S4) / II. Dua Takhta, Satu Raja (S5-S7)
+// / III. Batu yang Masih Bicara (S8-S10).
+var DUR = 64.66;
+var SCENES = [
+  {title:'Hook — Dinobatkan Dua Kali', sent:'Raja ini dinobatkan dua kali.'},
+  {title:'Bab I — Bagaimana...?', sent:'Bagaimana satu orang bisa naik takhta dua kali?'},
+  {title:'Bab I — Namanya Jayadewata', sent:'Namanya Jayadewata, cucu Niskala Wastu Kancana, putra Prabu Dewa Niskala.'},
+  {title:'Bab I — Penobatan 1: Galuh', sent:'Pertama, ia dinobatkan di Galuh, dengan gelar Prabu Guru Dewataprana.'},
+  {title:'Bab II — Penobatan 2: Pakuan', sent:'Lalu ia menerima takhta Sunda di Pakuan, dan dinobatkan lagi, kali ini sebagai Sri Baduga Maharaja.'},
+  {title:'Bab II — Dua Kerajaan, Satu Raja', sent:'Dua kerajaan, satu raja.'},
+  {title:'Bab II — Puncak Pakuan (1482–1521)', sent:'Ia memerintah 39 tahun, 1482 sampai 1521, dan membawa Pakuan ke puncak kejayaannya.'},
+  {title:'Bab III — Karya-Karya Pakuan', sent:'Parit pertahanan, jalan berbatu, hutan Samida, telaga Rena Mahawijaya, semua tercatat di Prasasti Batutulis.'},
+  {title:'Bab III — Prasasti Batutulis', sent:'Prasasti itu dibuat putranya, 12 tahun setelah ia wafat, dan batunya masih berdiri di Bogor sampai hari ini.'},
+  {title:'Penutup — Jejak yang Masih Bisa Dikunjungi', sent:'Jadi, Sri Baduga bukan sekadar nama di legenda. Jejaknya masih bisa kamu kunjungi. Raja mana selanjutnya yang harus kita kupas? Tulis di komentar.'}
+];
+var SCENE_START = [0, 2.61, 5.89, 12.6, 18.34, 25.62, 28.57, 38.79, 47.68, 54.5];
+var SCENE_END   = [2.61, 5.89, 12.6, 18.34, 25.62, 28.57, 38.79, 47.68, 54.5, 64.66];
+// Kalimat per kata waktu (story.js, batas kalimat Whisper — presisi 2 desimal).
+var SENTENCES = [
+  {t0:0.00,  t1:2.20,  text:'Raja ini dinobatkan dua kali.'},
+  {t0:3.02,  t1:5.34,  text:'Bagaimana satu orang bisa naik takhta dua kali?'},
+  {t0:6.44,  t1:12.14, text:'Namanya Jayadewata, cucu Niskala Wastu Kancana, putra Prabu Dewa Niskala.'},
+  {t0:13.06, t1:17.94, text:'Pertama, ia dinobatkan di Galuh, dengan gelar Prabu Guru Dewataprana.'},
+  {t0:18.74, t1:25.18, text:'Lalu ia menerima takhta Sunda di Pakuan, dan dinobatkan lagi, kali ini sebagai Sri Baduga Maharaja.'},
+  {t0:26.06, t1:28.00, text:'Dua kerajaan, satu raja.'},
+  {t0:29.14, t1:38.34, text:'Ia memerintah 39 tahun, 1482 sampai 1521, dan membawa Pakuan ke puncak kejayaannya.'},
+  {t0:39.24, t1:47.38, text:'Parit pertahanan, jalan berbatu, hutan Samida, telaga Rena Mahawijaya, semua tercatat di Prasasti Batutulis.'},
+  {t0:47.98, t1:54.50, text:'Prasasti itu dibuat putranya, 12 tahun setelah ia wafat, dan batunya masih berdiri di Bogor sampai hari ini.'},
+  {t0:54.50, t1:58.02, text:'Jadi, Sri Baduga bukan sekadar nama di legenda.'},
+  {t0:58.54, t1:60.40, text:'Jejaknya masih bisa kamu kunjungi.'},
+  {t0:61.04, t1:62.82, text:'Raja mana selanjutnya yang harus kita kupas?'},
+  {t0:63.44, t1:64.12, text:'Tulis di komentar.'}
+];
+var vid = document.getElementById('vid');
+var grid = document.getElementById('sceneGrid');
+var playAllBtn = document.getElementById('playAllBtn');
+var btn = document.getElementById('recBtn');
+var dl = document.getElementById('dlBtn');
+var statusEl = document.getElementById('status');
+var infoScene = document.getElementById('infoScene');
+var infoSentence = document.getElementById('infoSentence');
+var infoTime = document.getElementById('infoTime');
+var stage = document.getElementById('stage');
+var qs = new URLSearchParams(location.search);
+var CODEC = qs.get('codec') || '';
+var PARAM_SCENE = parseInt(qs.get('scene') || '-1', 10);
+var PARAM_T = parseFloat(qs.get('t') || '-1');
+
+function fmt(t){ var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+function sceneAt(t){ var si=SCENE_END.findIndex(function(e){return t<e;}); return si<0 ? SCENES.length-1 : si; }
+function sentenceAt(t){
+  for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
+  return '';
+}
+SCENES.forEach(function(sc,i){
+  var b=document.createElement('button');
+  b.className='sceneBtn'; b.id='sceneBtn'+i;
+  b.innerHTML='<b>Adegan '+(i+1)+' · '+sc.title+'</b><span class="tm">'+fmt(SCENE_START[i])+'–'+fmt(SCENE_END[i])+' · '+(SCENE_END[i]-SCENE_START[i]).toFixed(1)+' dtk</span><span class="sent">'+sc.sent+'</span>';
+  b.onclick=function(){ if(recording) return; playScene(i); };
+  grid.appendChild(b);
+});
+// Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan), lalu VP8, terakhir VP9.
+function pickMime(){
+  var prefs = CODEC==='vp9'
+    ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+    : CODEC==='vp8'
+    ? ['video/webm;codecs=vp8,opus','video/webm']
+    : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+       'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+  for(var i=0;i<prefs.length;i++){
+    if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+  }
+  return '';
+}
+function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
+var rec=null, chunks=[], recording=false, mode='idle', playEnd=DUR, lastScene=-1, lastMime='';
+var wakeLock=null;
+
+function updateInfo(t){
+  var si=sceneAt(t);
+  if(mode!=='idle') lastScene=si;
+  infoScene.textContent='Adegan '+(si+1)+' · '+SCENES[si].title;
+  var s=sentenceAt(t); if(s) infoSentence.textContent='“'+s+'”';
+  infoTime.textContent='t = '+t.toFixed(1)+' / '+DUR+' dtk';
+  for(var i=0;i<SCENES.length;i++){ var b=document.getElementById('sceneBtn'+i); if(b) b.classList.toggle('active', i===lastScene); }
+}
+// Seek yang tahan banting: currentTime yang dipasang SEBELUM metadata
+// termuat diabaikan diam-diam oleh browser — tunggu metadata dulu.
+function seekVideo(t0){
+  return new Promise(function(res){
+    if(vid.readyState>=1){ doSeek(); return; }
+    var done=false;
+    function fin(){ if(!done){ done=true; doSeek(); } }
+    function doSeek(){
+      try{ vid.currentTime=t0; }catch(e){}
+      setTimeout(function(){
+        try{ if(Math.abs(vid.currentTime-t0)>0.5) vid.currentTime=t0; }catch(e){}
+        res();
+      }, 120);
+    }
+    try{ vid.addEventListener('loadedmetadata', fin, {once:true}); }catch(e){}
+    setTimeout(fin, 3000);
+  });
+}
+function stopPlayback(){ mode='idle'; try{ vid.pause(); }catch(e){} }
+async function playFrom(t0, end, newMode){
+  if(recording) return;
+  stopPlayback();
+  await seekVideo(t0);
+  mode=newMode; playEnd=end;
+  var p=vid.play();
+  if(p && p.catch) p.catch(function(e){ statusEl.textContent='Video tidak bisa diputar: '+e.message; mode='idle'; });
+  updateInfo(t0);
+  try{ stage.scrollIntoView({block:'start'}); }catch(e){}
+}
+function playScene(i){ playFrom(SCENE_START[i], SCENE_END[i], 'scene'); }
+function playAll(){ playFrom(0, DUR, 'all'); }
+playAllBtn.onclick=function(){ playAll(); };
+vid.addEventListener('timeupdate', function(){
+  var t=vid.currentTime;
+  updateInfo(t);
+  if(mode!=='idle' && !recording && t>=playEnd){
+    vid.pause(); mode='idle'; updateInfo(Math.min(playEnd, DUR));
+  }
+  if(recording){
+    statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(lastMime);
+  }
+});
+vid.addEventListener('ended', function(){
+  if(recording){ recording=false; mode='idle'; try{ rec.stop(); }catch(e){} }
+  else { mode='idle'; }
+});
+vid.addEventListener('pause', function(){
+  if(!recording && mode!=='idle' && vid.currentTime<playEnd-0.05){ mode='idle'; }
+});
+vid.addEventListener('loadedmetadata', function(){
+  if(btn.disabled){
+    statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
+    btn.disabled=false;
+    if(PARAM_SCENE>=0 && PARAM_SCENE<SCENES.length){ seekVideo(SCENE_START[PARAM_SCENE]).then(function(){ updateInfo(SCENE_START[PARAM_SCENE]); }); }
+    else if(PARAM_T>=0){ seekVideo(PARAM_T).then(function(){ updateInfo(PARAM_T); }); }
+    else { updateInfo(0); }
+  }
+});
+async function lockWake(){
+  try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
+}
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState==='visible' && recording && !wakeLock) lockWake();
+});
+btn.onclick=async function(){
+  if(recording) return;
+  stopPlayback();
+  btn.disabled=true; btn.style.display='none';
+  dl.style.display='none';
+  statusEl.textContent='Menyiapkan perekam…';
+  try{ await lockWake(); }catch(e){}
+  try{ await document.documentElement.requestFullscreen(); }catch(e){}
+  var stream=null;
+  try{ stream=vid.captureStream(); }catch(e){ statusEl.textContent='captureStream gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+  if(!stream || !stream.getVideoTracks().length){ statusEl.textContent='Browser ini tidak bisa merekam video ini.'; btn.disabled=false; btn.style.display=''; return; }
+  var mime=pickMime();
+  if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
+  chunks=[];
+  try{
+    var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+    rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
+  }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+  lastMime=mime;
+  rec.onerror=function(ev){ console.log('[rekam] error', (ev.error&&ev.error.name)||ev.error); };
+  rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+  rec.onstop=function(){
+    var isMp4 = mime.indexOf('mp4')>=0;
+    var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
+    var url=URL.createObjectURL(blob);
+    dl.href=url; dl.download='sri-baduga-rekam-hp.'+(isMp4?'mp4':'webm');
+    dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+    dl.style.display='inline-block';
+    statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
+    infoScene.textContent='Rekaman selesai.';
+    btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
+    document.body.classList.remove('recording');
+    if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+    if(document.fullscreenElement){ try{document.exitFullscreen();}catch(e){} }
+  };
+  document.body.classList.add('recording');
+  await seekVideo(0);
+  try{ await vid.play(); }catch(e){ statusEl.textContent='Video tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; }
+  recording=true;
+  mode='rec';
+  rec.start(1000);
+  infoScene.textContent='● MEREKAM — jangan keluar dari halaman ini';
+  infoSentence.textContent='Codec: '+codecLabel(mime);
+  infoTime.textContent='t = 0,0 / '+DUR+' dtk';
+};
+window.__sceneDebug={
+  scene:function(){ return sceneAt(vid.currentTime); },
+  t:function(){ return vid.currentTime; },
+  mode:function(){ return mode; },
+  playScene:playScene, playAll:playAll,
+  info:function(){ return infoScene.textContent+' | '+infoSentence.textContent+' | '+infoTime.textContent; },
+  sentences:function(){ return SENTENCES.length; }
+};
+})();
+</script>
+</body></html>
