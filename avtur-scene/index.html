@@ -47,11 +47,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // 9 Des), Cessna 172 Mint CC0 (disetujui Kartika 10 Des pk 12.25).
 // Turbofan Mint DIHAPUS 13.07 — mesin = nacelle 787 sendiri. DUR=69.83 (narasi final Kore 10 Des 2026, 173 kata;
 // batas adegan = titik tengah jeda, Whisper; S4/S6 diperlambat).
-// PERINTAH KARTIKA 10 Des pk 13.05 + 13.07: SEMUA DI UDARA (tanpa tanah/
-// landasan/rumput/hangar) DAN bahan bakar DI DALAM SAYAP TRANSPARAN
-// (ghost, metode Sayap S3/S6 — diturunkan dari geometri GLB sayap asli,
-// BUKAN wadah terpisah) + mesin = NACELLE 787 SENDIRI (Trent 1000 di
-// bawah sayap model airmuseums). Turbofan Mint + pedestal DIHAPUS TOTAL.
+// PERINTAH KARTIKA 10 Des pk 13.31 ("Perbaiki lagi menurut catatan mu"):
+// 1) sayap ghost: kaca BIRU (tint 0x14507f, opacity 0.58) + outline emas
+//    planform WING_ST + tangki di dasar rongga (0.45×tebal, 0.55×chord)
+//    — tangki harus terbaca DI DALAM sayap; 2) S3 climb: kamera
+//    didekatkan + awan koridor; 3) kartu kata kunci S7 dipindah ke bawah
+//    (y=880) agar tidak menutupi 787; 4) kamera S7 dari atas agar roda
+//    tetap Cessna tersembunyi di balik badan/sayap (mesh tunggal).
+// RONDE 2 (verifikasi frame): kamera S1/S2/S4 ternyata memandang
+// SEPANJANG sayap dari sisi ujung — kulit kaca edge-on, tangki terbaca
+// pita kuning. Kamera S1/S2/S4 dipindah ke sisi leading-edge + atas
+// (lihat permukaan atas sayap); S3 ditarik sedikit (hidung terpotong);
+// S7 ditarik mundur agar 787 kembali masuk frame; label AVGAS dinaikkan
+// agar tidak tertutup kartu S7.
 // S6 BUKAN cutaway mesin terpisah — zoom ke nacelle 787 + glow di
 // wajah kipasnya. Tangki + cairan amber = kotak-kotak dari WING_ST
 // (planform terukur GLB) di dalam sayap kanan; ghost aktif S1,S2,S3,S4,S6.
@@ -422,6 +430,35 @@ planeAtt.rotation.y = Math.PI / 2; // hidung model +Z -> dunia +X
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(window.MeshoptDecoder);
 let ghostMats = [];
+// Tint kaca ghost (catatan 13.31): biru jenuh agar batas sayap terbaca
+// di langit pucat — putih 0.62 terlalu samar. Warna/emissive asli
+// disimpan & dikembalikan saat kulit kembali opaque.
+const GHOST_TINT = new THREE.Color(0x14507f);
+const GHOST_EMISSIVE = new THREE.Color(0x06263f);
+let ghostState = null;
+function applyGhost(on) {
+  if (ghostState === on) return;
+  ghostState = on;
+  for (const m of ghostMats) {
+    if (!m.userData.orig) {
+      m.userData.orig = {
+        color: m.color ? m.color.clone() : null,
+        emissive: m.emissive ? m.emissive.clone() : null,
+        ei: m.emissiveIntensity,
+      };
+    }
+    const o = m.userData.orig;
+    m.transparent = on;
+    m.opacity = on ? 0.58 : 1.0;
+    m.depthWrite = !on;
+    if (o.color) m.color.copy(on ? GHOST_TINT : o.color);
+    if (m.emissive) {
+      m.emissive.copy(on ? GHOST_EMISSIVE : o.emissive);
+      m.emissiveIntensity = on ? 0.8 : o.ei;
+    }
+    m.needsUpdate = true;
+  }
+}
 async function loadPlane() {
   const gltf = await loader.loadAsync('./ref-model-asli/boeing-787-airmuseums.glb');
   const meshes = [];
@@ -557,7 +594,10 @@ const clouds = [];
     // dek awan bawah (di bawah aksi y 0..5 — jangan di koridor x 20..35 / z -10..10)
     [-22, -4, -6], [0, -4, -14], [20, -4, 4], [38, -4, -10], [-38, -4, 12], [6, -4, 16], [44, -4, 6],
     // awan menengah di atas aksi
-    [-20, 8, -16], [10, 9, -19], [32, 8, 13], [-6, 7, -20]];
+    [-20, 8, -16], [10, 9, -19], [32, 8, 13], [-6, 7, -20],
+    // koridor climb S3 (t 13-25): awan di belakang jalur naik agar
+    // shot tidak kosong (catatan 13.31)
+    [16, 5.5, -6], [30, 9.5, -5], [34, 10, -8]];
   for (const [x, y, z] of spots) {
     const g = new THREE.Group();
     for (let i = 0; i < 4; i++) {
@@ -708,8 +748,8 @@ const iceCrystals = [];
 // sisi -Z). Avtur = bahan bakar di sayap transparan (tanpa api);
 // bensin = vial kecil + api di atasnya. PIRING cairan DIHAPUS. ----
 const duelG = new THREE.Group(); scene.add(duelG);
-const thBensin = makeThermometer(); thBensin.position.set(23.8, 1.0, -4.5); thBensin.rotation.y = Math.PI; duelG.add(thBensin); // muka menghadap kamera -Z
-const thAvtur = makeThermometer(); thAvtur.position.set(28.2, 1.0, -4.5); thAvtur.rotation.y = Math.PI; duelG.add(thAvtur);
+const thBensin = makeThermometer(); thBensin.position.set(23.8, 1.0, -4.5); duelG.add(thBensin); // muka termometer (+Z) menghadap kamera LE-side — rotasi π (untuk kamera -Z lama) DIHAPUS 13.31 ronde 3
+const thAvtur = makeThermometer(); thAvtur.position.set(28.2, 1.0, -4.5); duelG.add(thAvtur);
 setLevel(thBensin, 0.18); // -40°C
 setLevel(thAvtur, 0.85);  // 38°C
 const vialBensinS4 = makeVial(0xe8e0a0); // bensin, sampel kecil DI BAWAH termometer bensin (dulu di samping — keluar frame kanan)
@@ -767,15 +807,33 @@ let gaugeNeedle;
 // di dalam grup plane agar ikut posisi pesawat.
 const tankG = new THREE.Group(); plane.add(tankG);
 {
-  const tankMat = new THREE.MeshStandardMaterial({ color: 0xffb020, roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.85, emissive: 0x442200 });
+  const tankMat = new THREE.MeshStandardMaterial({ color: 0xffb020, roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.92, emissive: 0x8a5200 }); // emissive dinaikkan (13.31) agar tangki amber menyala di dalam sayap ghost
   for (let x = 6; x <= 26; x += 2) {
     const w = wingAt(x);
-    const t = new THREE.Mesh(new THREE.BoxGeometry(2.1, Math.max(w.thick * 0.6, 0.2), w.chord * 0.72), tankMat);
-    t.position.set(x, w.yMid, w.zMid);
+    // Cairan di DASAR rongga sayap, bukan mengisi penuh: tinggi 0.45×tebal,
+    // lebar 0.55×chord, pusat 0.68×tebal di bawah permukaan atas — kaca biru
+    // terlihat DI ATAS cairan dan di tepi depan/belakang, jadi amber terbaca
+    // jelas sebagai cairan DI DALAM sayap (bukan pita di atas sayap).
+    const t = new THREE.Mesh(new THREE.BoxGeometry(2.1, Math.max(w.thick * 0.45, 0.18), w.chord * 0.55), tankMat);
+    t.position.set(x, w.yTop - 0.68 * w.thick, w.zMid);
     t.rotation.y = Math.atan2(-(wingAt(x + 1).zMid - wingAt(x - 1).zMid), 2);
     t.castShadow = true;
     tankG.add(t);
   }
+}
+// Outline emas di sekeliling planform sayap kanan — batas sayap tetap
+// terbaca meski kulit ghost tipis (catatan 13.31: tangki harus terbaca
+// DI DALAM sayap, bukan di atasnya). Dibangun dari WING_ST (planform
+// terukur GLB), di grup plane agar ikut posisi pesawat.
+const wingOutline = new THREE.Group(); plane.add(wingOutline);
+{
+  const pts = [];
+  for (let x = 4; x <= 30; x += 1) { const w = wingAt(x); pts.push(new THREE.Vector3(x, w.yTop + 0.12, w.zLE)); }
+  for (let x = 30; x >= 4; x -= 1) { const w = wingAt(x); pts.push(new THREE.Vector3(x, w.yTop + 0.12, w.zTE)); }
+  const curve = new THREE.CatmullRomCurve3(pts, true);
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 0.5, 8, true),
+    new THREE.MeshBasicMaterial({ color: 0xF4B63F }));
+  wingOutline.add(tube);
 }
 const barsG = new THREE.Group(); scene.add(barsG);
 let barBensin, barAvtur;
@@ -1000,26 +1058,26 @@ function keysAt(keys, t) {
 // mengapit sayap. S5: selang di bawah sayap kiri + pesawat di belakang.
 // S6: tangki di sayap, lalu zoom nacelle 787 (override di renderFrame).
 const CAM_KEYS = [
-  [0, 27.6, 3.2, -11.8, 25.9, 2.1, -7.8, 55],
-  [5.10, 27.9, 3.0, -11.4, 25.9, 2.1, -7.8, 55],
-  [5.12, 28.8, 3.6, -13.2, 25.3, 2.4, -8.8, 60],
-  [13.27, 28.8, 3.6, -13.2, 25.3, 2.4, -8.8, 60],
-  [13.29, 9, 3, 14, 12, 2, 0, 55],
-  [15.5, 17, 4, 9, 21, 3.5, 0, 55],
-  [18.5, 25, 5, 8, 30, 7, 0, 55],
+  [0, 24.5, 6.8, -2.0, 26.0, 1.9, -8.0, 55],
+  [5.10, 24.8, 6.6, -2.2, 26.0, 1.9, -8.0, 55],
+  [5.12, 25.0, 6.8, -2.5, 26.0, 2.0, -8.2, 58],
+  [13.27, 25.0, 6.8, -2.5, 26.0, 2.0, -8.2, 58],
+  [13.29, 10.5, 2.8, 11, 12, 2, 0, 52],
+  [15.5, 15, 3.6, 9.5, 20, 3.2, 0, 55],
+  [18.5, 24, 5, 8.5, 30, 7.2, 0, 55],
   [19.0, 28, 3.5, 9.5, 33, 3.9, 3, 55],
   [21.5, 28, 3.5, 9.5, 33, 3.9, 3, 55],
   [22.0, 26.5, 3.0, 7.5, 29, 2.4, 3.5, 55],
   [25.37, 26.5, 3.0, 7.5, 29, 2.4, 3.5, 55],
-  [25.39, 26, 3.2, -13.5, 26, 2.2, -6.0, 55],
-  [41.70, 26, 3.2, -13.5, 26, 2.2, -6.0, 55],
+  [25.39, 26, 8.5, 6.0, 26, 2.2, -5.5, 55],
+  [41.70, 26, 8.5, 6.0, 26, 2.2, -5.5, 55],
   [41.72, 24, 3.6, 1.8, 25, 1.9, -5.0, 55],
   [50.59, 24, 3.6, 1.8, 25, 1.9, -5.0, 55],
   [50.61, 35, 4.8, -8.2, 25.8, 1.6, -7.0, 60],
   [53.9, 35, 4.8, -8.2, 25.8, 1.6, -7.0, 60],
   [58.73, 33.5, 2.6, -1.0, 31, 1.4, -2.5, 50],
-  [58.75, 16, 3.6, 9.0, 20, 2.6, 3.5, 55],
-  [69.83, 17, 4.0, 9.5, 20, 2.6, 3.5, 55],
+  [58.75, 17.5, 5.0, 11.5, 22, 3.0, -0.5, 58],
+  [69.83, 18.5, 5.2, 12, 22, 3.0, -0.5, 58],
 ];
 
 // ---- Anchor (titik ruang model -> dunia) ----
@@ -1091,11 +1149,13 @@ function renderFrame(t) {
     cessna.position.y = 4.3 + 0.08 * Math.sin(t * 1.2);
     cessna.position.x = 20 + 0.15 * Math.sin(t * 0.35);
   }
-  // ghost kulit sayap kanan: transparan saat tangki ditampilkan,
-  // kembali opaque saat kamera pindah ke nacelle (S6 akhir) / S5 / S7.
+  // Ghost kulit sayap kanan: kaca BERWARNA (tint biru) saat tangki
+  // ditampilkan — putih 0.62 vs langit pucat terlalu samar (catatan
+  // 13.31). Tint biru + outline emas (wingOutline) membuat batas sayap
+  // terbaca dan tangki jelas DI DALAM. Kembali opaque di S5/S7/S6 akhir.
   const ghostOn = fuelScenes;
-  const ghostA = ghostOn ? 0.62 : 1.0; // 0.62: kulit sayap tetap terbaca sebagai volume transparan (0.45 terlalu pucat di langit)
-  for (const m of ghostMats) { m.transparent = ghostOn; m.opacity = ghostA; m.depthWrite = !ghostOn; m.needsUpdate = true; }
+  applyGhost(ghostOn);
+  wingOutline.visible = fuelScenes;
   // ---- animasi per adegan ----
   if (si === 0) {
     // Korek turun ke permukaan avtur DI DALAM sayap transparan (0.5-2.5),
@@ -1210,10 +1270,13 @@ function renderFrame(t) {
     if (t >= 54.2) label(anchor(10, 3.6, 8), 'TRENT 1000', 'api menyala terus-menerus', 54.5, 58.74, t, 1);
   }
   if (si === 6) {
-    label(new THREE.Vector3(20, 1.8, 3.8), 'AVGAS', 'bensin pesawat piston — biru', 59.2, 69.83, t, 1);
-    bigCard('DINGIN', '−50°C DI 10 KM', wordAt(6, 7), 1.6, t, '#7FB8FF', 430, 380, 170, 72, 20);
-    bigCard('TEKANAN RENDAH', 'VAPOR LOCK', wordAt(6, 12), 1.6, t, '#F4B63F', 430, 420, 170, 56, 20);
-    bigCard('API', 'TITIK NYALA 38°C', wordAt(6, 15), 1.6, t, '#FF6B5A', 430, 340, 170, 96, 20);
+    label(new THREE.Vector3(20, 2.8, 3.8), 'AVGAS', 'bensin pesawat piston — biru', 59.2, 69.83, t, 1); // anchor dinaikkan (13.31): label di y=1.8 tertutup kartu kata kunci S7 yang kini di bawah (y=880)
+    // Kartu kata kunci dipindah ke BAWAH (y=880): di tengah (y=430) menutupi
+    // 787 yang ada di belakang Cessna (catatan 13.31). h=150 agar tidak
+    // menyentuh pita subtitle (mulai y≈1050).
+    bigCard('DINGIN', '−50°C DI 10 KM', wordAt(6, 7), 1.6, t, '#7FB8FF', 880, 380, 150, 72, 20);
+    bigCard('TEKANAN RENDAH', 'VAPOR LOCK', wordAt(6, 12), 1.6, t, '#F4B63F', 880, 420, 150, 56, 20);
+    bigCard('API', 'TITIK NYALA 38°C', wordAt(6, 15), 1.6, t, '#FF6B5A', 880, 340, 150, 96, 20);
     closingText('VIDEO APA SELANJUTNYA?', 'Tulis di komentar', wordAt(6, 18), 69.83, t);
   }
   captions(t);
