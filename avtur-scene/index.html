@@ -44,14 +44,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Naskah: ~/workspace/konten-fb/draf-kamis-10-des-avtur.md (173 kata,
 // 7 adegan). Hook final: "Korek api dicelupkan ke bahan bakar pesawat —
 // apinya padam. Kok bisa?" Model: 787 airmuseums (pakai ulang, disetujui
-// 9 Des), Cessna 172 Mint CC0 + turbofan Mint CC0 (disetujui Kartika
-// 10 Des pk 12.25). DUR=69.83 (narasi final Kore 10 Des 2026, 173 kata;
+// 9 Des), Cessna 172 Mint CC0 (disetujui Kartika 10 Des pk 12.25).
+// Turbofan Mint DIHAPUS 13.07 — mesin = nacelle 787 sendiri. DUR=69.83 (narasi final Kore 10 Des 2026, 173 kata;
 // batas adegan = titik tengah jeda, Whisper; S4/S6 diperlambat).
-// PERINTAH KARTIKA 10 Des pk 12.26: LEWATI STILLS — langsung rekam,
-// revisi langsung di video. Scene ini TIDAK melewati stills.
-// Turbofan: dudukan display MENYATU di mesh — dipotong clip plane di bawah
-// nacelle + kamera dibingkai ketat (kipas + nacelle saja). S6 BUKAN
-// cutaway dalam beneran — wajah kipas + api + batang energi.
+// PERINTAH KARTIKA 10 Des pk 13.05 + 13.07: SEMUA DI UDARA (tanpa tanah/
+// landasan/rumput/hangar) DAN bahan bakar DI DALAM SAYAP TRANSPARAN
+// (ghost, metode Sayap S3/S6 — diturunkan dari geometri GLB sayap asli,
+// BUKAN wadah terpisah) + mesin = NACELLE 787 SENDIRI (Trent 1000 di
+// bawah sayap model airmuseums). Turbofan Mint + pedestal DIHAPUS TOTAL.
+// S6 BUKAN cutaway mesin terpisah — zoom ke nacelle 787 + glow di
+// wajah kipasnya. Tangki + cairan amber = kotak-kotak dari WING_ST
+// (planform terukur GLB) di dalam sayap kanan; ghost aktif S1,S2,S3,S4,S6.
+// Pesawat SELALU terbang (roda masuk terus); S3 naik ke ~9 lalu SNAP
+// kembali ke cruise di potongan adegan t=25.38.
 
 // ---- Naskah (kata per adegan) ----
 const SCENE_WORDS = [
@@ -264,7 +269,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.localClippingEnabled = true; // clip plane turbofan (dudukan display)
+renderer.localClippingEnabled = true; // (dulu clip plane turbofan — kini tak terpakai)
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fc4e8);
 scene.fog = new THREE.Fog(0xcfe0f0, 25, 90);
@@ -280,7 +285,7 @@ const camera = new THREE.PerspectiveCamera(44, W / H, 0.05, 200);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false }));
   scene.add(sky);
 }
-scene.add(new THREE.HemisphereLight(0xfff6e0, 0x7a8a6a, 0.6));
+scene.add(new THREE.HemisphereLight(0xfff6e0, 0x8fb4d8, 0.6)); // pantulan bawah = langit, bukan rumput
 const sun = new THREE.DirectionalLight(0xFFF6DC, 2.4);
 sun.position.set(8, 14, 6);
 sun.castShadow = true;
@@ -498,7 +503,7 @@ async function loadPlane() {
   plane.position.set(-center.x * s, -box3.min.y * s, -center.z * s);
 }
 
-// ---- Loader generik (Cessna + turbofan): de-kuantisasi + bake + center ----
+// ---- Loader generik (Cessna): de-kuantisasi + bake + center ----
 async function loadGeneric(path, targetLen) {
   const gltf = await loader.loadAsync(path);
   const meshes = [];
@@ -526,7 +531,7 @@ async function loadGeneric(path, targetLen) {
   grp.position.set(-center.x * s, -box3.min.y * s, -center.z * s);
   return { grp, size, center, s, meshes, minY: box3.min.y, maxZ: box3.max.z };
 }
-let cessna = null, turbofan = null, turboClipY = null, tfAxisY = 1.8, tfPedestal = null;
+let cessna = null;
 async function loadOthers() {
   const c = await loadGeneric('./ref-model-asli/single-engine-propeller-plane-mint.glb', 2.2);
   // Wrapper luar untuk penempatan/rotasi — JANGAN timpa position hasil
@@ -534,94 +539,25 @@ async function loadOthers() {
   cessna = new THREE.Group();
   cessna.add(c.grp);
   cessna.rotation.y = Math.PI / 2; // hidung +Z -> dunia +X (sama seperti 787)
-  cessna.position.set(20, 0, 3.5);
+  cessna.position.set(20, 4.3, 3.5); // TERBANG di sepertiga atas frame (dulu y=2.0/3.2 — tertutup kartu kata kunci tengah y=430)
   cessna.visible = false;
   scene.add(cessna);
-  const tf = await loadGeneric('./ref-model-asli/jet-engine-turbofan-mint.glb', 2.0);
-  turbofan = new THREE.Group();
-  turbofan.add(tf.grp);
-  // Dudukan display: tiang tipis + alas bundar di bawah nacelle. Cari dasar
-  // nacelle = y terendah vertex dengan |x| > 0.30 DAN y > minY + 0.15
-  // (alas bundar lebar tapi tipis di dasar — probe lama |x|>0.25 tanpa
-  // batas bawah malah menemukan alas, clipY ≈ 0, dudukan tetap terlihat).
-  let yMin = Infinity;
-  for (const o of tf.meshes) {
-    const p = o.geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      if (Math.abs(p.getX(i)) > 0.30 && p.getY(i) > tf.minY + 0.15 && p.getY(i) < yMin) yMin = p.getY(i);
-    }
-  }
-  // Sumbu kipas = rata-rata y vertex di wajah intake (z dekat max).
-  let axSum = 0, axN = 0;
-  for (const o of tf.meshes) {
-    const p = o.geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      if (p.getZ(i) > tf.maxZ - 0.15) { axSum += p.getY(i); axN++; }
-    }
-  }
-  const axModel = axN ? axSum / axN : 0;
-  // Wrapper di y=0.25 (rendah — pedestal pendek, tidak mendominasi frame);
-  // vertex model y -> dunia 0.25 + (y - minY) * s.
-  turboClipY = 0.25 + (yMin - tf.minY) * tf.s;
-  tfAxisY = 0.25 + (axModel - tf.minY) * tf.s;
-  const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), -turboClipY);
-  for (const o of tf.meshes) {
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    for (const m of mats) { m.clippingPlanes = [clip]; m.envMapIntensity = 1.6; }
-  }
-  turbofan.position.set(33, 0.25, -1);
-  turbofan.visible = false;
-  scene.add(turbofan);
-  // Pedestal museum di bawah nacelle (puncak = turboClipY, nacelle
-  // terpotong tepat di atasnya) — mesin tidak melayang setelah tiang
-  // display di-clip, dan alas bundar aslinya tidak terlihat.
-  // HANYA tampil di S6 (di luar itu pedestal kosong = monolit hitam).
-  tfPedestal = box(0.8, turboClipY, 0.8, M(0x2e3238, 0.9, 0), 33, turboClipY / 2, -1, scene);
-  tfPedestal.visible = false;
-  // Api + glow diposisikan di sumbu kipas (bukan tebakan y=1.0).
-  tfFlame.position.set(33.15, tfAxisY + 0.1, -2.25); // mengintip di tepi exhaust
-  tfGlow.position.set(33, tfAxisY, -0.15);
-  window.__turboClipY = turboClipY;
-  window.__tfAxisY = tfAxisY;
-  window.__tfProbe = { yMin, minY: tf.minY, axModel };
+  // Turbofan Mint DIHAPUS TOTAL (perintah Kartika 13.07): mesin yang
+  // dibahas = nacelle Trent 1000 di bawah sayap 787 (lihat tfGlow di bawah).
 }
 
-// ---- Diorama: tanah, runway, hanggar, awan (disalin dari Sayap) ----
-const groundGroup = new THREE.Group(); scene.add(groundGroup);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), M(0x6f8f4e, 1, 0));
-ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; groundGroup.add(ground);
-{
-  const rw = new THREE.Mesh(new THREE.PlaneGeometry(64, 3.4), M(0x3a3f45, 0.95, 0));
-  rw.rotation.x = -Math.PI / 2; rw.position.set(0, 0.01, 0); rw.receiveShadow = true; groundGroup.add(rw);
-  const lineMat = M(0xf5f5f0, 0.9, 0);
-  for (let x = -30; x <= 30; x += 4) {
-    const dash = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.22), lineMat);
-    dash.rotation.x = -Math.PI / 2; dash.position.set(x, 0.02, 0); groundGroup.add(dash);
-  }
-  for (const z of [-1.35, 1.35]) {
-    const edge = new THREE.Mesh(new THREE.PlaneGeometry(64, 0.12), lineMat);
-    edge.rotation.x = -Math.PI / 2; edge.position.set(0, 0.02, z); groundGroup.add(edge);
-  }
-  const tw = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 9), M(0x4a4f55, 0.95, 0));
-  tw.rotation.x = -Math.PI / 2; tw.position.set(26, 0.01, -4.5); tw.receiveShadow = true; groundGroup.add(tw);
-}
-const hangar = new THREE.Group(); hangar.position.set(26, 0, -13); scene.add(hangar);
-{
-  const wall = M(0xb8bec6, 0.85, 0.1), roof = M(0x8a929c, 0.85, 0.1), door = M(0x5a626c, 0.8, 0.2);
-  box(12, 5.5, 0.3, wall, 0, 2.75, -4.5, hangar);
-  box(0.3, 5.5, 9, wall, -6, 2.75, 0, hangar);
-  box(0.3, 5.5, 9, wall, 6, 2.75, 0, hangar);
-  const roofM = box(12.4, 0.3, 9.4, roof, 0, 5.6, 0, hangar);
-  roofM.rotation.z = 0.04;
-  box(12, 0.6, 0.3, wall, 0, 5.2, 4.5, hangar);
-  box(1.2, 5.2, 0.25, door, -5.4, 2.6, 4.5, hangar);
-  box(1.2, 5.2, 0.25, door, 5.4, 2.6, 4.5, hangar);
-  box(12, 0.25, 9, M(0x6a7078, 0.95, 0), 0, 0.13, 0, hangar);
-}
+// ---- Diorama: LANGIT SAJA (perintah 13.05/13.07) — tanah, runway,
+// hanggar DIHAPUS TOTAL. Awan: 9 tinggi + dek awan bawah (y≈-4, di bawah
+// semua aksi) + awan menengah (y 7-9, di atas aksi) agar tiap frame
+// terbaca "di udara", bukan gradasi kosong. ----
 const clouds = [];
 {
   const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92 });
-  const spots = [[-34, 16, -14], [-28, 17, -20], [-8, 16, -22], [12, 17, -20], [28, 16, -18], [-36, 16, 8], [-6, 17, 14], [14, 16, 16], [-20, 16, 18]];
+  const spots = [[-34, 16, -14], [-28, 17, -20], [-8, 16, -22], [12, 17, -20], [28, 16, -18], [-36, 16, 8], [-6, 17, 14], [14, 16, 16], [-20, 16, 18],
+    // dek awan bawah (di bawah aksi y 0..5 — jangan di koridor x 20..35 / z -10..10)
+    [-22, -4, -6], [0, -4, -14], [20, -4, 4], [38, -4, -10], [-38, -4, 12], [6, -4, 16], [44, -4, 6],
+    // awan menengah di atas aksi
+    [-20, 8, -16], [10, 9, -19], [32, 8, 13], [-6, 7, -20]];
   for (const [x, y, z] of spots) {
     const g = new THREE.Group();
     for (let i = 0; i < 4; i++) {
@@ -651,21 +587,11 @@ function flickFlame(f, t, base = 1) {
   f.scale.set(s, base * (1 + 0.3 * Math.sin(t * 17)), s);
 }
 
-// ---- S1: meja + wadah kaca avtur + korek ----
-const benchG = new THREE.Group(); benchG.position.set(20, 0, 2.5); scene.add(benchG);
-{
-  const wood = M(0x8a6a42, 0.8, 0);
-  box(2.4, 0.12, 1.4, wood, 0, 0.9, 0, benchG);
-  for (const [lx, lz] of [[-1.05, -0.55], [1.05, -0.55], [-1.05, 0.55], [1.05, 0.55]])
-    box(0.1, 0.9, 0.1, wood, lx, 0.45, lz, benchG);
-  // wadah kaca: silinder transparan + cairan avtur kuning kecokelatan
-  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.34, 0.55, 24),
-    new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0 }));
-  glass.position.set(0, 1.24, 0); benchG.add(glass);
-  const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.34, 24),
-    new THREE.MeshStandardMaterial({ color: 0xd8a020, roughness: 0.25, metalness: 0, transparent: true, opacity: 0.9 }));
-  liquid.position.set(0, 1.14, 0); benchG.add(liquid);
-}
+// ---- S1: korek MELAYANG di langit — dicelupkan ke avtur DI DALAM
+// sayap transparan 787 (bukan wadah/meja — meja + wadah kaca DIHAPUS).
+// Titik sentuh = permukaan atas sayap tengah, anchor(14, 5.4, -1.27)
+// = dunia (25.88, 2.02, -7.84) saat cruise — dihitung per frame di bawah
+// (anchor() ikut posisi pesawat). ----
 const matchG = new THREE.Group(); scene.add(matchG);
 let matchFlame;
 {
@@ -674,9 +600,9 @@ let matchFlame;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), M(0x8a1f1f, 0.5, 0));
   head.position.set(0.11, -0.3, 0); matchG.add(head);
   matchFlame = makeFlame(0.55);
-  matchFlame.position.set(0.11, -0.30, 0); // api di ujung kepala korek (bukan di dalam cairan)
+  matchFlame.position.set(0.11, -0.30, 0); // api di ujung kepala korek
   matchG.add(matchFlame);
-  matchG.position.set(20, 3.4, 2.5);
+  matchG.position.set(25.88, 3.9, -7.84);
 }
 const smokeG = new THREE.Group(); scene.add(smokeG);
 const smokePuffs = [];
@@ -684,23 +610,26 @@ const smokePuffs = [];
   const sm = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 1, transparent: true, opacity: 0 });
   for (let i = 0; i < 5; i++) {
     const p = new THREE.Mesh(new THREE.SphereGeometry(0.09 + i * 0.02, 8, 6), sm.clone());
-    p.position.set(20, 1.6, 2.5); smokeG.add(p); smokePuffs.push(p);
+    p.position.set(25.88, 2.2, -7.84); smokeG.add(p); smokePuffs.push(p);
   }
 }
 
-// ---- S2: dua drum + rantai molekul + uap ----
-const drumsG = new THREE.Group(); scene.add(drumsG);
-function makeDrum(x, z, liquidColor) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); drumsG.add(g);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.3, 24), M(0x5a6a7a, 0.5, 0.6));
-  body.position.y = 0.65; body.castShadow = true; g.add(body);
-  const top = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24),
-    new THREE.MeshBasicMaterial({ color: liquidColor })); // Basic: permukaan menghadap langit, Standard tercuci putih
-  top.rotation.x = -Math.PI / 2; top.position.y = 1.31; g.add(top);
+// ---- S2: avtur HANYA di dalam sayap transparan (tangki WING_ST).
+// Bensin = sampel KECIL saja: vial kaca mini melayang di dekat ujung
+// sayap (bukan hero, bukan drum). Drum avtur + drum bensin DIHAPUS. ----
+function makeVial(liquidColor, r = 0.18, h = 0.5) {
+  const g = new THREE.Group();
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.94, h, 16),
+    new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0 }));
+  glass.position.y = 0; g.add(glass);
+  const liquid = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r * 0.88, h * 0.62, 16),
+    new THREE.MeshStandardMaterial({ color: liquidColor, roughness: 0.25, metalness: 0, transparent: true, opacity: 0.92 }));
+  liquid.position.y = -h * 0.14; g.add(liquid);
   return g;
 }
-makeDrum(23.2, 4.5, 0xe8e0a0); // bensin: kuning pucat
-makeDrum(25.8, 4.5, 0xc89018); // avtur: kuning kecokelatan pekat
+const s2G = new THREE.Group(); scene.add(s2G);
+const vialBensin = makeVial(0xe8e0a0); // bensin: kuning pucat, sampel kecil
+vialBensin.position.set(24.6, 2.6, -9.6); s2G.add(vialBensin);
 function makeMolecule(n) {
   const g = new THREE.Group();
   const cMat = M(0x222226, 0.6, 0.2), hMat = M(0xf2f2f2, 0.6, 0);
@@ -716,9 +645,9 @@ function makeMolecule(n) {
   }
   return g;
 }
-const molBensin = makeMolecule(6); molBensin.position.set(22.4, 2.3, 4.5); drumsG.add(molBensin);
-const molAvtur = makeMolecule(9); molAvtur.position.set(25.0, 2.3, 4.5); drumsG.add(molAvtur);
-const vaporG = new THREE.Group(); drumsG.add(vaporG);
+const molBensin = makeMolecule(6); molBensin.position.set(24.4, 3.5, -9.4); s2G.add(molBensin);
+const molAvtur = makeMolecule(9); molAvtur.position.set(24.9, 3.3, -7.8); molAvtur.scale.setScalar(0.8); s2G.add(molAvtur); // diperkecil + digeser agar rantai C8–C16 muat di frame (dulu terpotong di tepi kiri)
+const vaporG = new THREE.Group(); s2G.add(vaporG);
 const vaporBensin = [], vaporAvtur = [];
 {
   const vm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.75 });
@@ -752,12 +681,12 @@ function makeThermometer() {
 function setLevel(thermo, f) {
   thermo.userData.mercury.scale.y = Math.max(0.02, f * 3.0);
 }
-const thS3 = makeThermometer(); thS3.position.set(33, 0, 3); scene.add(thS3);
-const filterG = new THREE.Group(); filterG.position.set(29, 0, 3.5); scene.add(filterG);
+const thS3 = makeThermometer(); thS3.position.set(33, 2.0, 3); scene.add(thS3); // MELAYANG di langit (dulu berdiri di tanah)
+const filterG = new THREE.Group(); filterG.position.set(29, 1.0, 3.5); scene.add(filterG); // MELAYANG (tiang ke tanah DIHAPUS)
 const iceCrystals = [];
 {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 10), M(0x444a52, 0.6, 0.5));
-  pole.position.y = 0.45; filterG.add(pole);
+  // (tiang penyangga ke tanah dihapus — filter melayang sebagai diagram
+  // di samping pesawat yang sedang naik)
   const canBot = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.2, 24), M(0x8a929c, 0.4, 0.7));
   canBot.position.y = 1.1; canBot.castShadow = true; filterG.add(canBot);
   const canTop = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.2, 24), M(0x8a929c, 0.4, 0.7));
@@ -775,47 +704,36 @@ const iceCrystals = [];
   }
 }
 
-// ---- S4: duel termometer + 2 piring api ----
+// ---- S4: duel termometer MELAYANG mengapit sayap 787 (kamera dari
+// sisi -Z). Avtur = bahan bakar di sayap transparan (tanpa api);
+// bensin = vial kecil + api di atasnya. PIRING cairan DIHAPUS. ----
 const duelG = new THREE.Group(); scene.add(duelG);
-const thBensin = makeThermometer(); thBensin.position.set(23.8, 0, 1.5); thBensin.rotation.y = Math.PI; duelG.add(thBensin); // muka (kaca+air raksa) menghadap kamera utara
-const thAvtur = makeThermometer(); thAvtur.position.set(26.2, 0, 1.5); thAvtur.rotation.y = Math.PI; duelG.add(thAvtur);
+const thBensin = makeThermometer(); thBensin.position.set(23.8, 1.0, -4.5); thBensin.rotation.y = Math.PI; duelG.add(thBensin); // muka menghadap kamera -Z
+const thAvtur = makeThermometer(); thAvtur.position.set(28.2, 1.0, -4.5); thAvtur.rotation.y = Math.PI; duelG.add(thAvtur);
 setLevel(thBensin, 0.18); // -40°C
 setLevel(thAvtur, 0.85);  // 38°C
-function makeDish(x, z, liquidColor) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); duelG.add(g);
-  const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.38, 0.12, 20), M(0xdddddd, 0.4, 0.3));
-  dish.position.y = 1.05; g.add(dish);
-  const liq = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20),
-    new THREE.MeshBasicMaterial({ color: liquidColor })); // Basic: permukaan menghadap langit, Standard tercuci putih
-  liq.rotation.x = -Math.PI / 2; liq.position.y = 1.13; g.add(liq); // 2 cm di atas bibir piring (hindari z-fight)
-  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.0, 8), M(0x444a52, 0.6, 0.5));
-  leg.position.y = 0.5; g.add(leg);
-  return g;
-}
-const dishBensin = makeDish(24.1, 3.6, 0xe8e0a0);
-const dishAvtur = makeDish(25.9, 3.6, 0xd8a020);
-const dishFlame = makeFlame(1.0); dishFlame.position.set(24.1, 1.15, 3.6); duelG.add(dishFlame);
-const dishSmoke = [];
+const vialBensinS4 = makeVial(0xe8e0a0); // bensin, sampel kecil DI BAWAH termometer bensin (dulu di samping — keluar frame kanan)
+vialBensinS4.position.set(23.8, 0.7, -5.5); duelG.add(vialBensinS4);
+const dishFlame = makeFlame(1.0); dishFlame.position.set(23.8, 1.25, -5.5); duelG.add(dishFlame); // api DI ATAS vial bensin, tepat di bawah bohlam termometer
+const dishSmoke = []; // asap tipis di atas sayap (avtur TIDAK menyala)
 {
   const sm = new THREE.MeshStandardMaterial({ color: 0xbbbbbb, roughness: 1, transparent: true, opacity: 0.6 });
   for (let i = 0; i < 3; i++) {
     const p = new THREE.Mesh(new THREE.SphereGeometry(0.06 + i * 0.015, 8, 6), sm.clone());
-    p.position.set(25.9, 1.2, 3.6); duelG.add(p); dishSmoke.push(p);
+    p.position.set(25.88, 2.3, -7.84); duelG.add(p); dishSmoke.push(p);
   }
 }
 
-// ---- S5: selang transparan + gelembung + pengukur tekanan ----
+// ---- S5: selang transparan MELAYANG di bawah sayap kiri pesawat
+// terbang (bukan di tanah — tiang penyangga DIHAPUS); gelembung +
+// pengukur tekanan melayang di sampingnya. ----
 const hoseG = new THREE.Group(); scene.add(hoseG);
 const hoseCurve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(23.3, 1.6, 4.5), new THREE.Vector3(23.7, 2.0, 4.5),
-  new THREE.Vector3(24, 1.5, 4.5), new THREE.Vector3(24.3, 2.0, 4.5),
-  new THREE.Vector3(24.7, 1.6, 4.5),
+  new THREE.Vector3(23.3, 2.0, -4.5), new THREE.Vector3(23.7, 2.4, -4.5),
+  new THREE.Vector3(24, 1.9, -4.5), new THREE.Vector3(24.3, 2.4, -4.5),
+  new THREE.Vector3(24.7, 2.0, -4.5),
 ]);
 {
-  for (const [px] of [[23.3], [24.7]]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 8), M(0x444a52, 0.6, 0.5));
-    post.position.set(px, 0.8, 4.5); hoseG.add(post);
-  }
   const tube = new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 24, 0.10, 12),
     new THREE.MeshPhysicalMaterial({ color: 0xdfe8f0, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0, depthWrite: false }));
   hoseG.add(tube);
@@ -831,21 +749,20 @@ const bubbles = [];
     hoseG.add(b); bubbles.push(b);
   }
 }
-const gaugeG = new THREE.Group(); gaugeG.position.set(24, 0, 5.8); gaugeG.rotation.y = Math.PI; hoseG.add(gaugeG); // muka+jarum menghadap kamera utara
+const gaugeG = new THREE.Group(); gaugeG.position.set(23.9, -0.3, -4.6); gaugeG.scale.setScalar(0.65); hoseG.add(gaugeG); // MELAYANG di bawah ujung selang (dulu setengah keluar frame kiri)
 let gaugeNeedle;
 {
   const face = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 24), M(0xf8f8f2, 0.7, 0));
   face.rotation.x = Math.PI / 2; face.position.set(0, 2.6, 0); gaugeG.add(face);
   const rimM = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.04, 8, 24), M(0x333333, 0.5, 0.4));
   rimM.position.set(0, 2.6, 0.05); gaugeG.add(rimM);
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8), M(0x444a52, 0.6, 0.5));
-  post.position.y = 1.3; gaugeG.add(post);
+  // (tiang penyangga ke tanah dihapus — pengukur melayang)
   gaugeNeedle = new THREE.Group(); gaugeNeedle.position.set(0, 2.6, 0.06); gaugeG.add(gaugeNeedle);
   const nd = box(0.05, 0.36, 0.02, M(0xd81f2a, 0.5, 0), 0, 0.18, 0, gaugeNeedle);
   nd.castShadow = false;
 }
 
-// ---- S6: tangki di sayap (dari WING_ST) + batang energi + turbofan ----
+// ---- S6: tangki di sayap (dari WING_ST) + batang energi + glow nacelle 787 ----
 // Tangki: kotak-kotak mengikuti garis chord sayap kanan (model coords),
 // di dalam grup plane agar ikut posisi pesawat.
 const tankG = new THREE.Group(); plane.add(tankG);
@@ -863,39 +780,40 @@ const tankG = new THREE.Group(); plane.add(tankG);
 const barsG = new THREE.Group(); scene.add(barsG);
 let barBensin, barAvtur;
 {
-  function makeBar(x, z, color) {
-    const g = new THREE.Group(); g.position.set(x, 0, z); barsG.add(g);
+  function makeBar(x, y, z, color) {
+    const g = new THREE.Group(); g.position.set(x, y, z); barsG.add(g);
     const geo = new THREE.BoxGeometry(0.55, 1, 0.55);
     geo.translate(0, 0.5, 0); // origin di bawah
     const bar = new THREE.Mesh(geo, M(color, 0.5, 0.2));
     bar.castShadow = true; g.add(bar);
-    const base = box(0.7, 0.08, 0.7, M(0x333333, 0.8, 0), 0, 0.04, 0, g);
+    // (alas/dasar di tanah dihapus — batang melayang di langit)
     return bar;
   }
-  barBensin = makeBar(23, -5.5, 0xcfd6dd);
-  barAvtur = makeBar(23, -4.6, 0xF4B63F);
+  // Di bawah badan pesawat (tengah-bawah frame, tidak tertutup fuselage
+  // dari kamera depan-kanan); dipisah sepanjang Z = horizontal di layar
+  // kamera ini (dulu sepanjang X — di layar malah bertumpuk vertikal)
+  barBensin = makeBar(26.0, -1.5, -5.6, 0xcfd6dd);
+  barAvtur = makeBar(26.0, -1.5, -8.4, 0xF4B63F);
 }
-const tfFlame = makeFlame(1.1);
-tfFlame.rotation.x = -Math.PI / 2; // api keluar dari exhaust (-Z)
-tfFlame.position.set(33, 1.0, -2.2);
-scene.add(tfFlame);
-const tfGlow = new THREE.Mesh(new THREE.CircleGeometry(0.32, 20),
+// ---- Glow kipas + cahaya di NACELLE 787 SENDIRI (Trent 1000, kanan) ----
+// Posisi TERUKUR probe-wing-engine (baked model space, s=0.0956):
+// sumbu mesin kanan ≈ model (10, 2.7, 8) -> dunia (26.76, 1.76, -7.46)
+// saat cruise; wajah intake ≈ model z 10.8 -> dunia x ≈ 27.0.
+// Diposisikan PER FRAME via anchor() (pesawat bergerak di S3).
+const tfGlow = new THREE.Mesh(new THREE.CircleGeometry(0.13, 20),
   new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.85 }));
-tfGlow.position.set(33, 1.0, -0.15);
+tfGlow.rotation.y = Math.PI / 2; // menghadap +X (arah hidung / intake)
+tfGlow.position.set(27.0, 1.76, -7.46);
 scene.add(tfGlow);
 const tfLight = new THREE.PointLight(0xffffff, 40, 14, 1.5);
-tfLight.position.set(33, 4, 2.5);
+tfLight.position.set(27.0, 2.2, -7.46);
 scene.add(tfLight);
 
-// ---- S7: drum avgas biru (Cessna dimuat di loadOthers) ----
+// ---- S7: vial avgas biru KECIL melayang di samping Cessna yang
+// TERBANG (drum avgas di tanah DIHAPUS) ----
 const avgasG = new THREE.Group(); scene.add(avgasG);
-{
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.0, 20), M(0x3a6ab0, 0.5, 0.4));
-  body.position.set(21.0, 0.5, 4.2); body.castShadow = true; avgasG.add(body);
-  const top = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20),
-    new THREE.MeshBasicMaterial({ color: 0x2266cc }));
-  top.rotation.x = -Math.PI / 2; top.position.set(21.0, 1.01, 4.2); avgasG.add(top);
-}
+const vialAvgas = makeVial(0x2266cc); // avgas 100LL: biru
+vialAvgas.position.set(20, 1.6, 3.8); avgasG.add(vialAvgas); // di BAWAH Cessna (dulu di tepi kanan frame, terpotong)
 
 // ---- Overlay 2D (disalin dari Sayap, terbukti) ----
 const ov = document.getElementById('ov').getContext('2d');
@@ -1051,17 +969,18 @@ function ctaIcons(t0, t1, t) {
 }
 
 // ---- Jalur pesawat (kunci: t, x, y, z, pitch°, roll°) ----
-// Parkir di apron (26,0,-6.5) kecuali S3: takeoff + naik ke 10 km, lalu
-// SNAP kembali ke apron di potongan adegan t=25.38 (cut menutupi lompatan).
+// SELALU TERBANG (cruise y=1.5, roda masuk terus). S3: naik dari
+// (10,1.5,0) ke (38,9,0) = "10 km", lalu SNAP kembali ke cruise di
+// potongan adegan t=25.38 (cut menutupi lompatan — dulu snap ke apron).
 const PLANE_KEYS = [
-  [0, 26, 0, -6.5, 0, 0],
-  [13.28, 26, 0, -6.5, 0, 0],
-  [13.29, 10, 0, 0, 0, 0],
-  [15.5, 18, 1.5, 0, 6, 0],
-  [18.5, 30, 8, 0, 12, 0],
-  [25.38, 38, 12, 0, 10, 0],
-  [25.39, 26, 0, -6.5, 0, 0],
-  [69.83, 26, 0, -6.5, 0, 0],
+  [0, 26, 1.5, -6.5, 0, 0],
+  [13.28, 26, 1.5, -6.5, 0, 0],
+  [13.29, 10, 1.5, 0, 0, 0],
+  [15.5, 18, 3.0, 0, 6, 0],
+  [18.5, 30, 7.5, 0, 12, 0],
+  [25.38, 38, 9.0, 0, 10, 0],
+  [25.39, 26, 1.5, -6.5, 0, 0],
+  [69.83, 26, 1.5, -6.5, 0, 0],
 ];
 function keysAt(keys, t) {
   if (t <= keys[0][0]) return keys[0].slice(1);
@@ -1076,27 +995,31 @@ function keysAt(keys, t) {
   return keys[keys.length - 1].slice(1);
 }
 // ---- Jalur kamera (kunci: t, px,py,pz, tx,ty,tz, fov) ----
+// Semua kamera membingkai LANGIT + pesawat terbang / diagram melayang.
+// S1/S2: sayap kanan (ghost + avtur) dari sisi -Z. S4: termometer
+// mengapit sayap. S5: selang di bawah sayap kiri + pesawat di belakang.
+// S6: tangki di sayap, lalu zoom nacelle 787 (override di renderFrame).
 const CAM_KEYS = [
-  [0, 17.2, 2.4, 6.0, 20, 1.3, 2.5, 55],
-  [5.10, 18.0, 2.2, 5.2, 20, 1.3, 2.5, 55],
-  [5.12, 24.5, 3.4, -2.5, 24.5, 1.3, 4.5, 55],
-  [13.27, 24.5, 3.4, -2.5, 24.5, 1.3, 4.5, 55],
+  [0, 27.6, 3.2, -11.8, 25.9, 2.1, -7.8, 55],
+  [5.10, 27.9, 3.0, -11.4, 25.9, 2.1, -7.8, 55],
+  [5.12, 28.8, 3.6, -13.2, 25.3, 2.4, -8.8, 60],
+  [13.27, 28.8, 3.6, -13.2, 25.3, 2.4, -8.8, 60],
   [13.29, 9, 3, 14, 12, 2, 0, 55],
-  [15.5, 15, 3.5, 13, 20, 3, 0, 55],
-  [18.5, 23, 4, 11, 30, 7, -1, 55],
-  [19.0, 30, 2.5, 7.0, 33, 1.8, 3, 55],
-  [21.5, 30, 2.5, 7.0, 33, 1.8, 3, 55],
-  [22.0, 26.5, 2.2, 7.5, 29, 1.3, 3.5, 55],
-  [25.37, 26.5, 2.2, 7.5, 29, 1.3, 3.5, 55],
-  [25.39, 25, 3.0, -5, 25, 1.8, 2.0, 55],
-  [41.70, 25, 3.0, -5, 25, 1.8, 2.0, 55],
-  [41.72, 24, 2.4, 0.5, 24, 1.7, 4.5, 55],
-  [50.59, 24, 2.4, 0.5, 24, 1.7, 4.5, 55],
-  [50.61, 35, 4.5, -8.2, 25.8, 0.8, -7.0, 60],
-  [53.9, 35, 4.5, -8.2, 25.8, 0.8, -7.0, 60],
+  [15.5, 17, 4, 9, 21, 3.5, 0, 55],
+  [18.5, 25, 5, 8, 30, 7, 0, 55],
+  [19.0, 28, 3.5, 9.5, 33, 3.9, 3, 55],
+  [21.5, 28, 3.5, 9.5, 33, 3.9, 3, 55],
+  [22.0, 26.5, 3.0, 7.5, 29, 2.4, 3.5, 55],
+  [25.37, 26.5, 3.0, 7.5, 29, 2.4, 3.5, 55],
+  [25.39, 26, 3.2, -13.5, 26, 2.2, -6.0, 55],
+  [41.70, 26, 3.2, -13.5, 26, 2.2, -6.0, 55],
+  [41.72, 24, 3.6, 1.8, 25, 1.9, -5.0, 55],
+  [50.59, 24, 3.6, 1.8, 25, 1.9, -5.0, 55],
+  [50.61, 35, 4.8, -8.2, 25.8, 1.6, -7.0, 60],
+  [53.9, 35, 4.8, -8.2, 25.8, 1.6, -7.0, 60],
   [58.73, 33.5, 2.6, -1.0, 31, 1.4, -2.5, 50],
-  [58.75, 16, 3.0, 8.5, 20, 0.8, 3.0, 55],
-  [69.83, 17, 3.5, 9.0, 20, 0.8, 3.0, 55],
+  [58.75, 16, 3.6, 9.0, 20, 2.6, 3.5, 55],
+  [69.83, 17, 4.0, 9.5, 20, 2.6, 3.5, 55],
 ];
 
 // ---- Anchor (titik ruang model -> dunia) ----
@@ -1104,12 +1027,9 @@ function anchor(x, y, z) {
   const dy = bendAt(x, bendU.uBendL.value, bendU.uBendR.value, bendU.uBreakL.value, bendU.uBreakR.value);
   return plane.localToWorld(new THREE.Vector3(x, y + dy, z));
 }
-// ---- Roda: keluar saat parkir, masuk saat naik (S3) ----
+// ---- Roda: SELALU MASUK — pesawat terbang di semua adegan ----
 function gearScaleAt(t) {
-  if (t < 14.5) return 1;
-  if (t < 16) return 1 - smoothstep(14.5, 16, t);
-  if (t < 25.39) return 0;
-  return 1;
+  return 0;
 }
 // ---- renderFrame ----
 let loaded = false;
@@ -1136,64 +1056,78 @@ function renderFrame(t) {
   camera.lookAt(tx, ty, tz);
   camera.fov = fov; camera.updateProjectionMatrix();
   if (inS6 && t >= 54.0) {
-    // Fase turbofan: kamera menghadap sumbu kipas ASLI (tfAxisY terukur),
-    // bukan tebakan — kipas + nacelle mengisi frame, dudukan di luar frame.
+    // Fase MESIN 787: zoom ke nacelle Trent 1000 kanan (TERUKUR probe:
+    // sumbu model (10, 2.7, 8) -> dunia (26.76, 1.76, -7.46) saat cruise).
+    // Kamera dari depan-kanan-atas, intake menghadap kamera.
     const u = smoothstep(54.0, 55.5, t);
-    camera.position.set(lerp(34.0, 35.0, u), tfAxisY + 0.3, lerp(2.8, 3.4, u));
-    camera.lookAt(33, tfAxisY, -1);
-    camera.fov = 50; camera.updateProjectionMatrix();
+    const eng = anchor(10, 2.7, 8);
+    camera.position.set(lerp(28.6, 27.9, u), lerp(2.3, 1.95, u), lerp(-9.2, -8.15, u));
+    camera.lookAt(eng.x, eng.y, eng.z);
+    camera.fov = 38; camera.updateProjectionMatrix();
   }
   // awan melayang
   for (let i = 0; i < clouds.length; i++) { clouds[i].position.x += 0.004 * Math.sin(t * 0.1 + i); clouds[i].position.z += 0.002 * Math.cos(t * 0.07 + i); }
   // visibilitas per adegan
-  benchG.visible = si === 0; matchG.visible = si === 0; smokeG.visible = si === 0;
-  drumsG.visible = si === 1;
+  matchG.visible = si === 0; smokeG.visible = si === 0;
+  s2G.visible = si === 1;
   thS3.visible = si === 2; filterG.visible = si === 2;
   duelG.visible = si === 3;
   hoseG.visible = si === 4;
-  tankG.visible = inS6 && t < 54.0;
+  // Tangki + cairan amber di DALAM sayap: tampil saat bahan bakar dibahas
+  // (S1 hook, S2 dua cairan, S3 dingin, S4 duel, S6 awal). S5 fokus selang,
+  // S7 fokus Cessna — tangki disembunyikan agar frame tidak ramai.
+  const fuelScenes = si === 0 || si === 1 || si === 2 || si === 3 || (inS6 && t < 54.0);
+  tankG.visible = fuelScenes;
   barsG.visible = inS6;
-  if (tfPedestal) tfPedestal.visible = inS6;
-  turbofan.visible = inS6 && t >= 53.5;
-  tfFlame.visible = false; // exhaust flame DIHAPUS: dari kamera depan kerucut terbaca sebagai cakram oranye melayang; glow intake sudah cukup sebagai api
+  // Glow + cahaya di wajah intake nacelle 787 (posisi per frame via anchor)
+  if (inS6 && t >= 54.2) {
+    tfGlow.position.copy(anchor(10, 2.7, 10.8));
+    tfLight.position.copy(anchor(10, 3.8, 8));
+  }
   tfGlow.visible = inS6 && t >= 54.2;
   tfLight.visible = inS6 && t >= 54.2;
   cessna.visible = si === 6; avgasG.visible = si === 6;
-  // ghost kulit sayap kanan: transparan saat tangki ditampilkan (S6 awal),
-  // kembali opaque saat kamera pindah ke turbofan.
-  const ghostA = (inS6 && t < 54.0) ? 0.45 : 1.0;
-  const ghostOn = inS6 && t < 54.0;
+  if (si === 6 && cessna) { // Cessna TERBANG: bob lembut di udara
+    cessna.position.y = 4.3 + 0.08 * Math.sin(t * 1.2);
+    cessna.position.x = 20 + 0.15 * Math.sin(t * 0.35);
+  }
+  // ghost kulit sayap kanan: transparan saat tangki ditampilkan,
+  // kembali opaque saat kamera pindah ke nacelle (S6 akhir) / S5 / S7.
+  const ghostOn = fuelScenes;
+  const ghostA = ghostOn ? 0.62 : 1.0; // 0.62: kulit sayap tetap terbaca sebagai volume transparan (0.45 terlalu pucat di langit)
   for (const m of ghostMats) { m.transparent = ghostOn; m.opacity = ghostA; m.depthWrite = !ghostOn; m.needsUpdate = true; }
   // ---- animasi per adegan ----
   if (si === 0) {
-    // Korek turun ke wadah (0.5-2.5), api padam saat menyentuh cairan (2.85)
-    matchG.position.y = lerp(3.4, 1.62, smoothstep(0.5, 2.5, t));
+    // Korek turun ke permukaan avtur DI DALAM sayap transparan (0.5-2.5),
+    // api padam saat menyentuh cairan (2.85). W = titik sayap tengah.
+    const W = anchor(14, 5.4, -1.27);
+    matchG.position.set(W.x, lerp(W.y + 1.9, W.y + 0.38, smoothstep(0.5, 2.5, t)), W.z);
     matchFlame.visible = t >= 0.3 && t < 2.85;
     if (matchFlame.visible) flickFlame(matchFlame, t, t < 2.6 ? 1 : Math.max(0.05, (2.85 - t) / 0.25));
     for (let i = 0; i < smokePuffs.length; i++) {
       const age = t - 2.85 - i * 0.12;
       const p = smokePuffs[i];
       if (age > 0 && age < 2.2) {
-        p.position.set(20.1 + i * 0.04, 1.6 + age * 0.9, 2.5);
+        p.position.set(W.x + 0.1 + i * 0.04, W.y + 0.15 + age * 0.9, W.z);
         p.material.opacity = clamp(0.7 - age * 0.3, 0, 0.7);
         p.scale.setScalar(1 + age * 0.5);
       } else p.material.opacity = 0;
     }
   }
   if (si === 1) {
-    molBensin.position.y = 2.3 + 0.06 * Math.sin(t * 2);
-    molAvtur.position.y = 2.3 + 0.06 * Math.sin(t * 2 + 1);
+    molBensin.position.y = 3.5 + 0.06 * Math.sin(t * 2);
+    molAvtur.position.y = 3.2 + 0.06 * Math.sin(t * 2 + 1);
     for (let i = 0; i < vaporBensin.length; i++) {
       const p = vaporBensin[i];
       const ph = (t * 0.6 + i * 0.35) % 2.2;
-      p.position.set(23.2 + 0.2 * Math.sin(i * 2.1 + t), 1.35 + ph, 4.5);
+      p.position.set(24.6 + 0.2 * Math.sin(i * 2.1 + t), 2.9 + ph, -9.6); // uap dari vial bensin kecil
       p.material.opacity = 0.75 * (1 - ph / 2.2);
       p.scale.setScalar(1 + ph * 0.4);
     }
     for (let i = 0; i < vaporAvtur.length; i++) {
       const p = vaporAvtur[i];
       const ph = (t * 0.25 + i * 0.7) % 1.2;
-      p.position.set(25.8 + 0.15 * Math.sin(i * 2.4 + t), 1.35 + ph, 4.5);
+      p.position.set(25.88 + 0.15 * Math.sin(i * 2.4 + t), 2.15 + ph, -7.84); // uap tipis dari sayap
       p.material.opacity = 0.5 * (1 - ph / 1.2);
     }
   }
@@ -1212,7 +1146,7 @@ function renderFrame(t) {
     for (let i = 0; i < dishSmoke.length; i++) {
       const p = dishSmoke[i];
       const age = (t * 0.5 + i * 0.5) % 1.5;
-      p.position.set(25.9 + 0.05 * Math.sin(i * 3 + t), 1.2 + age * 0.8, 3.6);
+      p.position.set(25.88 + 0.05 * Math.sin(i * 3 + t), 2.3 + age * 0.8, -7.84); // asap di atas sayap (avtur tak menyala)
       p.material.opacity = 0.55 * (1 - age / 1.5);
     }
   }
@@ -1240,43 +1174,43 @@ function renderFrame(t) {
   const s = SUBS[si];
   if (s) headline(s.headline, s.t0 + 0.2, s.t1, t);
   if (si === 0) {
-    label(new THREE.Vector3(20, 1.05, 2.5), 'AVTUR', 'kerosin — titik nyala 38°C', 0.5, 5.11, t, 1);
+    label(anchor(14, 5.4, -1.27), 'AVTUR', 'kerosin — titik nyala 38°C', 0.5, 5.11, t, 1);
     bigCard('PADAM', 'KOREK API DI AVTUR', wordAt(0, 8), 2.5, t, '#F4B63F', 140, 380, 150, 72, 20);
   }
   if (si === 1) {
-    label(new THREE.Vector3(23.2, 1.35, 4.5), 'BENSIN', 'cepat menguap', 5.6, 13.28, t, -1);
-    label(new THREE.Vector3(25.8, 1.35, 4.5), 'AVTUR', 'kerosin, tenang', 5.6, 13.28, t, 1);
-    label(new THREE.Vector3(22.4, 2.3, 4.5), 'C4–C12', null, 8.0, 13.28, t, -1);
-    label(new THREE.Vector3(25.0, 2.3, 4.5), 'C8–C16', null, 8.0, 13.28, t, 1);
+    label(new THREE.Vector3(24.6, 2.85, -9.6), 'BENSIN', 'cepat menguap', 5.6, 13.28, t, -1);
+    label(anchor(14, 5.4, -1.27), 'AVTUR', 'kerosin, tenang', 5.6, 13.28, t, 1);
+    label(new THREE.Vector3(24.4, 3.5, -9.4), 'C4–C12', null, 8.0, 13.28, t, -1);
+    label(new THREE.Vector3(24.9, 3.5, -7.8), 'C8–C16', null, 8.0, 13.28, t, 1);
   }
   if (si === 2) {
     bigCard('−50°C', 'SUHU DI 10 KM', wordAt(2, 6), 3.5, t, '#7FB8FF', 140, 360, 150, 72, 20);
     bigCard('−47°C', 'AVTUR TETAP CAIR', wordAt(2, 14), 3.5, t, '#F4B63F', 880, 360, 150, 72, 20);
-    label(new THREE.Vector3(33, 3.2, 3), '−50°C', 'di 10 km', 19.0, 21.5, t, 1);
-    label(new THREE.Vector3(29, 1.9, 3.5), 'FILTER', 'es menyumbat aliran', wordAt(2, 26), 25.38, t, -1);
+    label(new THREE.Vector3(33, 5.0, 3), '−50°C', 'di 10 km', 19.0, 21.5, t, 1);
+    label(new THREE.Vector3(29, 2.9, 3.5), 'FILTER', 'es menyumbat aliran', wordAt(2, 26), 25.38, t, -1);
     bigCard('ES MENYUMBAT', 'FILTER TERSUMBAT', wordAt(2, 26), 3.5, t, '#FF6B5A', 140, 420, 150, 56, 20);
     textNote('2008 — British Airways, Heathrow: es di bahan bakar menyumbat aliran, pesawat mendarat sebelum landasan.', wordAt(2, 26), 25.38, t);
   }
   if (si === 3) {
-    label(new THREE.Vector3(23.8, 3.6, 1.5), 'BENSIN −40°C', 'uapnya mudah terbakar', wordAt(3, 6), 41.71, t, -1);
-    label(new THREE.Vector3(26.2, 3.6, 1.5), 'AVTUR 38°C', 'baru menyala di 38°C', wordAt(3, 14), 41.71, t, 1);
+    label(new THREE.Vector3(23.8, 4.6, -4.5), 'BENSIN −40°C', 'uapnya mudah terbakar', wordAt(3, 6), 41.71, t, -1);
+    label(new THREE.Vector3(28.2, 4.6, -4.5), 'AVTUR 38°C', 'baru menyala di 38°C', wordAt(3, 14), 41.71, t, 1);
     bigCard('−40°C', 'BENSIN', wordAt(3, 6), 3.5, t, '#7FB8FF', 140, 340, 150, 72, 20);
     bigCard('38°C', 'AVTUR', wordAt(3, 14), 3.5, t, '#F4B63F', 880, 340, 150, 72, 20);
     bigCard('78°C', 'SELISIH TITIK NYALA', wordAt(3, 20), 5.0, t, '#F4B63F', 430, 380, 190, 96, 22);
     ctaIcons(wordAt(3, 24), 41.71, t);
   }
   if (si === 4) {
-    label(new THREE.Vector3(24, 1.8, 4.5), 'SELANG BAHAN BAKAR', 'gelembung memutus aliran', 42.2, 50.6, t, 1);
-    label(new THREE.Vector3(24, 2.6, 5.8), 'TEKANAN', 'turun sepertiga', 42.2, 50.6, t, 1);
+    label(new THREE.Vector3(24, 2.1, -4.5), 'SELANG BAHAN BAKAR', 'gelembung memutus aliran', 42.2, 50.6, t, 1);
+    label(new THREE.Vector3(23.9, 1.7, -4.6), 'TEKANAN', 'turun sepertiga', 42.2, 50.6, t, 1);
     bigCard('±31%', 'TEKANAN TURUN — 10.000 KAKI', wordAt(4, 6), 4.5, t, '#F4B63F', 140, 420, 150, 72, 20);
   }
   if (inS6) {
     if (t < 54.0) label(anchor(14, 5.4, -1.27), 'TANGKI DI SAYAP', 'sayap tipis, tangki di dalam', 51.0, 54.0, t, 1);
     bigCard('+12%', 'ENERGI PER LITER', wordAt(5, 12), 3.5, t, '#F4B63F', 140, 360, 150, 72, 20);
-    if (t >= 54.2) label(new THREE.Vector3(33, tfAxisY + 0.7, -1), 'TURBOFAN', 'api menyala terus-menerus', 54.5, 58.74, t, 1);
+    if (t >= 54.2) label(anchor(10, 3.6, 8), 'TRENT 1000', 'api menyala terus-menerus', 54.5, 58.74, t, 1);
   }
   if (si === 6) {
-    label(new THREE.Vector3(21.0, 0.4, 4.2), 'AVGAS', 'bensin pesawat piston — biru', 59.2, 69.83, t, 1);
+    label(new THREE.Vector3(20, 1.8, 3.8), 'AVGAS', 'bensin pesawat piston — biru', 59.2, 69.83, t, 1);
     bigCard('DINGIN', '−50°C DI 10 KM', wordAt(6, 7), 1.6, t, '#7FB8FF', 430, 380, 170, 72, 20);
     bigCard('TEKANAN RENDAH', 'VAPOR LOCK', wordAt(6, 12), 1.6, t, '#F4B63F', 430, 420, 170, 56, 20);
     bigCard('API', 'TITIK NYALA 38°C', wordAt(6, 15), 1.6, t, '#FF6B5A', 430, 340, 170, 96, 20);
