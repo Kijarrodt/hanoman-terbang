@@ -1,8 +1,40 @@
-<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#000;overflow:hidden}canvas{position:absolute;left:0;top:0}</style>
+<!doctype html><html><head><meta charset="utf-8"><title>Lampu Kabin Dimatikan — Penonton Adegan</title>
 <script src="./tools/vendor/addons/libs/meshopt_decoder.js"></script>
 <script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js","three/addons/":"./tools/vendor/addons/"}}</script>
+<style>
+/* --- PENONTON ADEGAN (8 Des 2026) --- */
+html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
+#info{padding:12px 14px;background:#141a22;border-bottom:1px solid #2a3340}
+#infoScene{font-size:20px;font-weight:800;color:#ffd60a}
+#infoSentence{font-size:15px;line-height:1.5;margin-top:6px;min-height:44px}
+#infoTime{font-size:14px;color:#9fb0c3;margin-top:4px}
+#stage{position:relative;width:min(100vw,56.25vh);max-width:480px;aspect-ratio:9/16;margin:8px auto;background:#000}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+#panel{max-width:720px;margin:0 auto;padding:10px 12px 28px}
+#sceneGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sceneBtn{text-align:left;background:#1a222d;color:#fff;border:2px solid #2a3340;border-radius:12px;padding:10px 12px;font:14px/1.45 monospace;cursor:pointer}
+.sceneBtn b{display:block;font-size:15px;color:#ffd60a}
+.sceneBtn .tm{color:#9fb0c3;font-size:12px}
+.sceneBtn .sent{display:block;margin-top:4px;font-size:12px;color:#dbe4ee;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sceneBtn.active{border-color:#f26b1d;background:#2a2118}
+#controls{display:flex;gap:10px;margin-top:12px}
+#playAllBtn{flex:1;font-size:18px;font-weight:800;padding:16px 10px;background:#1e8e3e;color:#fff;border:0;border-radius:12px}
+#recBtn{font-size:20px;font-weight:800;padding:16px 22px;background:#d21f1f;color:#fff;border:0;border-radius:12px}
+#recBtn:disabled{opacity:.5}
+#status{font-size:14px;margin-top:12px;min-height:20px}
+#dlBtn{display:inline-block;margin-top:10px;font-size:18px;font-weight:700;padding:14px 26px;background:#1e8e3e;color:#fff;border-radius:12px;text-decoration:none}
+body.recording #info,body.recording #panel{display:none}
+body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
+</style>
 </head><body>
-<canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas>
+<div id="info"><div id="infoScene">Lampu Kabin Dimatikan — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 81 dtk</div></div>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
+<div id="panel">
+<div id="sceneGrid"></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (81 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="status"></div>
+<a id="dlBtn" style="display:none" download="lampu-kabin-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
+</div>
 <script type="module">
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -27,7 +59,22 @@ const SCENE_WORDS = [
   { t0: 57.5, t1: 68.5, words: 'Lampu yang redup juga membuat kru bisa melihat ke luar jendela: ada api, asap, atau air di sisi itu — sebelum pintu darurat dibuka.'.split(' ') },
   { t0: 68.5, t1: 80.5, words: 'Jadi ini bukan soal tidur. Ini soal keselamatan — supaya kalau keadaan darurat datang, matamu sudah siap. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'.split(' ') },
 ];
-// WORDS = timestamp kata ESTIMASI (rata dalam adegan) — ganti Whisper Fase 2.
+// ---- Subtitle: KLAUSA UTUH stabil (Kartika 10 Des pk 21.28: "Teks subtitle
+// perbaiki anjing. Pusing bacanya.") — jendela geser kata-terakhir DIBUANG:
+// tiap cue menampilkan satu klausa UTUH selama diucapkan, tidak ada kata
+// yang hilang di tengah cue, tidak ada lompatan. Kalimat panjang dipecah
+// jadi klausa pendek (≤2 baris @ 24px) — jumlah kata per klausa per adegan.
+// Diverifikasi verbatim vs SCENE_WORDS (Python): gabungan klausa = naskah.
+// (Timestamp kata tetap ESTIMASI — ganti Whisper Fase 2, seperti WORDS.)
+const CUE_SPLITS = [
+  [6],              // S0
+  [4, 7, 10, 6],    // S1
+  [10, 11, 11, 9],  // S2
+  [10, 13, 6],      // S3
+  [9, 10, 5],       // S4
+  [11, 9, 4],       // S5
+  [5, 4, 8, 7, 3],  // S6
+];
 const WORDS = [];
 SCENE_WORDS.forEach((s, si) => {
   const n = s.words.length, dt = (s.t1 - s.t0) / n;
@@ -390,7 +437,7 @@ function headline(lines, t0, t1, t) {
 }
 function bigCard(main, sub, t0, dur, t, color = '#F4B63F', y = 430, w = 420, h = 210, fontMain = 96, fontSub = 22) {
   if (t < t0 || t > t0 + dur) return;
-  const a = Math.min(1, (t - t0) * 3, (t0 + dur - t) * 1.2);
+  const a = Math.min(1, (t - t0) * 3, (t0 + dur - t) * 2.0);
   ov.save(); ov.globalAlpha = a;
   ov.textAlign = 'center'; ov.textBaseline = 'middle';
   ov.fillStyle = 'rgba(16,20,26,0.95)';
@@ -462,35 +509,39 @@ function captions(t) {
   const si = SCENE_WORDS.findIndex((s, i) => t >= s.t0 && t < SCENE_END[i]);
   if (si < 0) return;
   const s = SCENE_WORDS[si], sub = SUBS[si];
+  // Klausa utuh yang sedang diucapkan — STABIL selama durasinya, tanpa
+  // highlight kata-per-kata (itu yang bikin teks "melompat" dan pusing dibaca).
+  const splits = CUE_SPLITS[si];
+  const words = s.words;
   const cur = WORDS.find(w => w.si === si && t >= w.t0 && t < w.t1);
+  const wi = cur ? cur.wi : words.length - 1;
+  let w0 = 0, cueWords = words;
+  for (const n of splits) {
+    if (wi < w0 + n) { cueWords = words.slice(w0, w0 + n); break; }
+    w0 += n;
+  }
   ov.save();
   ov.textAlign = 'left'; ov.textBaseline = 'alphabetic';
-  const baseY = H - 190, maxW = W - 64;
-  ov.font = 'bold 26px ' + FONT;
-  const words = WORDS.filter(w => w.si === si);
+  const baseY = H - 190, maxW = W - 112;
+  ov.font = 'bold 24px ' + FONT; // 24px (dulu 26px): klausa terpanjang muat 2 baris
   let lines = [], line = [];
-  for (const w of words) {
-    const test = line.concat(w.w).join(' ');
-    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w.w]; }
-    else line.push(w.w);
+  for (const w of cueWords) {
+    const test = line.concat(w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
   }
   if (line.length) lines.push(line);
-  let curLine = 0;
-  if (cur) {
-    let count = 0, idx = -1;
-    for (let li = 0; li < lines.length; li++) { for (let k = 0; k < lines[li].length; k++) { if (count === cur.wi) idx = li; count++; } }
-    curLine = Math.max(0, idx);
-  }
-  const showLines = lines.slice(curLine, curLine + 2);
+  // Band TETAP setinggi 2 baris, teks RATA-BAWAH — posisi band dan baris
+  // terakhir tidak melompat antar cue 1-baris dan 2-baris.
   ov.fillStyle = 'rgba(0,0,0,0.55)';
-  ov.fillRect(0, baseY - 40, W, showLines.length * 40 + 24);
-  showLines.forEach((l, li) => {
+  ov.fillRect(0, baseY - 40, W, 2 * 40 + 24);
+  lines.forEach((l, li) => {
+    const y = baseY + (li + (2 - lines.length)) * 40;
     let x = 32;
     l.forEach((w) => {
-      const isCur = cur && w === cur.w && WORDS.some(ww => ww.si === si && ww.w === w && ww.t0 === cur.t0 && ww.t1 === cur.t1);
       const isKey = sub.keys.some(k => w.toLowerCase().includes(k.toLowerCase()));
-      ov.fillStyle = isCur ? '#FFC400' : (isKey ? '#F4B63F' : '#FFFFFF');
-      ov.fillText(w, x, baseY + li * 40);
+      ov.fillStyle = isKey ? '#F4B63F' : '#FFFFFF';
+      ov.fillText(w, x, y);
       x += ov.measureText(w + ' ').width;
     });
   });
@@ -503,7 +554,7 @@ function closingText(main, sub, t0, t1, t) {
   ov.fillStyle = 'rgba(16,20,26,0.85)';
   ov.beginPath(); ov.roundRect(50, 380, W - 100, 190, 18); ov.fill();
   ov.strokeStyle = '#F4B63F'; ov.lineWidth = 3; ov.stroke();
-  ov.fillStyle = '#F4B63F'; ov.font = 'bold 58px ' + FONT;
+  ov.fillStyle = '#F4B63F'; ov.font = 'bold 44px ' + FONT; // 44px (dulu 58px): "VIDEO APA SELANJUTNYA?" 22 chr × 26,4 = 581px, muat di kartu 620px — 58px = 765px terpotong di kedua tepi frame
   ov.fillText(main, W / 2, 455);
   ov.fillStyle = '#FFF'; ov.font = 'bold 24px ' + FONT;
   ov.fillText(sub, W / 2, 520);
@@ -566,6 +617,7 @@ const smokeG = new THREE.Group(); cabinG.add(smokeG);     // asap tipis S5
 const fireG = new THREE.Group(); cabinG.add(fireG);       // api di luar jendela S6
 const crewG = new THREE.Group(); cabinG.add(crewG);       // kru berseragam S6 (berdiri di lantai)
 let doorPivot = null; // pivot engsel pintu darurat (dibuka S4)
+let slideLight = null; // lampu khusus slide (S4 saja — sisi depan slide)
 
 // ---- Jalur pesawat 787 (kunci: t, x, y, z, pitch°, roll°) ----
 // SELALU TERBANG (cruise y=1.5, roda masuk terus). S2: naik (takeoff) lalu
@@ -734,9 +786,9 @@ async function loadCabin() {
   //    — landasan datar PERAK + 2 tabung samping tebal membulat + ujung bawah
   //    membulat + lipatan melintang. v1: kotak oranye padat — terbaca balok.
   {
-    const bedMat = M(0xb9bec6, 0.45);   // perak (foto), bukan oranye
-    const bolMat = M(0x9aa0a8, 0.5);
-    const ribMat = M(0x8a9098, 0.5);
+    const bedMat = M(0xb9bec6, 0.45, 0, { emissive: 0x888888, emissiveIntensity: 0.3 });   // perak (foto), bukan oranye
+    const bolMat = M(0x9aa0a8, 0.5, 0, { emissive: 0x777777, emissiveIntensity: 0.3 });
+    const ribMat = M(0x8a9098, 0.5, 0, { emissive: 0x666666, emissiveIntensity: 0.3 });
     const slope = new THREE.Group();
     slope.position.set(1.05, -0.85, 0);
     slope.rotation.z = -0.68;
@@ -762,6 +814,12 @@ async function loadCabin() {
     slideG.position.set(3.62, 0.95, -1.05);
     slideG.visible = false;
   }
+  // Lampu khusus slide (S4 saja): RENDAH di depan pintu (y=0,4) supaya
+  // menyorot sisi DEPAN slide yang menghadap bawah-depan — lampu dari atas
+  // (v2: y=1,7) tidak kena sisi itu, slide terbaca balok gelap.
+  slideLight = new THREE.PointLight(0xffe0b0, 0, 5, 1.6);
+  slideLight.position.set(2.5, 0.4, -1.0);
+  cabinG.add(slideLight);
   // 5) Asap S5: 10 gumpalan KECIL, pipih, transparan — berlapis tipis, bukan
   //    balon raksasa (v1: 7 bola r 0,55–1,0, opacity 0,25).
   for (let i = 0; i < 10; i++) {
@@ -795,31 +853,43 @@ async function loadCabin() {
     shoulders.scale.set(0.7, 1, 1);     // pipih depan-belakang
     cabinG.add(shoulders);
   }
-  // 7) Api S6: 5 kerucut api BESAR di luar jendela kiri + inti kuning-putih
-  //    + cahaya oranye lebih kuat — harus mengisi jendela dari kamera S6.
+  // 7) Api S6: 5 nyala api bentuk TETES (lathe) di luar jendela — x 1,9..3,7
+  //    (daerah yang terlihat lewat jendela x=1,65 & 2,75 dari kamera S6).
+  //    Debug kamera (tools/debug-fire.mjs) membuktikan: 10 lathe r=0,20 jarak
+  //    0,20 SALING TUMPUK jadi dinding api padat tanpa celah + emissive 2,6
+  //    tone-map jadi krem pucat — lewat jendela kecil hanya terbaca glow.
+  //    Perbaikan: lidah RAMPING (r=0,15) BERJARAK (0,45) supaya ada langit
+  //    gelap di antara lidah + emissive diturunkan supaya oranye tetap oranye.
+  const flamePts = [];
+  for (const [r, y] of [[0.001,0],[0.09,0.15],[0.14,0.45],[0.15,0.6],[0.12,0.85],[0.06,1.0],[0.001,1.1]]) flamePts.push(new THREE.Vector2(r, y));
+  const flameGeo = new THREE.LatheGeometry(flamePts, 12);
+  const corePts = [];
+  for (const [r, y] of [[0.001,0],[0.06,0.15],[0.10,0.45],[0.10,0.6],[0.08,0.85],[0.04,1.0],[0.001,1.1]]) corePts.push(new THREE.Vector2(r, y));
+  const coreGeo = new THREE.LatheGeometry(corePts, 10);
   for (let i = 0; i < 5; i++) {
-    const fm = new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff5500, emissiveIntensity: 2.6, roughness: 0.6 });
-    const f = new THREE.Mesh(new THREE.ConeGeometry(0.28 + Math.random() * 0.12, 1.3 + Math.random() * 0.5, 10), fm);
-    f.position.set(2.35 + i * 0.16, 1.05 + Math.random() * 0.3, -2.9 - Math.random() * 0.25);
+    const fm = new THREE.MeshStandardMaterial({ color: 0xff5a00, emissive: 0xcc3300, emissiveIntensity: 1.6, roughness: 0.6 });
+    const f = new THREE.Mesh(flameGeo, fm);
+    const fx = 1.9 + i * 0.45, fy = 0.6 + Math.random() * 0.1, fz = -2.9 - Math.random() * 0.15;
+    f.position.set(fx, fy, fz);
     fireG.add(f);
-    // inti nyala kuning-putih — api terbaca sebagai nyala, bukan kerucut oranye
-    const cm = new THREE.MeshStandardMaterial({ color: 0xffcc44, emissive: 0xffbb22, emissiveIntensity: 3.5, roughness: 0.6 });
-    const core = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.9, 8), cm);
-    core.position.set(f.position.x, f.position.y - 0.1, f.position.z + 0.06);
+    // inti nyala kuning — api terbaca sebagai nyala, bukan gumpalan oranye
+    const cm = new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xff8800, emissiveIntensity: 2.2, roughness: 0.6 });
+    const core = new THREE.Mesh(coreGeo, cm);
+    core.position.set(fx, fy, fz + 0.10); // inti sedikit menonjol ke depan supaya kuningnya terbaca lewat jendela
     fireG.add(core);
   }
   {
     // Cahaya api DI LUAR jendela (bukan di dalam kabin): intensitas 6 (v1: 16
     // membanjiri seluruh kabin oranye) dan posisi di luar kaca (z=-2,95).
-    const fl = new THREE.PointLight(0xff6a00, 6, 5, 1.5);
-    fl.position.set(2.7, 1.35, -2.95);
+    const fl = new THREE.PointLight(0xff6a00, 8, 6, 1.5);
+    fl.position.set(2.6, 1.35, -2.95);
     fireG.add(fl);
   }
   // Asap di luar jendela (S6): 3 gumpalan hanyut pelan di depan api.
   for (let i = 0; i < 3; i++) {
     const sm = new THREE.MeshStandardMaterial({ color: 0x6a7078, roughness: 1, transparent: true, opacity: 0.35, depthWrite: false });
     const puff = new THREE.Mesh(new THREE.SphereGeometry(0.3 + Math.random() * 0.2, 10, 8), sm);
-    puff.position.set(2.5 + i * 0.25, 1.1 + i * 0.15, -2.85);
+    puff.position.set(2.2 + i * 0.6, 2.2 + i * 0.1, -3.0); // di ATAS api (asap naik), bukan menutupi lidah
     puff.scale.y = 0.6;
     puff.userData.isSmoke = true;
     puff.userData.x0 = puff.position.x;
@@ -866,6 +936,24 @@ async function loadCabin() {
       crewG.add(arm);
     }
   }
+  // Teks EXIT di SISI BELAKANG tanda tengah (S1: kamera dari depan melihat
+  // sisi +X panel — tanpa teks, panel terbaca kotak putih mengambang).
+  {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const cx = c.getContext('2d');
+    cx.clearRect(0, 0, 256, 128);
+    cx.fillStyle = '#D21F1F'; cx.font = 'bold 92px "IBM Plex Mono", monospace';
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.fillText('EXIT', 128, 68);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const back = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.30, 0.15),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    back.position.set(0.032, 2.15, 0);
+    back.rotation.y = Math.PI / 2; // menghadap +X (kamera S1)
+    cabinG.add(back);
+  }
   cabinLoaded = true;
 }
 function renderFrame(t) {
@@ -890,6 +978,7 @@ function renderFrame(t) {
   smokeG.visible = si === 4;
   fireG.visible = si === 5;
   crewG.visible = si === 5;
+  if (slideLight) slideLight.intensity = (si === 3) ? 6 : 0;
   // Pintu darurat tertutup kecuali S4 (dibuka 33,5–35 dtk, lihat blok S4).
   if (doorPivot && si !== 3) doorPivot.rotation.y = 0;
   // kamera
@@ -897,6 +986,13 @@ function renderFrame(t) {
   camera.position.set(cx, cy, cz);
   camera.lookAt(tx, ty, tz);
   camera.fov = fov; camera.updateProjectionMatrix();
+  // Hook debug: window.__debugCam = {pos:[x,y,z], tgt:[x,y,z]} mengesampingkan
+  // kamera adegan (dipakai tools/debug-*.mjs; tidak dipakai render normal).
+  if (window.__debugCam) {
+    camera.position.set(...window.__debugCam.pos);
+    camera.lookAt(...window.__debugCam.tgt);
+    camera.updateProjectionMatrix();
+  }
   // awan melayang
   for (let i = 0; i < clouds.length; i++) { clouds[i].position.x += 0.004 * Math.sin(t * 0.1 + i); clouds[i].position.z += 0.002 * Math.cos(t * 0.07 + i); }
   // ---- animasi per adegan ----
@@ -951,7 +1047,7 @@ function renderFrame(t) {
   const s = SUBS[si];
   if (s) headline(s.headline, s.t0 + 0.2, s.t1, t);
   if (si === 0) {
-    bigCard('PADAM', 'LAMPU KABIN MATI', wordAt(0, 1), 2.5, t, '#F4B63F', 140, 380, 150, 72, 20);
+    bigCard('PADAM', 'LAMPU KABIN MATI', wordAt(0, 1), 2.5, t, '#F4B63F', 340, 380, 150, 72, 20);
   }
   if (si === 1) {
     bigCard('21%', 'KECELAKAAN FATAL — LEPAS LANDAS', wordAt(1, 13), 3.5, t, '#FF6B5A', 140, 380, 150, 72, 20);
@@ -963,7 +1059,7 @@ function renderFrame(t) {
     label(new THREE.Vector3(0.0, 1.33, -0.79), 'MATA', 'pupil membesar di gelap', 15.5, 33.5, t, 1);
   }
   if (si === 3) {
-    bigCard('90 DETIK', 'SELURUH PENUMPANG HARUS KELUAR', wordAt(3, 9), 5.0, t, '#F4B63F', 140, 380, 190, 96, 22);
+    bigCard('90 DETIK', 'SELURUH PENUMPANG HARUS KELUAR', wordAt(3, 9), 5.0, t, '#F4B63F', 300, 520, 190, 88, 22);
     label(new THREE.Vector3(3.6, 1.1, -1.05), 'PINTU DARURAT', 'slide mengembang', 34.0, 46.5, t, -1);
     ctaIcons(wordAt(3, 11), 46.5, t);
   }
@@ -985,4 +1081,298 @@ window.__ready = false;
 window.WORDS = WORDS;
 window.SCENE_END = SCENE_END;
 window.DUR = DUR;
-</script></body></html>
+</script>
+<audio id="nar" src="narasi-lampu-kabin.mp3" preload="auto"></audio>
+<canvas id="rec" width="720" height="1280" style="display:none"></canvas>
+<script>
+(function(){
+  var infoScene=document.getElementById('infoScene'),
+      infoSentence=document.getElementById('infoSentence'),
+      infoTime=document.getElementById('infoTime'),
+      stage=document.getElementById('stage'),
+      grid=document.getElementById('sceneGrid'),
+      playAllBtn=document.getElementById('playAllBtn'),
+      btn=document.getElementById('recBtn'),
+      statusEl=document.getElementById('status'), dl=document.getElementById('dlBtn'),
+      audio=document.getElementById('nar'),
+      glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
+      recC=document.getElementById('rec'), rctx=recC.getContext('2d');
+  var DUR=80.5, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
+    var s=parseInt(q.get('scene'),10); if(s>=1&&s<=7) PARAM_SCENE=s-1;
+    var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
+  var SCENE_END=[3.0,15.0,33.5,46.5,57.5,68.5,80.5];
+  var SCENE_START=[0,3.0,15.0,33.5,46.5,57.5,68.5];
+  var SCENES=[
+    {title:'Hook — bukan soal tidur', sent:'Lampu dimatikan bukan supaya kamu tidur.'},
+    {title:'Fase paling berbahaya', sent:'Lepas landas dan mendarat adalah dua fase paling berbahaya dalam penerbangan. Dua puluh satu persen kecelakaan fatal terjadi saat lepas landas, empat puluh enam persen saat mendarat.'},
+    {title:'Mata & gelap', sent:'Kalau darurat terjadi, kamu harus keluar ke landasan yang gelap. Mata yang baru keluar dari kabin terang akan buta sesaat — padahal adaptasi ke gelap butuh lima sampai sepuluh menit untuk mulai, dan dua puluh sampai tiga puluh menit sampai penuh.'},
+    {title:'Aturan 90 detik', sent:'Aturannya: seluruh penumpang harus bisa keluar dalam sembilan puluh detik. Kalau fakta ini baru buat kamu, like dan share dulu, lalu follow — karena masih ada satu alasan lagi.'},
+    {title:'Tanda darurat', sent:'Dengan lampu kabin diredupkan, matamu sudah mulai terbiasa gelap. Tanda keluar dan jalur di lantai pun langsung terlihat jelas, bahkan saat asap memenuhi kabin.'},
+    {title:'Kru melihat ke luar', sent:'Lampu yang redup juga membuat kru bisa melihat ke luar jendela: ada api, asap, atau air di sisi itu — sebelum pintu darurat dibuka.'},
+    {title:'Penutup — soal keselamatan', sent:'Jadi ini bukan soal tidur. Ini soal keselamatan — supaya kalau keadaan darurat datang, matamu sudah siap. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'}
+  ];
+  // Kalimat per kalimat dari WORDS (timing Whisper asli) — untuk bar info.
+  // Dibangun LAZY di warmup(): IIFE ini jalan SEBELUM module script, jadi
+  // window.WORDS belum ada saat file ini di-parse.
+  var SENTENCES=[];
+  function buildSentences(){
+    if(SENTENCES.length) return;
+    try{
+      var cur=null;
+      (window.WORDS||[]).forEach(function(w){
+        if(!cur) cur={t0:w.t0,t1:w.t1,text:w.w};
+        else { cur.t1=w.t1; cur.text+=' '+w.w; }
+        if(/[.!?]$/.test(w.w)){ SENTENCES.push(cur); cur=null; }
+      });
+      if(cur) SENTENCES.push(cur);
+    }catch(e){}
+  }
+  function sentenceAt(t){
+    buildSentences();
+    for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
+    return '';
+  }
+  function fmt(t){ var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+  SCENES.forEach(function(sc,i){
+    var b=document.createElement('button');
+    b.className='sceneBtn'; b.id='sceneBtn'+i;
+    b.innerHTML='<b>Adegan '+(i+1)+' · '+sc.title+'</b><span class="tm">'+fmt(SCENE_START[i])+'–'+fmt(SCENE_END[i])+' · '+(SCENE_END[i]-SCENE_START[i]).toFixed(1)+' dtk</span><span class="sent">'+sc.sent+'</span>';
+    b.onclick=function(){ if(recording) return; playScene(i); };
+    grid.appendChild(b);
+  });
+  // Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan — VP9
+  // software di HP hanya sanggup ~14,5 fps), lalu VP8, terakhir VP9.
+  // ?codec=vp8 / ?codec=vp9 memaksa codec tertentu (untuk tes).
+  function pickMime(){
+    var prefs = CODEC==='vp9'
+      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+      : CODEC==='vp8'
+      ? ['video/webm;codecs=vp8,opus','video/webm']
+      : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+         'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+    for(var i=0;i<prefs.length;i++){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+    }
+    return '';
+  }
+  function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
+  var actx=null, mediaDest=null, wakeLock=null, rec=null, chunks=[], recording=false,
+      endWall=0, lastRender=0, lastInfo=0, lastT=0, framesDrawn=0,
+      mode='idle', playEnd=DUR, playStartWall=0, playT0=0, rafRunning=false, lastMime='', lastScene=-1, warmed=false;
+
+  function rendererInfo(){
+    try{
+      var gl=glC.getContext('webgl2')||glC.getContext('webgl');
+      var ext=gl.getExtension('WEBGL_debug_renderer_info');
+      return ext? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    }catch(e){ return 'n/a'; }
+  }
+  var iv=setInterval(function(){
+    if(window.__ready){
+      clearInterval(iv);
+      warmup();
+    }
+  },200);
+
+  // Pemanasan: render 3 frame representatif (awal / interior / rumble) supaya
+  // shader terkompilasi SEBELUM REC ditekan — di HP ~instan, di SwiftShader
+  // beberapa detik. Preview akhir di t=0.
+  async function warmup(){
+    statusEl.textContent='Memuat scene Lampu Kabin…';
+    for (const wt of [0, 30, 60]) {
+      window.renderFrame(wt);
+      rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+    window.renderFrame(0);
+    rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+    warmed=true;
+    buildSentences();
+    statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
+    btn.disabled=false;
+    if(PARAM_SCENE>=0){ seekPreview(SCENE_START[PARAM_SCENE]); }
+    else if(PARAM_T>=0){ seekPreview(PARAM_T); }
+    else { updateInfo(0); }
+  }
+
+  function updateInfo(t){
+    var si=SCENE_END.findIndex(function(e){return t<e;}); if(si<0) si=6;
+    if(mode!=='idle') lastScene=si;
+    infoScene.textContent='Adegan '+(si+1)+' · '+SCENES[si].title;
+    var s=sentenceAt(t); if(s) infoSentence.textContent='“'+s+'”';
+    infoTime.textContent='t = '+t.toFixed(1)+' / '+DUR+' dtk';
+    for(var i=0;i<7;i++){ var b=document.getElementById('sceneBtn'+i); if(b) b.classList.toggle('active', i===lastScene); }
+  }
+  function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
+
+  // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
+  // Narasi 80,5 dtk: setelah audio habis, t jalan dari jam dinding.
+  // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
+  // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
+  // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
+  // Chrome (tanpa output audio) jam audio bisa lari ~6x lebih cepat dari waktu
+  // nyata — tanpa pengaman ini rekaman berhenti prematur. Di HP asli jam audio
+  // = jam hardware (real-time) sehingga pengaman ini tidak pernah aktif.
+  function wallT(now){ return (now-playStartWall)/1000; }
+  audio.addEventListener('ended', function(){ if(!endWall) endWall=performance.now(); });
+
+  // FASE 1 (tanpa narasi): bila audio gagal dimuat, t didorong jam dinding.
+  var NO_AUDIO=false;
+  audio.addEventListener('error', function(){ NO_AUDIO=true; });
+  setTimeout(function(){ if(audio.readyState===0) NO_AUDIO=true; }, 4000);
+  function audioTime(now){
+    if(NO_AUDIO) return Math.min(playT0 + wallT(now), DUR);
+    if(audio.ended && endWall) return Math.min(audio.duration + (now-endWall)/1000, DUR);
+    return Math.min(audio.currentTime, DUR);
+  }
+  // Seek yang tahan banting: currentTime yang dipasang SEBELUM metadata
+  // termuat diabaikan diam-diam oleh browser — tunggu metadata dulu, lalu
+  // pasang, lalu verifikasi; bila meleset, pasang ulang sekali.
+  async function seekAudio(t0){
+    if(NO_AUDIO) return;
+    if(audio.readyState<1){
+      await new Promise(function(res){
+        var done=false;
+        function fin(){ if(!done){ done=true; res(); } }
+        try{ audio.addEventListener('loadedmetadata', fin, {once:true}); }catch(e){}
+        setTimeout(fin, 3000);
+      });
+    }
+    try{ audio.currentTime=t0; }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 120); });
+    try{ if(Math.abs(audio.currentTime-t0)>0.5) audio.currentTime=t0; }catch(e){}
+  }
+  async function lockWake(){
+    try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='visible' && recording && !wakeLock) lockWake();
+  });
+
+  function stopPlayback(){ mode='idle'; try{ audio.pause(); }catch(e){} }
+  async function playFrom(t0, end, newMode){
+    if(recording) return;
+    stopPlayback();
+    endWall=0;
+    await seekAudio(t0);
+    mode=newMode; playEnd=end; playT0=t0; playStartWall=performance.now();
+    lastRender=0; lastInfo=0;
+    var p=audio.play();
+    if(p && p.catch) p.catch(function(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; mode='idle'; } });
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+    updateInfo(t0);
+    try{ stage.scrollIntoView({block:'start'}); }catch(e){}
+  }
+  function playScene(i){ playFrom(SCENE_START[i], SCENE_END[i], 'scene'); }
+  function playAll(){ playFrom(0, DUR, 'all'); }
+  playAllBtn.onclick=function(){ playAll(); };
+
+  function tick(now){
+    if(mode==='idle' && !recording){ rafRunning=false; return; }
+    var t=Math.min(audioTime(now), playT0 + wallT(now)+0.5);
+    lastT=t;
+    var endT=recording?DUR:playEnd;
+    if(t>=endT){
+      if(recording){ recording=false; mode='idle'; audio.pause(); try{ rec.stop(); }catch(e){} }
+      else { window.renderFrame(Math.min(endT,DUR)); updateInfo(Math.min(endT,DUR)); mode='idle'; audio.pause(); }
+      rafRunning=false; return;
+    }
+    if(now-lastRender>=33){ // render ~30 fps cukup untuk capture 24 fps
+      lastRender=now;
+      window.renderFrame(t);
+      if(recording){ rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0); framesDrawn++; }
+    }
+    if(now-lastInfo>150){
+      lastInfo=now; updateInfo(t);
+      if(recording){ statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(lastMime); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  btn.onclick=async function(){
+    if(recording) return;
+    stopPlayback();
+    btn.disabled=true; btn.style.display='none';
+    dl.style.display='none';
+    statusEl.textContent='Menyiapkan perekam…';
+    try{ await lockWake(); }catch(e){}
+    try{ await document.documentElement.requestFullscreen(); }catch(e){}
+    try{
+      if(!actx){
+        actx=new (window.AudioContext||window.webkitAudioContext)();
+        var src=actx.createMediaElementSource(audio);
+        mediaDest=actx.createMediaStreamDestination();
+        src.connect(mediaDest);
+        src.connect(actx.destination);
+      }
+      await actx.resume();
+    }catch(e){ statusEl.textContent='Audio gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    var vStream=recC.captureStream(24);
+    var stream=new MediaStream(vStream.getVideoTracks().concat(mediaDest.stream.getAudioTracks()));
+    var mime=pickMime();
+    if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
+    chunks=[];
+    try{
+      var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
+    }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    lastMime=mime;
+    window.__recDebug={mime:mime,actxState:function(){return actx?actx.state:'none';},
+      tracks:function(){return stream.getTracks().map(function(t){return t.kind+':'+t.readyState+(t.muted?':muted':'');});},
+      chunks:function(){return chunks.length;}, recState:function(){return rec?rec.state:'none';},
+      audioT:function(){return audio.currentTime;}, sceneT:function(){return lastT;},
+      frames:function(){return framesDrawn;}, warmed:function(){return warmed;}, errors:[],
+      grab: async function(){
+        try{
+          const t = stream.getVideoTracks()[0];
+          const bmp = await new ImageCapture(t).grabFrame();
+          return bmp.width+'x'+bmp.height;
+        }catch(e){ return 'ERR:'+e.message; }
+      }};
+    rec.onerror=function(ev){ window.__recDebug.errors.push(String((ev.error&&ev.error.name)||ev.error||'unknown')); };
+    rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop=function(){
+      console.log('[rekam] onstop chunks='+chunks.length);
+      var isMp4 = mime.indexOf('mp4')>=0;
+      var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
+      var url=URL.createObjectURL(blob);
+      dl.href=url; dl.download='lampu-kabin-rekam-hp.'+(isMp4?'mp4':'webm');
+      dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+      dl.style.display='inline-block';
+      statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
+      infoScene.textContent='Rekaman selesai.';
+      btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
+      document.body.classList.remove('recording');
+      if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+      if(document.fullscreenElement){ try{document.exitFullscreen();}catch(e){} }
+    };
+    document.body.classList.add('recording');
+    audio.currentTime=0; endWall=0;
+    try{ await audio.play(); }catch(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; } }
+    recording=true;
+    mode='rec';
+    playT0=0;
+    playStartWall=performance.now();
+    rec.start(1000);
+    console.log('[rekam] mulai mime='+mime);
+    infoScene.textContent='● MEREKAM — jangan keluar dari halaman ini';
+    infoSentence.textContent='Codec: '+codecLabel(mime);
+    infoTime.textContent='t = 0,0 / '+DUR+' dtk';
+    lastRender=0; lastInfo=0;
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+  };
+
+  window.__sceneDebug={
+    scene:function(){ var si=SCENE_END.findIndex(function(e){return lastT<e;}); return si<0?6:si; },
+    t:function(){ return lastT; },
+    mode:function(){ return mode; },
+    playScene:playScene, playAll:playAll,
+    info:function(){ return infoScene.textContent+' | '+infoSentence.textContent+' | '+infoTime.textContent; },
+    audioT:function(){ return audio.currentTime; },
+    warmed:function(){ return warmed; },
+    sentences:function(){ return SENTENCES.length; }
+  };
+})();
+</script>
+</body></html>
