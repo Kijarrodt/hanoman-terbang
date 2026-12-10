@@ -260,24 +260,31 @@ async function loadPlane() {
   window.__planeSize = { x: size.x * s, y: size.y * s, z: size.z * s };
 }
 
-// ---- Panah angin 3D (DI dalam diorama, di udara sisi -Z pesawat) ----
-// Batang + kerucut menunjuk +Z (angin bertiup dari -Z ke +Z). Meluncur
-// +Z lalu mengulang — bukan papan diagram terpisah.
+// ---- Aliran angin 3D (DI dalam diorama, sisi -Z pesawat) ----
+// KOREKSI Kartika 10 Des pk 20.49: BUKAN panah oranye padat — garis-garis
+// tipis tembus pandang yang mengalir +Z (angin dari -Z ke +Z), seperti
+// udara yang terlihat bertiup. Meluncur +Z melewati landasan lalu
+// mengulang — bukan papan diagram terpisah.
 const windG = new THREE.Group(); scene.add(windG);
-const windArrows = [];
+const windStreaks = [];
 {
-  const shaftMat = new THREE.MeshStandardMaterial({ color: 0xFF7B1C, roughness: 0.5, emissive: 0x903a00, emissiveIntensity: 0.6 });
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xFF3B1C, roughness: 0.5, emissive: 0x901800, emissiveIntensity: 0.6 });
-  const offs = [[-2.5, -1.2], [-1, 0.8], [0.5, -0.5], [2, 1.4], [-1.5, -1.6], [1.5, 0.3]];
-  for (let i = 0; i < 6; i++) {
-    const g = new THREE.Group();
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 2.2, 10), shaftMat);
-    shaft.rotation.x = Math.PI / 2; shaft.castShadow = true;
-    const head = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.9, 12), headMat);
-    head.rotation.x = Math.PI / 2; head.position.z = 1.55; head.castShadow = true;
-    g.add(shaft, head);
-    g.userData.ox = offs[i][0]; g.userData.oy = offs[i][1]; g.userData.ph = i * 1.7;
-    windG.add(g); windArrows.push(g);
+  // [offset-x relatif pesawat, tinggi di atas roda, panjang garis, y-absolut opsional]
+  // 4 garis rendah (yAbs 0,6-1,4) melintasi permukaan landasan — putih di
+  // aspal gelap terbaca jelas; 12 garis atas di ketinggian pesawat.
+  const offs = [
+    [-9, 1.2, 3.2], [-7, 3.5, 4.2], [-5, 6.2, 2.8], [-3, 2.0, 3.8],
+    [-1, 4.8, 2.6], [1, 0.8, 4.4], [3, 3.0, 3.0], [5, 5.5, 2.7],
+    [-8, 5.0, 3.6], [-4, 1.0, 2.5], [0, 6.8, 3.4], [6, 2.2, 2.9],
+    [-7, 0, 3.5, 0.7], [-3, 0, 3.0, 1.1], [1, 0, 4.0, 0.6], [5, 0, 3.2, 1.4],
+  ];
+  for (let i = 0; i < offs.length; i++) {
+    const [ox, oy, len, yAbs] = offs[i];
+    const mat = new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0 });
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, len), mat);
+    s.userData.ox = ox; s.userData.oy = oy; s.userData.ph = i * 0.9; s.userData.len = len;
+    if (yAbs !== undefined) s.userData.yAbs = yAbs;
+    s.userData.aMax = 0.5 + ((i * 37) % 10) / 40; // 0.5..0.725 per garis
+    windG.add(s); windStreaks.push(s);
   }
 }
 
@@ -437,7 +444,12 @@ function captions(t) {
   const cur = WORDS.find(w => w.si === si && t >= w.t0 && t < w.t1);
   ov.save();
   ov.textAlign = 'left'; ov.textBaseline = 'alphabetic';
-  const baseY = H - 190, maxW = W - 64;
+  // KOREKSI Kartika 10 Des pk 20.49: subtitle lama menempel di tepi kanan
+  // (maxW W-64, teks mulai x=32 -> kata terakhir berakhir di x=688,
+  // 32px dari tepi, band selebar frame penuh -> terbaca "kacau").
+  // Sekarang: margin 48px kiri-kanan (teks 48..672), band dibatasi
+  // inset 20px dari tepi — kata TIDAK PERNAH menyentuh tepi frame.
+  const baseY = H - 190, textX = 48, maxW = W - 2 * textX;
   ov.font = 'bold 26px ' + FONT;
   const words = WORDS.filter(w => w.si === si);
   let lines = [], line = [];
@@ -455,9 +467,9 @@ function captions(t) {
   }
   const showLines = lines.slice(curLine, curLine + 2);
   ov.fillStyle = 'rgba(0,0,0,0.55)';
-  ov.fillRect(0, baseY - 40, W, showLines.length * 40 + 24);
+  ov.beginPath(); ov.roundRect(20, baseY - 42, W - 40, showLines.length * 40 + 26, 12); ov.fill();
   showLines.forEach((l, li) => {
-    let x = 32;
+    let x = textX;
     l.forEach((w) => {
       const isCur = cur && w === cur.w && WORDS.some(ww => ww.si === si && ww.w === w && ww.t0 === cur.t0 && ww.t1 === cur.t1);
       const isKey = sub.keys.some(k => w.toLowerCase().includes(k.toLowerCase()));
@@ -501,13 +513,16 @@ function ctaIcons(t0, t1, t) {
 // roll>0 sayap sisi angin (-Z, model +X) turun. y = tinggi roda bawah
 // di atas landasan (0 = menyentuh). S5 = replay decrab (naik lagi
 // sebentar selagi kamera ketat, lalu turun + decrab + sentuh).
+// KOREKSI Kartika 10 Des pk 20.49: pesawat TIDAK BOLEH keluar landasan
+// di S2 — offset dari garis tengah maks 0,9 (dulu 2,6: sayap menggantung
+// di atas rumput). Dorongan angin tetap terbaca sebagai offset kecil.
 const PLANE_KEYS = [
   [0, -16, 4.5, 0, 0, 20, 0],
   [2.6, -14, 4.2, 0.3, 0, 20, 0],
-  [5.0, -11, 3.9, 1.4, 0, 19, 0],
-  [9.9, -7, 3.4, 2.6, 0, 20, 0],
-  [14.0, -4, 3.1, 1.6, 0, 24, 0],
-  [18.0, -1.5, 2.8, 0.6, 0, 26, 0],
+  [5.0, -11, 3.9, 0.5, 0, 19, 0],
+  [9.9, -7, 3.4, 0.9, 0, 20, 0],
+  [14.0, -4, 3.1, 0.9, 0, 24, 0],
+  [18.0, -1.5, 2.8, 0.4, 0, 26, 0],
   [22.3, 0.5, 2.5, 0, 0, 26, 0],
   [25.0, 1.5, 2.0, 0, 0, 14, 3],
   [28.0, 2.5, 1.3, 0, 0, 4, 13],
@@ -533,12 +548,17 @@ const PLANE_KEYS = [
 // ---- Jalur kamera (kunci: t, px,py,pz, tx,ty,tz, fov) ----
 // Kunci ganda di tiap batas adegan (selisih ~0.8 dtk) = transisi mulus,
 // bukan lompatan. Satu jalur terus-menerus, tanpa hard cut.
+// KOREKSI Kartika 10 Des pk 20.49: S1 kamera HARUS lurus dengan landasan
+// (di sumbu landasan, memandang sepanjang garis tengah) supaya crab
+// 20° terbaca jelas — sebelumnya 3/4 samping, sudut miring tidak
+// terbaca. S2 kamera ikut didekatkan ke pesawat agar offset kecil dari
+// garis tengah tetap terbaca.
 const CAM_KEYS = [
-  [0, -7.5, 4.5, -9, -14.5, 4.2, 0, 55],
-  [2.6, -6, 4.4, -9, -14, 4.0, 0.3, 55],
-  [3.4, 3, 4.5, -3, -10, 3.6, -2, 55],
-  [6.0, 4.5, 4.6, -3, -8.5, 3.5, -1.8, 55],
-  [9.9, 6, 4.7, -3, -7, 3.4, -1.5, 55],
+  [0, -3.0, 3.6, 0.8, -15.0, 3.4, 0, 55],
+  [2.6, -2.0, 3.5, 0.5, -13.5, 3.3, 0, 55],
+  [3.4, -1.0, 4.0, -1.0, -11.0, 3.6, 0, 55],
+  [6.0, 0.5, 4.2, -1.5, -9.5, 3.6, 0.3, 55],
+  [9.9, 2.0, 4.4, -2.0, -7.5, 3.4, 0.5, 55],
   [10.7, 5, 6.5, -8, -4, 3.0, 1.5, 52],
   [14.0, 5.5, 6.0, -8, -3, 2.9, 1.0, 52],
   [18.0, 6.5, 5.5, -7.5, -0.5, 2.7, 0.3, 52],
@@ -606,20 +626,22 @@ function renderFrame(t) {
     clouds[i].position.x = clouds[i].userData.bx + 1.5 * Math.sin(t * 0.25 + i * 1.3);
     clouds[i].position.z = clouds[i].userData.bz + 1.0 * Math.cos(t * 0.2 + i);
   }
-  // ---- panah angin: HANYA S2 (ronde 1: di S3/S6 panah masuk ke garis
-  // pandang kamera dan menutupi pesawat). Medan kecil z -7.5..-5, di
-  // kanan frame, menunjuk +Z (ke kiri layar) menuju pesawat. ----
+  // ---- aliran angin: HANYA S2. Garis tembus pandang meluncur +Z
+  // (dari -Z ke +Z) melewati landasan — angin yang terlihat bertiup,
+  // bukan panah. z -10..+2: garis melewati pesawat, bukan berhenti
+  // di depannya. ----
   const windOn = si === 1;
   windG.visible = windOn;
   if (windOn) {
-    const speed = 1.4;
+    const speed = 1.6;
     windG.position.x = px;
-    for (const a of windArrows) {
-      const u = ((t * speed + a.userData.ph) % 2 + 2) % 2; // 0..2 meluncur +Z
-      a.position.set(a.userData.ox, py + a.userData.oy, -5.5 + u);
-      const fade = smoothstep(0, 0.5, u) * (1 - smoothstep(2.0, 2.5, u));
-      a.scale.setScalar(Math.max(0.01, 0.55 + 0.45 * fade));
-      a.visible = fade > 0.05;
+    for (const a of windStreaks) {
+      const u = ((t * speed + a.userData.ph) % 12 + 12) % 12; // 0..12 meluncur +Z
+      const y = a.userData.yAbs !== undefined ? a.userData.yAbs : py + a.userData.oy;
+      a.position.set(a.userData.ox, y, -10 + u);
+      const fade = smoothstep(0, 1.2, u) * (1 - smoothstep(10.4, 12, u));
+      a.material.opacity = a.userData.aMax * fade;
+      a.visible = fade > 0.03;
     }
   }
   // ---- busur sudut crab: hanya S3, di landasan di bawah pesawat ----
@@ -690,8 +712,14 @@ function renderFrame(t) {
     label(anchor(0, 4.5, 30), 'HIDUNG MIRING', '20° terhadap landasan', 0.5, 2.6, t, 1, 0, { pin: { x: 400, y: 300 } });
   }
   if (si === 1) {
-    label(new THREE.Vector3(px, py + 1.2, -4.5), 'ANGIN SAMPING', 'bertiup dari kiri pesawat', 3.0, 9.9, t, 1, 0, { pin: { x: 430, y: 350 } });
-    label(new THREE.Vector3(px + 2, 0.35, 0), 'GARIS TENGAH', 'jalur pendaratan', 3.0, 9.9, t, 1);
+    // ANGIN SAMPING: jangkar z=-1,5 (bukan -4,5/-3,0) — titik di -3,0
+    // jatuh di luar frame kanan (dot tidak terlihat, garis menunjuk
+    // keluar). z=-1,5 masih di dalam aliran garis angin.
+    label(new THREE.Vector3(px, py + 1.2, -1.5), 'ANGIN SAMPING', 'bertiup dari kiri pesawat', 3.0, 9.9, t, 1, 0, { pin: { x: 430, y: 350 } });
+    // GARIS TENGAH: jangkar 6 unit di belakang pesawat (ke arah horizon)
+    // supaya titiknya jatuh di atas band subtitle — jangkar di depan
+    // pesawat (px+2) jatuh ke bawah dan kotaknya tertutup band.
+    label(new THREE.Vector3(px - 6, 0.35, 0), 'GARIS TENGAH', 'jalur pendaratan', 3.0, 9.9, t, 1);
     label(anchor(0, 5.5, 0), 'TERDORONG', 'keluar dari garis tengah', wordAt(1, 11), 9.9, t, -1);
   }
   if (si === 2) {
@@ -699,8 +727,13 @@ function renderFrame(t) {
     const deg = Math.round(crab);
     bigCard(deg + '°', 'SUDUT CRAB', 17.0, 5.3, t, '#F4B63F', 140, 380, 150, 72, 20);
     const cr = THREE.MathUtils.degToRad(crab);
-    label(new THREE.Vector3(px + 5.5 * Math.cos(cr), 0.4, pz - 5.5 * Math.sin(cr)), 'ARAH HIDUNG', 'menghadap angin', 12.0, 22.3, t, 1, 0, { pin: { x: 430, y: 830 } });
-    label(new THREE.Vector3(px + 5.5, 0.4, pz), 'JALUR', 'tetap di garis tengah', 12.0, 22.3, t, -1, 0, { pin: { x: 60, y: 780 } });
+    // Jangkar 2 unit dari pesawat (bukan 5,5): jangkar jauh jatuh ke luar
+    // frame kiri / ke bawah band subtitle — garis penunjuknya menunjuk
+    // keluar frame dan titik kuningnya berdarah di tepi (cek subtitle
+    // t=12,9 minX=0, t=19,9 minX=47). Titik di sini tetap di garis merah
+    // sudut (arah hidung) dekat pesawat.
+    label(new THREE.Vector3(px + 2 * Math.cos(cr), 0.4, pz - 2 * Math.sin(cr)), 'ARAH HIDUNG', 'menghadap angin', 12.0, 22.3, t, 1, 0, { pin: { x: 430, y: 830 } });
+    label(new THREE.Vector3(px + 1, 0.4, pz), 'JALUR', 'tetap di garis tengah', 12.0, 22.3, t, -1, 0, { pin: { x: 60, y: 780 } });
   }
   if (si === 3) {
     bigCard('WING-LOW', 'SAYAP ANGIN TURUN', wordAt(3, 13), 4.0, t, '#F4B63F', 140, 420, 150, 72, 20);
