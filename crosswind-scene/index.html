@@ -78,6 +78,64 @@ SCENE_WORDS.forEach((s, si) => {
   });
 });
 function wordAt(si, wi) { const f = WORDS.find(w => w.si === si && w.wi === wi); return f ? f.t0 : SCENE_WORDS[si].t0; }
+// CUES: klausa pendek per adegan — KOREKSI Kartika 10 Des pk 21.28
+// ("Teks subtitle perbaiki anjing. Pusing bacanya").
+// captions() lama menampilkan JENDELA GESER 2 baris mengikuti kata yang
+// diucapkan (lines.slice(curLine, curLine+2)) -> awal kalimat hilang
+// dari layar (mis. S3 "crab, seperti kepiting..." tanpa "Pilot
+// membelokkan..."), teks melompat. Aturan subtitle 22 Nov: subtitle
+// VERBATIM per kalimat, tampil selama kalimat itu diucapkan.
+// Sekarang: tiap cue = SATU klausa utuh, tampil STABIL selama klausa itu
+// diucapkan; kata yang diucapkan di-highlight, SELURUH cue tetap terlihat
+// (tidak ada kata yang hilang di tengah cue). Klausa dipecah di batas
+// kalimat, dan di koma bila kalimat terlalu panjang untuk 2 baris.
+// CUE_SPLITS[si] = [ [wiAwal, wiAkhir], ... ] per adegan (indeks kata).
+const CUE_SPLITS = [
+  [[0, 3], [4, 5]],                                     // S1
+  [[0, 5], [6, 9], [10, 16]],                            // S2 — cue 2 dipecah di koma (72 karakter = 3 baris, terlalu panjang untuk 1 cue)
+  [[0, 5], [6, 13], [14, 21], [22, 28]],                // S3
+  [[0, 2], [3, 11], [12, 13], [14, 20], [21, 28]],      // S4
+  [[0, 4], [5, 10], [11, 12], [13, 16], [17, 21], [22, 32]], // S5
+  [[0, 10], [11, 17], [18, 26], [27, 34], [35, 41]],    // S6
+  [[0, 6], [7, 13], [14, 16]],                          // S7
+];
+const CUES = [];
+SCENE_WORDS.forEach((s, si) => {
+  CUE_SPLITS[si].forEach(([a, b]) => {
+    const ws = WORDS.filter(w => w.si === si && w.wi >= a && w.wi <= b);
+    CUES.push({ si, a, b, text: ws.map(w => w.w).join(' '), t0: ws[0].t0, t1: ws[ws.length - 1].t1 });
+  });
+});
+// Cue aktif: dari kata pertama cue sampai kata pertama cue BERIKUTNYA
+// (cue terakhir adegan sampai akhir adegan) — band tidak pernah kosong
+// di tengah adegan, tiap cue tampil utuh tanpa kata yang hilang.
+function cueAt(t) {
+  for (let i = 0; i < CUES.length; i++) {
+    const c = CUES[i], next = CUES[i + 1];
+    const end = (next && next.si === c.si) ? next.t0 : SCENE_WORDS[c.si].t1;
+    if (t >= c.t0 && t < end) return c;
+  }
+  return null;
+}
+window.CUES = CUES; window.cueAt = cueAt;
+// QA: info render cue aktif pada t (teks + baris + lebar tiap baris).
+window.cueRenderInfo = function (t) {
+  const c = cueAt(t);
+  if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  ov.save(); ov.font = 'bold 26px ' + FONT;
+  const maxW = W - 96;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  const out = { text: c.text, t0: c.t0, t1: c.t1, lines: lines.map(l => l.map(x => x.w).join(' ')), widths: lines.map(l => ov.measureText(l.map(x => x.w).join(' ')).width) };
+  ov.restore();
+  return out;
+};
 const SUBS = [
   { t0: 0, t1: 2.6, headline: ['PESAWAT MENDARAT MIRING'], keys: ['miring', 'Kok'] },
   { t0: 2.6, t1: 9.9, headline: ['ANGIN DARI SAMPING'], keys: ['samping', 'mendorong', 'garis'] },
@@ -438,44 +496,36 @@ function textNote(text, t0, t1, t) {
   ov.restore();
 }
 function captions(t) {
-  const si = SCENE_WORDS.findIndex((s, i) => t >= s.t0 && t < SCENE_END[i]);
-  if (si < 0) return;
-  const s = SCENE_WORDS[si], sub = SUBS[si];
-  const cur = WORDS.find(w => w.si === si && t >= w.t0 && t < w.t1);
+  const c = cueAt(t);
+  if (!c) return;
+  const sub = SUBS[c.si];
+  const cur = WORDS.find(w => w.si === c.si && t >= w.t0 && t < w.t1);
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
   ov.save();
   ov.textAlign = 'left'; ov.textBaseline = 'alphabetic';
-  // KOREKSI Kartika 10 Des pk 20.49: subtitle lama menempel di tepi kanan
-  // (maxW W-64, teks mulai x=32 -> kata terakhir berakhir di x=688,
-  // 32px dari tepi, band selebar frame penuh -> terbaca "kacau").
-  // Sekarang: margin 48px kiri-kanan (teks 48..672), band dibatasi
-  // inset 20px dari tepi — kata TIDAK PERNAH menyentuh tepi frame.
+  // Margin 48px kiri-kanan (koreksi 10 Des pk 20.49, dipertahankan):
+  // teks 48..672, band inset 20px dari tepi.
   const baseY = H - 190, textX = 48, maxW = W - 2 * textX;
   ov.font = 'bold 26px ' + FONT;
-  const words = WORDS.filter(w => w.si === si);
   let lines = [], line = [];
-  for (const w of words) {
-    const test = line.concat(w.w).join(' ');
-    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w.w]; }
-    else line.push(w.w);
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
   }
   if (line.length) lines.push(line);
-  let curLine = 0;
-  if (cur) {
-    let count = 0, idx = -1;
-    for (let li = 0; li < lines.length; li++) { for (let k = 0; k < lines[li].length; k++) { if (count === cur.wi) idx = li; count++; } }
-    curLine = Math.max(0, idx);
-  }
-  const showLines = lines.slice(curLine, curLine + 2);
   ov.fillStyle = 'rgba(0,0,0,0.55)';
-  ov.beginPath(); ov.roundRect(20, baseY - 42, W - 40, showLines.length * 40 + 26, 12); ov.fill();
-  showLines.forEach((l, li) => {
+  ov.beginPath(); ov.roundRect(20, baseY - 42, W - 40, lines.length * 40 + 26, 12); ov.fill();
+  // SELURUH cue digambar utuh setiap frame — hanya kata yang sedang
+  // diucapkan yang di-highlight (kuning); tidak ada kata yang hilang.
+  lines.forEach((l, li) => {
     let x = textX;
     l.forEach((w) => {
-      const isCur = cur && w === cur.w && WORDS.some(ww => ww.si === si && ww.w === w && ww.t0 === cur.t0 && ww.t1 === cur.t1);
-      const isKey = sub.keys.some(k => w.toLowerCase().includes(k.toLowerCase()));
+      const isCur = cur && w.w === cur.w && w.t0 === cur.t0;
+      const isKey = sub.keys.some(k => w.w.toLowerCase().includes(k.toLowerCase()));
       ov.fillStyle = isCur ? '#FFC400' : (isKey ? '#F4B63F' : '#FFFFFF');
-      ov.fillText(w, x, baseY + li * 40);
-      x += ov.measureText(w + ' ').width;
+      ov.fillText(w.w, x, baseY + li * 40);
+      x += ov.measureText(w.w + ' ').width;
     });
   });
   ov.restore();
@@ -1061,4 +1111,3 @@ window.DUR = DUR;
 })();
 </script>
 </body></html>
-<!-- crosswind fix-3 live-build touch 2026-12-10 21:25 WIB -->
