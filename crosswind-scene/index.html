@@ -273,12 +273,17 @@ SCENE_WORDS.forEach((s, si) => {
   });
 });
 // Cue aktif: dari kata pertama cue sampai kata pertama cue BERIKUTNYA
-// (cue terakhir adegan sampai akhir adegan) — band tidak pernah kosong
-// di tengah adegan, tiap cue tampil utuh tanpa kata yang hilang.
+// (termasuk cue terakhir adegan -> sampai kata pertama adegan berikut).
+// KOREKSI 11 Des: dulu cue terakhir adegan berakhir di SCENE_WORDS.t1
+// (batas adegan estimasi) sehingga subtitle HILANG di jeda hening antar
+// adegan (0.30-0.57 dtk per jeda, 6 jeda) — padahal jeda antar kata di
+// dalam adegan sudah benar menahan cue. Sekarang cue terakhir yang sudah
+// diucapkan DITAHAN sampai cue berikut mulai; band tidak pernah kosong
+// di tengah video.
 function cueAt(t) {
   for (let i = 0; i < CUES.length; i++) {
     const c = CUES[i], next = CUES[i + 1];
-    const end = (next && next.si === c.si) ? next.t0 : SCENE_WORDS[c.si].t1;
+    const end = next ? next.t0 : SCENE_WORDS[c.si].t1;
     if (t >= c.t0 && t < end) return c;
   }
   return null;
