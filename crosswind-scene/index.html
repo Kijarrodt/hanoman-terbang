@@ -27,11 +27,11 @@ body.recording #info,body.recording #panel{display:none}
 body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
 </style>
 </head><body>
-<div id="info"><div id="infoScene">Crosswind — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 74 dtk</div></div>
+<div id="info"><div id="infoScene">Crosswind — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 77 dtk</div></div>
 <div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
 <div id="panel">
 <div id="sceneGrid"></div>
-<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (74 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (77 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
 <div id="status"></div>
 <a id="dlBtn" style="display:none" download="crosswind-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
 </div>
@@ -49,8 +49,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Landasan membentang sepanjang sumbu X; pesawat menghadap +X; angin
 // samping bertiup dari -Z (sisi kiri pesawat). SIANG: langit biru +
 // awan + tanah hijau. Satu diorama, satu jalur kamera terus-menerus.
-// DUR=74.1 (estimasi 173 kata @ ~140 kata/mnt; timing kata MERATA per
-// adegan — narasi asli belum ada, timing diganti di tahap 2).
+// DUR=77.26 (narasi Kore 11 Des, 173 kata; timing kata ASLI Whisper-small;
+// batas adegan = titik tengah jeda hening antar-adegan).
 // S5 decrab = REPLAY close-up (setelah touchdown wing-low S4, pesawat
 // naik lagi sebentar selagi kamera ketat di hidung, lalu decrab +
 // touchdown ulang) — begitu struktur naskahnya: S4 cara wing-low,
@@ -58,25 +58,191 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---- Naskah (kata per adegan, sesuai draf) ----
 const SCENE_WORDS = [
-  { t0: 0, t1: 2.6, words: 'Pesawat ini mendarat miring. Kok bisa?'.split(' ') },
-  { t0: 2.6, t1: 9.9, words: 'Angin tidak selalu bertiup searah landasan. Kalau datang dari samping, angin mendorong pesawat keluar dari garis tengah.'.split(' ') },
-  { t0: 9.9, t1: 22.3, words: 'Pilot membelokkan hidung pesawat menghadap angin. Teknik ini namanya crab, seperti kepiting berjalan miring. Hidung miring, jalur tetap lurus mengikuti garis tengah. Semakin kencang anginnya, semakin besar sudut miringnya.'.split(' ') },
-  { t0: 22.3, t1: 34.7, words: 'Ada cara kedua. Sayap yang menghadap angin diturunkan sedikit, hidung tetap lurus. Namanya wing-low. Roda yang menghadap angin menyentuh landasan duluan. Pilot menahan posisi ini sampai roda menyentuh landasan.'.split(' ') },
-  { t0: 34.7, t1: 48.8, words: 'Detik sebelum roda menyentuh landasan, pilot memutar hidungnya lurus dengan kemudi. Inilah decrab. Terlalu cepat, pesawat hanyut. Terlalu lambat, roda menghantam miring. Kalau adegan ini bikin deg-degan, like, share, dan follow dulu ya.'.split(' ') },
-  { t0: 48.8, t1: 66.8, words: 'Pesawat penumpang biasa tahan angin samping sampai 33 hingga 38 knot. Kalau lebih kuat, pilot tidak memaksakan mendarat. Pilot memilih putar balik, atau mendarat di bandara lain. Kalau mendarat tetap miring, roda kena beban samping, dan sayap atau mesin bisa menyentuh landasan.'.split(' ') },
-  { t0: 66.8, t1: 74.1, words: 'Jadi, miring itu bukan kesalahan, itu teknik. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'.split(' ') },
+  { t0: 0, t1: 3.59, words: 'Pesawat ini mendarat miring. Kok bisa?'.split(' ') },
+  { t0: 3.59, t1: 10.6, words: 'Angin tidak selalu bertiup searah landasan. Kalau datang dari samping, angin mendorong pesawat keluar dari garis tengah.'.split(' ') },
+  { t0: 10.6, t1: 24.5, words: 'Pilot membelokkan hidung pesawat menghadap angin. Teknik ini namanya crab, seperti kepiting berjalan miring. Hidung miring, jalur tetap lurus mengikuti garis tengah. Semakin kencang anginnya, semakin besar sudut miringnya.'.split(' ') },
+  { t0: 24.5, t1: 37.78, words: 'Ada cara kedua. Sayap yang menghadap angin diturunkan sedikit, hidung tetap lurus. Namanya wing-low. Roda yang menghadap angin menyentuh landasan duluan. Pilot menahan posisi ini sampai roda menyentuh landasan.'.split(' ') },
+  { t0: 37.78, t1: 52.68, words: 'Detik sebelum roda menyentuh landasan, pilot memutar hidungnya lurus dengan kemudi. Inilah decrab. Terlalu cepat, pesawat hanyut. Terlalu lambat, roda menghantam miring. Kalau adegan ini bikin deg-degan, like, share, dan follow dulu ya.'.split(' ') },
+  { t0: 52.68, t1: 69.97, words: 'Pesawat penumpang biasa tahan angin samping sampai 33 hingga 38 knot. Kalau lebih kuat, pilot tidak memaksakan mendarat. Pilot memilih putar balik, atau mendarat di bandara lain. Kalau mendarat tetap miring, roda kena beban samping, dan sayap atau mesin bisa menyentuh landasan.'.split(' ') },
+  { t0: 69.97, t1: 77.26, words: 'Jadi, miring itu bukan kesalahan, itu teknik. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'.split(' ') },
 ];
 const SCENE_END = SCENE_WORDS.map(s => s.t1);
-// WORDS = timestamp kata ESTIMASI (tersebar merata di tiap adegan).
-const WORDS = [];
-SCENE_WORDS.forEach((s, si) => {
-  const n = s.words.length, dur = s.t1 - s.t0;
-  s.words.forEach((w, wi) => {
-    const t0 = s.t0 + 0.12 + (wi * (dur - 0.24)) / n;
-    const t1 = t0 + ((dur - 0.24) / n) * 0.85;
-    WORDS.push({ w, t0, t1, si, wi, gi: WORDS.length });
-  });
-});
+// WORDS = timestamp kata ASLI (Whisper-small 11 Des, diselaraskan ke 173 kata kanonis).
+const WORDS = [
+  { w: 'Pesawat', t0: 0, t1: 0.66, si: 0, wi: 0, gi: 0 },
+  { w: 'ini', t0: 0.66, t1: 0.94, si: 0, wi: 1, gi: 1 },
+  { w: 'mendarat', t0: 0.94, t1: 1.4, si: 0, wi: 2, gi: 2 },
+  { w: 'miring.', t0: 1.4, t1: 1.82, si: 0, wi: 3, gi: 3 },
+  { w: 'Kok', t0: 2.42, t1: 2.6, si: 0, wi: 4, gi: 4 },
+  { w: 'bisa?', t0: 2.6, t1: 3.02, si: 0, wi: 5, gi: 5 },
+  { w: 'Angin', t0: 4.16, t1: 4.5, si: 1, wi: 0, gi: 6 },
+  { w: 'tidak', t0: 4.5, t1: 4.68, si: 1, wi: 1, gi: 7 },
+  { w: 'selalu', t0: 4.68, t1: 5, si: 1, wi: 2, gi: 8 },
+  { w: 'bertiup', t0: 5, t1: 5.36, si: 1, wi: 3, gi: 9 },
+  { w: 'searah', t0: 5.36, t1: 5.6, si: 1, wi: 4, gi: 10 },
+  { w: 'landasan.', t0: 5.6, t1: 6.08, si: 1, wi: 5, gi: 11 },
+  { w: 'Kalau', t0: 6.6, t1: 6.84, si: 1, wi: 6, gi: 12 },
+  { w: 'datang', t0: 6.84, t1: 7.1, si: 1, wi: 7, gi: 13 },
+  { w: 'dari', t0: 7.1, t1: 7.28, si: 1, wi: 8, gi: 14 },
+  { w: 'samping,', t0: 7.28, t1: 7.82, si: 1, wi: 9, gi: 15 },
+  { w: 'angin', t0: 8.2, t1: 8.38, si: 1, wi: 10, gi: 16 },
+  { w: 'mendorong', t0: 8.38, t1: 8.72, si: 1, wi: 11, gi: 17 },
+  { w: 'pesawat', t0: 8.72, t1: 9, si: 1, wi: 12, gi: 18 },
+  { w: 'keluar', t0: 9, t1: 9.42, si: 1, wi: 13, gi: 19 },
+  { w: 'dari', t0: 9.42, t1: 9.74, si: 1, wi: 14, gi: 20 },
+  { w: 'garis', t0: 9.74, t1: 9.92, si: 1, wi: 15, gi: 21 },
+  { w: 'tengah.', t0: 9.92, t1: 10.26, si: 1, wi: 16, gi: 22 },
+  { w: 'Pilot', t0: 10.94, t1: 11.54, si: 2, wi: 0, gi: 23 },
+  { w: 'membelokkan', t0: 11.54, t1: 12.04, si: 2, wi: 1, gi: 24 },
+  { w: 'hidung', t0: 12.04, t1: 12.24, si: 2, wi: 2, gi: 25 },
+  { w: 'pesawat', t0: 12.24, t1: 12.74, si: 2, wi: 3, gi: 26 },
+  { w: 'menghadap', t0: 12.74, t1: 13.14, si: 2, wi: 4, gi: 27 },
+  { w: 'angin.', t0: 13.14, t1: 13.48, si: 2, wi: 5, gi: 28 },
+  { w: 'Teknik', t0: 14.08, t1: 14.42, si: 2, wi: 6, gi: 29 },
+  { w: 'ini', t0: 14.42, t1: 14.72, si: 2, wi: 7, gi: 30 },
+  { w: 'namanya', t0: 14.72, t1: 15.08, si: 2, wi: 8, gi: 31 },
+  { w: 'crab,', t0: 15.08, t1: 15.48, si: 2, wi: 9, gi: 32 },
+  { w: 'seperti', t0: 15.86, t1: 16.24, si: 2, wi: 10, gi: 33 },
+  { w: 'kepiting', t0: 16.24, t1: 16.48, si: 2, wi: 11, gi: 34 },
+  { w: 'berjalan', t0: 16.48, t1: 16.78, si: 2, wi: 12, gi: 35 },
+  { w: 'miring.', t0: 16.78, t1: 17.18, si: 2, wi: 13, gi: 36 },
+  { w: 'Hidung', t0: 17.64, t1: 18, si: 2, wi: 14, gi: 37 },
+  { w: 'miring,', t0: 18, t1: 18.46, si: 2, wi: 15, gi: 38 },
+  { w: 'jalur', t0: 18.46, t1: 19.2, si: 2, wi: 16, gi: 39 },
+  { w: 'tetap', t0: 19.2, t1: 19.5, si: 2, wi: 17, gi: 40 },
+  { w: 'lurus', t0: 19.5, t1: 19.76, si: 2, wi: 18, gi: 41 },
+  { w: 'mengikuti', t0: 19.76, t1: 20.14, si: 2, wi: 19, gi: 42 },
+  { w: 'garis', t0: 20.14, t1: 20.36, si: 2, wi: 20, gi: 43 },
+  { w: 'tengah.', t0: 20.36, t1: 20.72, si: 2, wi: 21, gi: 44 },
+  { w: 'Semakin', t0: 21.26, t1: 21.88, si: 2, wi: 22, gi: 45 },
+  { w: 'kencang', t0: 21.88, t1: 22.18, si: 2, wi: 23, gi: 46 },
+  { w: 'anginnya,', t0: 22.18, t1: 22.72, si: 2, wi: 24, gi: 47 },
+  { w: 'semakin', t0: 23.06, t1: 23.3, si: 2, wi: 25, gi: 48 },
+  { w: 'besar', t0: 23.3, t1: 23.48, si: 2, wi: 26, gi: 49 },
+  { w: 'sudut', t0: 23.48, t1: 23.78, si: 2, wi: 27, gi: 50 },
+  { w: 'miringnya.', t0: 23.78, t1: 24.2, si: 2, wi: 28, gi: 51 },
+  { w: 'Ada', t0: 24.8, t1: 25.18, si: 3, wi: 0, gi: 52 },
+  { w: 'cara', t0: 25.18, t1: 25.34, si: 3, wi: 1, gi: 53 },
+  { w: 'kedua.', t0: 25.34, t1: 25.68, si: 3, wi: 2, gi: 54 },
+  { w: 'Sayap', t0: 25.68, t1: 26.84, si: 3, wi: 3, gi: 55 },
+  { w: 'yang', t0: 26.84, t1: 26.94, si: 3, wi: 4, gi: 56 },
+  { w: 'menghadap', t0: 26.94, t1: 27.34, si: 3, wi: 5, gi: 57 },
+  { w: 'angin', t0: 27.34, t1: 27.56, si: 3, wi: 6, gi: 58 },
+  { w: 'diturunkan', t0: 27.56, t1: 28.04, si: 3, wi: 7, gi: 59 },
+  { w: 'sedikit,', t0: 28.04, t1: 28.36, si: 3, wi: 8, gi: 60 },
+  { w: 'hidung', t0: 28.72, t1: 29.16, si: 3, wi: 9, gi: 61 },
+  { w: 'tetap', t0: 29.16, t1: 29.44, si: 3, wi: 10, gi: 62 },
+  { w: 'lurus.', t0: 29.44, t1: 29.8, si: 3, wi: 11, gi: 63 },
+  { w: 'Namanya', t0: 30.12, t1: 30.6, si: 3, wi: 12, gi: 64 },
+  { w: 'wing-low.', t0: 30.6, t1: 31.14, si: 3, wi: 13, gi: 65 },
+  { w: 'Roda', t0: 32.1, t1: 32.34, si: 3, wi: 14, gi: 66 },
+  { w: 'yang', t0: 32.34, t1: 32.44, si: 3, wi: 15, gi: 67 },
+  { w: 'menghadap', t0: 32.44, t1: 32.76, si: 3, wi: 16, gi: 68 },
+  { w: 'angin', t0: 32.76, t1: 33.1, si: 3, wi: 17, gi: 69 },
+  { w: 'menyentuh', t0: 33.1, t1: 33.62, si: 3, wi: 18, gi: 70 },
+  { w: 'landasan', t0: 33.62, t1: 33.92, si: 3, wi: 19, gi: 71 },
+  { w: 'duluan.', t0: 33.92, t1: 34.32, si: 3, wi: 20, gi: 72 },
+  { w: 'Pilot', t0: 34.96, t1: 35.24, si: 3, wi: 21, gi: 73 },
+  { w: 'menahan', t0: 35.24, t1: 35.48, si: 3, wi: 22, gi: 74 },
+  { w: 'posisi', t0: 35.48, t1: 35.84, si: 3, wi: 23, gi: 75 },
+  { w: 'ini', t0: 35.84, t1: 36.02, si: 3, wi: 24, gi: 76 },
+  { w: 'sampai', t0: 36.02, t1: 36.42, si: 3, wi: 25, gi: 77 },
+  { w: 'roda', t0: 36.42, t1: 36.82, si: 3, wi: 26, gi: 78 },
+  { w: 'menyentuh', t0: 36.82, t1: 37.08, si: 3, wi: 27, gi: 79 },
+  { w: 'landasan.', t0: 37.08, t1: 37.42, si: 3, wi: 28, gi: 80 },
+  { w: 'Detik', t0: 38.14, t1: 38.66, si: 4, wi: 0, gi: 81 },
+  { w: 'sebelum', t0: 38.66, t1: 38.96, si: 4, wi: 1, gi: 82 },
+  { w: 'roda', t0: 38.96, t1: 39.18, si: 4, wi: 2, gi: 83 },
+  { w: 'menyentuh', t0: 39.18, t1: 39.44, si: 4, wi: 3, gi: 84 },
+  { w: 'landasan,', t0: 39.44, t1: 39.86, si: 4, wi: 4, gi: 85 },
+  { w: 'pilot', t0: 40.16, t1: 40.54, si: 4, wi: 5, gi: 86 },
+  { w: 'memutar', t0: 40.54, t1: 40.78, si: 4, wi: 6, gi: 87 },
+  { w: 'hidungnya', t0: 40.78, t1: 41.18, si: 4, wi: 7, gi: 88 },
+  { w: 'lurus', t0: 41.18, t1: 41.52, si: 4, wi: 8, gi: 89 },
+  { w: 'dengan', t0: 41.52, t1: 41.7, si: 4, wi: 9, gi: 90 },
+  { w: 'kemudi.', t0: 41.7, t1: 42.16, si: 4, wi: 10, gi: 91 },
+  { w: 'Inilah', t0: 42.62, t1: 43, si: 4, wi: 11, gi: 92 },
+  { w: 'decrab.', t0: 43, t1: 43.54, si: 4, wi: 12, gi: 93 },
+  { w: 'Terlalu', t0: 44.5, t1: 44.78, si: 4, wi: 13, gi: 94 },
+  { w: 'cepat,', t0: 44.78, t1: 45.16, si: 4, wi: 14, gi: 95 },
+  { w: 'pesawat', t0: 45.44, t1: 45.64, si: 4, wi: 15, gi: 96 },
+  { w: 'hanyut.', t0: 45.64, t1: 46.02, si: 4, wi: 16, gi: 97 },
+  { w: 'Terlalu', t0: 46.52, t1: 46.84, si: 4, wi: 17, gi: 98 },
+  { w: 'lambat,', t0: 46.84, t1: 47.3, si: 4, wi: 18, gi: 99 },
+  { w: 'roda', t0: 47.54, t1: 47.82, si: 4, wi: 19, gi: 100 },
+  { w: 'menghantam', t0: 47.82, t1: 48.18, si: 4, wi: 20, gi: 101 },
+  { w: 'miring.', t0: 48.18, t1: 48.44, si: 4, wi: 21, gi: 102 },
+  { w: 'Kalau', t0: 49.02, t1: 49.38, si: 4, wi: 22, gi: 103 },
+  { w: 'adegan', t0: 49.38, t1: 49.64, si: 4, wi: 23, gi: 104 },
+  { w: 'ini', t0: 49.64, t1: 49.88, si: 4, wi: 24, gi: 105 },
+  { w: 'bikin', t0: 49.88, t1: 50.12, si: 4, wi: 25, gi: 106 },
+  { w: 'deg-degan,', t0: 50.12, t1: 50.24, si: 4, wi: 26, gi: 107 },
+  { w: 'like,', t0: 50.98, t1: 51.18, si: 4, wi: 27, gi: 108 },
+  { w: 'share,', t0: 51.38, t1: 51.44, si: 4, wi: 28, gi: 109 },
+  { w: 'dan', t0: 51.44, t1: 51.64, si: 4, wi: 29, gi: 110 },
+  { w: 'follow', t0: 51.64, t1: 51.84, si: 4, wi: 30, gi: 111 },
+  { w: 'dulu', t0: 51.84, t1: 52.08, si: 4, wi: 31, gi: 112 },
+  { w: 'ya.', t0: 52.08, t1: 52.26, si: 4, wi: 32, gi: 113 },
+  { w: 'Pesawat', t0: 53.1, t1: 53.56, si: 5, wi: 0, gi: 114 },
+  { w: 'penumpang', t0: 53.56, t1: 53.94, si: 5, wi: 1, gi: 115 },
+  { w: 'biasa', t0: 53.94, t1: 54.3, si: 5, wi: 2, gi: 116 },
+  { w: 'tahan', t0: 54.3, t1: 54.68, si: 5, wi: 3, gi: 117 },
+  { w: 'angin', t0: 54.68, t1: 54.92, si: 5, wi: 4, gi: 118 },
+  { w: 'samping', t0: 54.92, t1: 55.28, si: 5, wi: 5, gi: 119 },
+  { w: 'sampai', t0: 55.28, t1: 55.5, si: 5, wi: 6, gi: 120 },
+  { w: '33', t0: 55.5, t1: 56.02, si: 5, wi: 7, gi: 121 },
+  { w: 'hingga', t0: 56.02, t1: 56.5, si: 5, wi: 8, gi: 122 },
+  { w: '38', t0: 56.5, t1: 57, si: 5, wi: 9, gi: 123 },
+  { w: 'knot.', t0: 57, t1: 57.4, si: 5, wi: 10, gi: 124 },
+  { w: 'Kalau', t0: 57.8, t1: 58.08, si: 5, wi: 11, gi: 125 },
+  { w: 'lebih', t0: 58.08, t1: 58.28, si: 5, wi: 12, gi: 126 },
+  { w: 'kuat,', t0: 58.28, t1: 58.68, si: 5, wi: 13, gi: 127 },
+  { w: 'pilot', t0: 58.92, t1: 59.22, si: 5, wi: 14, gi: 128 },
+  { w: 'tidak', t0: 59.22, t1: 59.44, si: 5, wi: 15, gi: 129 },
+  { w: 'memaksakan', t0: 59.44, t1: 59.88, si: 5, wi: 16, gi: 130 },
+  { w: 'mendarat.', t0: 59.88, t1: 60.34, si: 5, wi: 17, gi: 131 },
+  { w: 'Pilot', t0: 60.74, t1: 61.16, si: 5, wi: 18, gi: 132 },
+  { w: 'memilih', t0: 61.16, t1: 61.54, si: 5, wi: 19, gi: 133 },
+  { w: 'putar', t0: 61.54, t1: 62, si: 5, wi: 20, gi: 134 },
+  { w: 'balik,', t0: 62, t1: 62.25, si: 5, wi: 21, gi: 135 },
+  { w: 'atau', t0: 62, t1: 62.46, si: 5, wi: 22, gi: 136 },
+  { w: 'mendarat', t0: 62.46, t1: 63.04, si: 5, wi: 23, gi: 137 },
+  { w: 'di', t0: 63.04, t1: 63.12, si: 5, wi: 24, gi: 138 },
+  { w: 'bandara', t0: 63.12, t1: 63.34, si: 5, wi: 25, gi: 139 },
+  { w: 'lain.', t0: 63.34, t1: 63.56, si: 5, wi: 26, gi: 140 },
+  { w: 'Kalau', t0: 64.22, t1: 64.52, si: 5, wi: 27, gi: 141 },
+  { w: 'mendarat', t0: 64.52, t1: 64.94, si: 5, wi: 28, gi: 142 },
+  { w: 'tetap', t0: 64.94, t1: 65.18, si: 5, wi: 29, gi: 143 },
+  { w: 'miring,', t0: 65.18, t1: 65.58, si: 5, wi: 30, gi: 144 },
+  { w: 'roda', t0: 65.9, t1: 66.26, si: 5, wi: 31, gi: 145 },
+  { w: 'kena', t0: 66.26, t1: 66.36, si: 5, wi: 32, gi: 146 },
+  { w: 'beban', t0: 66.36, t1: 66.66, si: 5, wi: 33, gi: 147 },
+  { w: 'samping,', t0: 66.66, t1: 67.12, si: 5, wi: 34, gi: 148 },
+  { w: 'dan', t0: 67.6, t1: 67.66, si: 5, wi: 35, gi: 149 },
+  { w: 'sayap', t0: 67.66, t1: 68.14, si: 5, wi: 36, gi: 150 },
+  { w: 'atau', t0: 68.14, t1: 68.28, si: 5, wi: 37, gi: 151 },
+  { w: 'mesin', t0: 68.28, t1: 68.62, si: 5, wi: 38, gi: 152 },
+  { w: 'bisa', t0: 68.62, t1: 68.9, si: 5, wi: 39, gi: 153 },
+  { w: 'menyentuh', t0: 68.9, t1: 69.26, si: 5, wi: 40, gi: 154 },
+  { w: 'landasan.', t0: 69.26, t1: 69.62, si: 5, wi: 41, gi: 155 },
+  { w: 'Jadi,', t0: 70.32, t1: 70.82, si: 6, wi: 0, gi: 156 },
+  { w: 'miring', t0: 71.04, t1: 71.32, si: 6, wi: 1, gi: 157 },
+  { w: 'itu', t0: 71.32, t1: 71.5, si: 6, wi: 2, gi: 158 },
+  { w: 'bukan', t0: 71.5, t1: 71.78, si: 6, wi: 3, gi: 159 },
+  { w: 'kesalahan,', t0: 71.78, t1: 72.66, si: 6, wi: 4, gi: 160 },
+  { w: 'itu', t0: 72.9, t1: 73.14, si: 6, wi: 5, gi: 161 },
+  { w: 'teknik.', t0: 73.14, t1: 73.9, si: 6, wi: 6, gi: 162 },
+  { w: 'Video', t0: 74.28, t1: 74.66, si: 6, wi: 7, gi: 163 },
+  { w: 'apa', t0: 74.66, t1: 74.92, si: 6, wi: 8, gi: 164 },
+  { w: 'yang', t0: 74.92, t1: 75.04, si: 6, wi: 9, gi: 165 },
+  { w: 'mau', t0: 75.04, t1: 75.18, si: 6, wi: 10, gi: 166 },
+  { w: 'kamu', t0: 75.18, t1: 75.3, si: 6, wi: 11, gi: 167 },
+  { w: 'tonton', t0: 75.3, t1: 75.52, si: 6, wi: 12, gi: 168 },
+  { w: 'selanjutnya?', t0: 75.52, t1: 76.12, si: 6, wi: 13, gi: 169 },
+  { w: 'Tulis', t0: 76.46, t1: 76.7, si: 6, wi: 14, gi: 170 },
+  { w: 'di', t0: 76.7, t1: 76.78, si: 6, wi: 15, gi: 171 },
+  { w: 'komentar.', t0: 76.78, t1: 76.94, si: 6, wi: 16, gi: 172 },
+];
 function wordAt(si, wi) { const f = WORDS.find(w => w.si === si && w.wi === wi); return f ? f.t0 : SCENE_WORDS[si].t0; }
 // CUES: klausa pendek per adegan — KOREKSI Kartika 10 Des pk 21.28
 // ("Teks subtitle perbaiki anjing. Pusing bacanya").
@@ -137,17 +303,17 @@ window.cueRenderInfo = function (t) {
   return out;
 };
 const SUBS = [
-  { t0: 0, t1: 2.6, headline: ['PESAWAT MENDARAT MIRING'], keys: ['miring', 'Kok'] },
-  { t0: 2.6, t1: 9.9, headline: ['ANGIN DARI SAMPING'], keys: ['samping', 'mendorong', 'garis'] },
-  { t0: 9.9, t1: 22.3, headline: ['CRAB'], keys: ['crab', 'kepiting', 'miring', 'sudut'] },
-  { t0: 22.3, t1: 34.7, headline: ['WING-LOW'], keys: ['wing-low', 'sayap', 'duluan'] },
-  { t0: 34.7, t1: 48.8, headline: ['DECRAB'], keys: ['decrab', 'kemudi', 'hanyut', 'miring'] },
-  { t0: 48.8, t1: 66.8, headline: ['BATAS ANGIN SAMPING'], keys: ['knot', 'putar', 'miring', 'sayap', 'mesin'] },
-  { t0: 66.8, t1: 74.1, headline: null, keys: ['teknik'] },
+  { t0: 0, t1: 3.59, headline: ['PESAWAT MENDARAT MIRING'], keys: ['miring', 'Kok'] },
+  { t0: 3.59, t1: 10.6, headline: ['ANGIN DARI SAMPING'], keys: ['samping', 'mendorong', 'garis'] },
+  { t0: 10.6, t1: 24.5, headline: ['CRAB'], keys: ['crab', 'kepiting', 'miring', 'sudut'] },
+  { t0: 24.5, t1: 37.78, headline: ['WING-LOW'], keys: ['wing-low', 'sayap', 'duluan'] },
+  { t0: 37.78, t1: 52.68, headline: ['DECRAB'], keys: ['decrab', 'kemudi', 'hanyut', 'miring'] },
+  { t0: 52.68, t1: 69.97, headline: ['BATAS ANGIN SAMPING'], keys: ['knot', 'putar', 'miring', 'sayap', 'mesin'] },
+  { t0: 69.97, t1: 77.26, headline: null, keys: ['teknik'] },
 ];
 
 // ---- Renderer / scene ----
-const W = 720, H = 1280, DUR = 74.1;
+const W = 720, H = 1280, DUR = 77.26;
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
 // setSize(W,H,false): JANGAN tulis inline style — cacat label 9 Des (rem cakram):
 // #gl tampil 720x1280 sementara #ov ikut stylesheet -> label bergeser di HP.
@@ -390,13 +556,13 @@ const dropTip = makeDrop(), dropNac = makeDrop();
 // sayap sisi angin = model +X (dipetakan ke dunia -Z).
 const GEAR_WIND = [7.25, 0.5, 2.25], GEAR_OTHER = [-7.25, 0.5, 2.25], GEAR_NOSE = [0, 0.5, 26];
 const TOUCHES = [
-  { t: 33.0, gear: GEAR_WIND, ring: 'wind' },
-  { t: 34.0, gear: GEAR_OTHER, ring: 'other' },
-  { t: 34.5, gear: GEAR_NOSE, ring: 'nose' },
-  { t: 45.5, gear: GEAR_WIND, ring: 'wind' },
-  { t: 46.5, gear: GEAR_OTHER, ring: 'other' },
-  { t: 47.3, gear: GEAR_NOSE, ring: 'nose' },
-  { t: 63.5, gear: GEAR_WIND, ring: 'risk' },
+  { t: 35.96, gear: GEAR_WIND, ring: 'wind' },
+  { t: 37.03, gear: GEAR_OTHER, ring: 'other' },
+  { t: 37.57, gear: GEAR_NOSE, ring: 'nose' },
+  { t: 49.19, gear: GEAR_WIND, ring: 'wind' },
+  { t: 50.25, gear: GEAR_OTHER, ring: 'other' },
+  { t: 51.09, gear: GEAR_NOSE, ring: 'nose' },
+  { t: 66.8, gear: GEAR_WIND, ring: 'risk' },
 ];
 const RINGS = { wind: ringWind, other: ringOther, nose: ringNose, risk: ringRisk };
 const dustPuffs = [];
@@ -568,32 +734,32 @@ function ctaIcons(t0, t1, t) {
 // di atas rumput). Dorongan angin tetap terbaca sebagai offset kecil.
 const PLANE_KEYS = [
   [0, -16, 4.5, 0, 0, 20, 0],
-  [2.6, -14, 4.2, 0.3, 0, 20, 0],
-  [5.0, -11, 3.9, 0.5, 0, 19, 0],
-  [9.9, -7, 3.4, 0.9, 0, 20, 0],
-  [14.0, -4, 3.1, 0.9, 0, 24, 0],
-  [18.0, -1.5, 2.8, 0.4, 0, 26, 0],
-  [22.3, 0.5, 2.5, 0, 0, 26, 0],
-  [25.0, 1.5, 2.0, 0, 0, 14, 3],
-  [28.0, 2.5, 1.3, 0, 0, 4, 13],
-  [31.0, 3.5, 0.6, 0, 0, 0, 14],
-  [33.5, 4.5, 0.12, 0, 0, 0, 8],
-  [34.7, 5.2, 0.05, 0, 0, 0, -2],
-  [36.5, 5.8, 1.0, 0, 2, 12, 0],
-  [39.0, 6.8, 1.2, 0, 2, 16, 0],
-  [42.0, 8.0, 0.9, 0, 0, 16, 0],
-  [44.5, 9.2, 0.5, 0, 0, 6, 0],
-  [46.0, 10.0, 0.05, 0, 0, 0, 0],
-  [48.8, 11.5, 0.05, 0, 0, 0, 0],
-  [52.0, 13.0, 0.05, 0, 0, 0, 0],
-  [54.0, 14.0, 0.8, 0, 6, 0, 0],
-  [58.0, 16.5, 5.5, 0, 8, 0, 0],
-  [60.0, 18.0, 6.5, 0, 4, 0, 0],
-  [62.0, 19.5, 3.0, 0, -2, 10, 8],
-  [63.5, 20.5, 0.16, 0, 0, 16, 12],
-  [66.8, 22.0, 0.05, 0, 0, 4, 2],
-  [70.0, 24.0, 0.05, 0, 0, 0, 0],
-  [74.1, 26.0, 0.05, 0, 0, 0, 0],
+  [3.59, -14, 4.2, 0.3, 0, 20, 0],
+  [5.89, -11, 3.9, 0.5, 0, 19, 0],
+  [10.6, -7, 3.4, 0.9, 0, 20, 0],
+  [15.2, -4, 3.1, 0.9, 0, 24, 0],
+  [19.68, -1.5, 2.8, 0.4, 0, 26, 0],
+  [24.5, 0.5, 2.5, 0, 0, 26, 0],
+  [27.39, 1.5, 2.0, 0, 0, 14, 3],
+  [30.6, 2.5, 1.3, 0, 0, 4, 13],
+  [33.82, 3.5, 0.6, 0, 0, 0, 14],
+  [36.49, 4.5, 0.12, 0, 0, 0, 8],
+  [37.78, 5.2, 0.05, 0, 0, 0, -2],
+  [39.68, 5.8, 1.0, 0, 2, 12, 0],
+  [42.32, 6.8, 1.2, 0, 2, 16, 0],
+  [45.49, 8.0, 0.9, 0, 0, 16, 0],
+  [48.14, 9.2, 0.5, 0, 0, 6, 0],
+  [49.72, 10.0, 0.05, 0, 0, 0, 0],
+  [52.68, 11.5, 0.05, 0, 0, 0, 0],
+  [55.75, 13.0, 0.05, 0, 0, 0, 0],
+  [57.67, 14.0, 0.8, 0, 6, 0, 0],
+  [61.52, 16.5, 5.5, 0, 8, 0, 0],
+  [63.44, 18.0, 6.5, 0, 4, 0, 0],
+  [65.36, 19.5, 3.0, 0, -2, 10, 8],
+  [66.8, 20.5, 0.16, 0, 0, 16, 12],
+  [69.97, 22.0, 0.05, 0, 0, 4, 2],
+  [73.17, 24.0, 0.05, 0, 0, 0, 0],
+  [77.26, 26.0, 0.05, 0, 0, 0, 0],
 ];
 // ---- Jalur kamera (kunci: t, px,py,pz, tx,ty,tz, fov) ----
 // Kunci ganda di tiap batas adegan (selisih ~0.8 dtk) = transisi mulus,
@@ -605,30 +771,30 @@ const PLANE_KEYS = [
 // garis tengah tetap terbaca.
 const CAM_KEYS = [
   [0, -3.0, 3.6, 0.8, -15.0, 3.4, 0, 55],
-  [2.6, -2.0, 3.5, 0.5, -13.5, 3.3, 0, 55],
-  [3.4, -1.0, 4.0, -1.0, -11.0, 3.6, 0, 55],
-  [6.0, 0.5, 4.2, -1.5, -9.5, 3.6, 0.3, 55],
-  [9.9, 2.0, 4.4, -2.0, -7.5, 3.4, 0.5, 55],
-  [10.7, 5, 6.5, -8, -4, 3.0, 1.5, 52],
-  [14.0, 5.5, 6.0, -8, -3, 2.9, 1.0, 52],
-  [18.0, 6.5, 5.5, -7.5, -0.5, 2.7, 0.3, 52],
-  [22.3, 7.5, 5.0, -7, 0.5, 2.5, 0, 52],
-  [23.1, 8.0, 3.2, -8.5, 0.8, 1.6, 0, 55],
-  [28.0, 10.0, 3.0, -8.5, 2.5, 1.1, 0, 55],
-  [31.0, 11.0, 2.8, -8.5, 3.5, 0.8, 0, 55],
-  [34.7, 12.5, 2.6, -8.5, 5.0, 0.5, 0, 55],
-  [35.5, 14.5, 2.3, -8.5, 6, 0.9, 0, 56],
-  [39.0, 15.5, 2.2, -8.5, 7, 1.0, 0, 56],
-  [42.0, 16.5, 2.1, -8.5, 8, 0.8, 0, 56],
-  [46.0, 17.5, 2.1, -8.5, 9.5, 0.5, 0, 56],
-  [48.8, 16, 1.8, -7, 11, 0.4, 0, 52],
-  [49.6, 17, 2.5, -11, 12, 0.6, 0, 55],
-  [54.0, 19, 3.5, -12, 14.5, 2.0, 0, 55],
-  [58.0, 21, 4.5, -12, 16.5, 5.0, 0, 55],
-  [58.8, 22.5, 3.2, -12, 18, 4.0, 0, 55],
-  [62.0, 25, 2.8, -12, 19.5, 1.5, 0, 55],
-  [66.8, 22.2, 2.6, -14, 21.2, 0.5, 0, 55],
-  [74.1, 27.8, 2.6, -14, 26.8, 0.5, 0, 55],
+  [3.59, -2.0, 3.5, 0.5, -13.5, 3.3, 0, 55],
+  [4.36, -1.0, 4.0, -1.0, -11.0, 3.6, 0, 55],
+  [6.85, 0.5, 4.2, -1.5, -9.5, 3.6, 0.3, 55],
+  [10.6, 2.0, 4.4, -2.0, -7.5, 3.4, 0.5, 55],
+  [11.5, 5, 6.5, -8, -4, 3.0, 1.5, 52],
+  [15.2, 5.5, 6.0, -8, -3, 2.9, 1.0, 52],
+  [19.68, 6.5, 5.5, -7.5, -0.5, 2.7, 0.3, 52],
+  [24.5, 7.5, 5.0, -7, 0.5, 2.5, 0, 52],
+  [25.36, 8.0, 3.2, -8.5, 0.8, 1.6, 0, 55],
+  [30.6, 10.0, 3.0, -8.5, 2.5, 1.1, 0, 55],
+  [33.82, 11.0, 2.8, -8.5, 3.5, 0.8, 0, 55],
+  [37.78, 12.5, 2.6, -8.5, 5.0, 0.5, 0, 55],
+  [38.63, 14.5, 2.3, -8.5, 6, 0.9, 0, 56],
+  [42.32, 15.5, 2.2, -8.5, 7, 1.0, 0, 56],
+  [45.49, 16.5, 2.1, -8.5, 8, 0.8, 0, 56],
+  [49.72, 17.5, 2.1, -8.5, 9.5, 0.5, 0, 56],
+  [52.68, 16, 1.8, -7, 11, 0.4, 0, 52],
+  [53.45, 17, 2.5, -11, 12, 0.6, 0, 55],
+  [57.67, 19, 3.5, -12, 14.5, 2.0, 0, 55],
+  [61.52, 21, 4.5, -12, 16.5, 5.0, 0, 55],
+  [62.29, 22.5, 3.2, -12, 18, 4.0, 0, 55],
+  [65.36, 25, 2.8, -12, 19.5, 1.5, 0, 55],
+  [69.97, 22.2, 2.6, -14, 21.2, 0.5, 0, 55],
+  [77.26, 27.8, 2.6, -14, 26.8, 0.5, 0, 55],
 ];
 function keysAt(keys, t) {
   if (t <= keys[0][0]) return keys[0].slice(1);
@@ -734,7 +900,7 @@ function renderFrame(t) {
     }
   }
   // ---- penanda merah risiko (S6 akhir): ujung sayap + pod mesin ----
-  const riskOn = si === 5 && t >= 60;
+  const riskOn = si === 5 && t >= 63.44;
   ringTip.visible = riskOn; ringNac.visible = riskOn;
   dropTip.visible = riskOn; dropNac.visible = riskOn;
   if (riskOn) {
@@ -758,56 +924,56 @@ function renderFrame(t) {
   const s = SUBS[si];
   if (s) headline(s.headline, s.t0 + 0.2, s.t1, t);
   if (si === 0) {
-    bigCard('MIRING', 'KOK BISA?', 0.3, 2.3, t, '#F4B63F', 140, 380, 150, 72, 20);
-    label(anchor(0, 4.5, 30), 'HIDUNG MIRING', '20° terhadap landasan', 0.5, 2.6, t, 1, 0, { pin: { x: 400, y: 300 } });
+    bigCard('MIRING', 'KOK BISA?', 0.41, 3.18, t, '#F4B63F', 140, 380, 150, 72, 20);
+    label(anchor(0, 4.5, 30), 'HIDUNG MIRING', '20° terhadap landasan', 0.69, 3.59, t, 1, 0, { pin: { x: 400, y: 300 } });
   }
   if (si === 1) {
     // ANGIN SAMPING: jangkar z=-1,5 (bukan -4,5/-3,0) — titik di -3,0
     // jatuh di luar frame kanan (dot tidak terlihat, garis menunjuk
     // keluar). z=-1,5 masih di dalam aliran garis angin.
-    label(new THREE.Vector3(px, py + 1.2, -1.5), 'ANGIN SAMPING', 'bertiup dari kiri pesawat', 3.0, 9.9, t, 1, 0, { pin: { x: 430, y: 350 } });
+    label(new THREE.Vector3(px, py + 1.2, -1.5), 'ANGIN SAMPING', 'bertiup dari kiri pesawat', 3.97, 10.6, t, 1, 0, { pin: { x: 430, y: 350 } });
     // GARIS TENGAH: jangkar 6 unit di belakang pesawat (ke arah horizon)
     // supaya titiknya jatuh di atas band subtitle — jangkar di depan
     // pesawat (px+2) jatuh ke bawah dan kotaknya tertutup band.
-    label(new THREE.Vector3(px - 6, 0.35, 0), 'GARIS TENGAH', 'jalur pendaratan', 3.0, 9.9, t, 1);
-    label(anchor(0, 5.5, 0), 'TERDORONG', 'keluar dari garis tengah', wordAt(1, 11), 9.9, t, -1);
+    label(new THREE.Vector3(px - 6, 0.35, 0), 'GARIS TENGAH', 'jalur pendaratan', 3.97, 10.6, t, 1);
+    label(anchor(0, 5.5, 0), 'TERDORONG', 'keluar dari garis tengah', wordAt(1, 11), 10.6, t, -1);
   }
   if (si === 2) {
     bigCard('CRAB', 'HIDUNG MENGHADAP ANGIN', wordAt(2, 9), 2.8, t, '#F4B63F', 140, 380, 150, 72, 20);
     const deg = Math.round(crab);
-    bigCard(deg + '°', 'SUDUT CRAB', 17.0, 5.3, t, '#F4B63F', 140, 380, 150, 72, 20);
+    bigCard(deg + '°', 'SUDUT CRAB', 18.56, 5.94, t, '#F4B63F', 140, 380, 150, 72, 20);
     const cr = THREE.MathUtils.degToRad(crab);
     // Jangkar 2 unit dari pesawat (bukan 5,5): jangkar jauh jatuh ke luar
     // frame kiri / ke bawah band subtitle — garis penunjuknya menunjuk
     // keluar frame dan titik kuningnya berdarah di tepi (cek subtitle
     // t=12,9 minX=0, t=19,9 minX=47). Titik di sini tetap di garis merah
     // sudut (arah hidung) dekat pesawat.
-    label(new THREE.Vector3(px + 2 * Math.cos(cr), 0.4, pz - 2 * Math.sin(cr)), 'ARAH HIDUNG', 'menghadap angin', 12.0, 22.3, t, 1, 0, { pin: { x: 430, y: 830 } });
-    label(new THREE.Vector3(px + 1, 0.4, pz), 'JALUR', 'tetap di garis tengah', 12.0, 22.3, t, -1, 0, { pin: { x: 60, y: 780 } });
+    label(new THREE.Vector3(px + 2 * Math.cos(cr), 0.4, pz - 2 * Math.sin(cr)), 'ARAH HIDUNG', 'menghadap angin', 12.95, 24.5, t, 1, 0, { pin: { x: 430, y: 830 } });
+    label(new THREE.Vector3(px + 1, 0.4, pz), 'JALUR', 'tetap di garis tengah', 12.95, 24.5, t, -1, 0, { pin: { x: 60, y: 780 } });
   }
   if (si === 3) {
     bigCard('WING-LOW', 'SAYAP ANGIN TURUN', wordAt(3, 13), 4.0, t, '#F4B63F', 140, 420, 150, 72, 20);
-    label(anchor(29, 7.5, -10.2), 'SAYAP ANGIN TURUN', '13° — hidung tetap lurus', wordAt(3, 7), 34.7, t, 1, 90);
-    label(anchor(7.25, 0.5, 2.25), 'RODA ANGIN', 'menyentuh duluan', 32.5, 34.7, t, -1, 0, { pin: { x: 60, y: 700 } });
-    label(anchor(0, 0.5, 26), 'RODA HIDUNG', 'terakhir', 34.0, 34.7, t, 1, 0, { pin: { x: 480, y: 700 } });
+    label(anchor(29, 7.5, -10.2), 'SAYAP ANGIN TURUN', '13° — hidung tetap lurus', wordAt(3, 7), 37.78, t, 1, 90);
+    label(anchor(7.25, 0.5, 2.25), 'RODA ANGIN', 'menyentuh duluan', 35.42, 37.78, t, -1, 0, { pin: { x: 60, y: 700 } });
+    label(anchor(0, 0.5, 26), 'RODA HIDUNG', 'terakhir', 37.03, 37.78, t, 1, 0, { pin: { x: 480, y: 700 } });
   }
   if (si === 4) {
     bigCard('DECRAB', 'HIDUNG LURUS SEBELUM SENTUH', wordAt(4, 12), 4.5, t, '#F4B63F', 140, 460, 150, 72, 20);
-    label(anchor(0, 6.5, -24), 'RUDDER', 'memutar hidung lurus', wordAt(4, 6), 48.8, t, 1, 0, { pin: { x: 480, y: 430 } });
-    ctaIcons(wordAt(4, 27), 48.8, t);
+    label(anchor(0, 6.5, -24), 'RUDDER', 'memutar hidung lurus', wordAt(4, 6), 52.68, t, 1, 0, { pin: { x: 480, y: 430 } });
+    ctaIcons(wordAt(4, 27), 52.68, t);
   }
   if (si === 5) {
     bigCard('33–38 KNOT', 'BATAS ANGIN SAMPING', wordAt(5, 7), 5.0, t, '#F4B63F', 140, 480, 150, 64, 20);
-    if (t >= 50 && t < 58) label(anchor(0, 5.5, 0), 'GO-AROUND', 'putar balik, jangan dipaksa', wordAt(5, 20), 58.0, t, 1);
-    if (t >= 60) {
-      label(anchor(7.25, 0.5, 2.25), 'BEBAN SAMPING', 'roda kena beban dari samping', wordAt(5, 32), 66.8, t, -1, 0, { pin: { x: 60, y: 780 } });
-      label(anchor(29, 7.5, -10.2), 'UJUNG SAYAP', 'bisa menyentuh landasan', wordAt(5, 36), 66.8, t, 1, 0, { pin: { x: 480, y: 800 } });
-      label(anchor(10, 2.7, 8), 'POD MESIN', 'bisa menyentuh landasan', wordAt(5, 38), 66.8, t, 1, 0, { pin: { x: 60, y: 860 } });
+    if (t >= 53.83 && t < 62.16) label(anchor(0, 5.5, 0), 'GO-AROUND', 'putar balik, jangan dipaksa', wordAt(5, 20), 62.16, t, 1);
+    if (t >= 63.44) {
+      label(anchor(7.25, 0.5, 2.25), 'BEBAN SAMPING', 'roda kena beban dari samping', wordAt(5, 32), 69.97, t, -1, 0, { pin: { x: 60, y: 780 } });
+      label(anchor(29, 7.5, -10.2), 'UJUNG SAYAP', 'bisa menyentuh landasan', wordAt(5, 36), 69.97, t, 1, 0, { pin: { x: 480, y: 800 } });
+      label(anchor(10, 2.7, 8), 'POD MESIN', 'bisa menyentuh landasan', wordAt(5, 38), 69.97, t, 1, 0, { pin: { x: 60, y: 860 } });
     }
   }
   if (si === 6) {
-    label(anchor(0, 5, 0), 'SUDAH LURUS', 'meluncur di garis tengah', 67.5, 74.1, t, 1, 0, { pin: { x: 60, y: 780 } });
-    closingText('VIDEO APA SELANJUTNYA?', 'Tulis di komentar', wordAt(6, 7), 74.1, t);
+    label(anchor(0, 5, 0), 'SUDAH LURUS', 'meluncur di garis tengah', 70.67, 77.26, t, 1, 0, { pin: { x: 60, y: 780 } });
+    closingText('VIDEO APA SELANJUTNYA?', 'Tulis di komentar', wordAt(6, 7), 77.26, t);
   }
   captions(t);
 }
@@ -832,12 +998,12 @@ window.DUR = DUR;
       audio=document.getElementById('nar'),
       glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
       recC=document.getElementById('rec'), rctx=recC.getContext('2d');
-  var DUR=74.1, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  var DUR=77.26, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
   try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
     var s=parseInt(q.get('scene'),10); if(s>=1&&s<=7) PARAM_SCENE=s-1;
     var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
-  var SCENE_END=[2.6,9.9,22.3,34.7,48.8,66.8,74.1];
-  var SCENE_START=[0,2.6,9.9,22.3,34.7,48.8,66.8];
+  var SCENE_END=[3.59,10.6,24.5,37.78,52.68,69.97,77.26];
+  var SCENE_START=[0,3.59,10.6,24.5,37.78,52.68,69.97];
   var SCENES=[
     {title:'Hook — mendarat miring', sent:'Pesawat ini mendarat miring. Kok bisa?'},
     {title:'Angin dari samping', sent:'Angin tidak selalu bertiup searah landasan. Kalau datang dari samping, angin mendorong pesawat keluar dari garis tengah.'},
@@ -942,7 +1108,7 @@ window.DUR = DUR;
   function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
 
   // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
-  // Narasi 74,1 dtk: setelah audio habis, t jalan dari jam dinding.
+  // Narasi 77,26 dtk: setelah audio habis, t jalan dari jam dinding.
   // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
   // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
   // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
