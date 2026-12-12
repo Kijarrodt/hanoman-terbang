@@ -348,43 +348,128 @@ async function loadPlane() {
     for (const mt of mats) mt.side = THREE.DoubleSide;
   }
 
-  // Roda pendarat model apron harus hilang di udara: gear menyatu di mesh
-  // besar, jadi buang segitiga di zona gear (di bawah dasar badan, dekat
-  // garis tengah). Mesin di |x|~10 m tidak tersentuh.
+  // Roda pendarat: hapus HANYA komponen gear yang terpisah (roda, hub,
+  // strut, brace, pintu gear) berdasarkan bounding box komponen hasil
+  // pengelasan posisi. Badan, belly fairing, sayap, mesin, ekor, antena,
+  // dan beacon tidak disentuh sama sekali — model tetap utuh.
   window.__gearRemoved = 0;
+  window.__gearComponents = 0;
+  window.__fanTriangles = 0;
+  const fanVerts = []; // {pos, nor, index, side, ox, oy, onx, ony}
   for (const o of meshes) {
     const g = o.geometry;
     const pos = g.attributes.position;
-    const isGear = (a, b, c) => {
-      const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
-      const cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3;
-      const cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
-      return (cy < 2.5 && Math.abs(cx) < 5.9) ||
-        (cy < 3.3 && Math.abs(cx) > 1.1 && Math.abs(cx) < 4.6 && cz > -9 && cz < 9) ||
-        (cy < 3.3 && Math.abs(cx) < 1.2 && cz > 17);
-    };
-    if (g.index) {
-      const idx = g.index.array, keep = [];
-      for (let i = 0; i < idx.length; i += 3) {
-        if (isGear(idx[i], idx[i + 1], idx[i + 2])) { window.__gearRemoved++; continue; }
-        keep.push(idx[i], idx[i + 1], idx[i + 2]);
+    const nor = g.attributes.normal;
+    const idx = g.index ? g.index.array : null;
+    const triCount = idx ? idx.length / 3 : pos.count / 3;
+    const vi = (t, k) => idx ? idx[t * 3 + k] : t * 3 + k;
+    // Union-find segitiga; vertex duplikat di posisi sama dilas dulu supaya
+    // komponen asli (roda/fan/strut) terbaca sebagai satu pulau.
+    const parent = new Int32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) parent[i] = i;
+    const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    const union = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[b] = a; };
+    const weld = new Map();
+    for (let i = 0; i < pos.count; i++) {
+      const key = Math.round(pos.getX(i) * 200) + ',' + Math.round(pos.getY(i) * 200) + ',' + Math.round(pos.getZ(i) * 200);
+      if (weld.has(key)) union(i, weld.get(key)); else weld.set(key, i);
+    }
+    for (let t = 0; t < triCount; t++) { union(vi(t, 0), vi(t, 1)); union(vi(t, 0), vi(t, 2)); }
+    const comps = new Map();
+    for (let t = 0; t < triCount; t++) {
+      const r = find(vi(t, 0));
+      let c = comps.get(r);
+      if (!c) { c = { tris: [], min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9], sum: [0, 0, 0] }; comps.set(r, c); }
+      c.tris.push(t);
+      for (let k = 0; k < 3; k++) {
+        const v = vi(t, k);
+        const xyz = [pos.getX(v), pos.getY(v), pos.getZ(v)];
+        for (let a = 0; a < 3; a++) {
+          c.min[a] = Math.min(c.min[a], xyz[a]);
+          c.max[a] = Math.max(c.max[a], xyz[a]);
+          c.sum[a] += xyz[a];
+        }
       }
-      g.setIndex(keep);
-    } else {
-      const keepTris = [];
-      for (let i = 0; i < pos.count; i += 3) { if (!isGear(i, i + 1, i + 2)) keepTris.push(i); else window.__gearRemoved++; }
-      for (const name of Object.keys(g.attributes)) {
-        const at = g.attributes[name], sz = at.itemSize;
-        const arr = new Float32Array(keepTris.length * 3 * sz);
-        keepTris.forEach((vi, ti) => {
-          for (let k = 0; k < 3; k++)
-            for (let c = 0; c < sz; c++)
-              arr[(ti * 3 + k) * sz + c] = at.array[(vi + k) * sz + c];
-        });
-        g.setAttribute(name, new THREE.BufferAttribute(arr, sz));
+    }
+    const matName = (Array.isArray(o.material) ? o.material[0] : o.material).name;
+    const removeTris = new Set();
+    for (const c of comps.values()) {
+      const cent = c.sum.map(v => v / (c.tris.length * 3));
+      const [minX, minY, minZ] = c.min, [maxX, maxY, maxZ] = c.max;
+      // Gear utama: roda/hub/strut/brace/pintu di bawah sayap tengah.
+      const mainGear = matName === 'PaletteMaterial001' &&
+        maxY <= 3.75 && minZ >= -1.7 && maxZ <= 2.1 &&
+        Math.abs(cent[0]) >= 2.7 && Math.abs(cent[0]) <= 6.1;
+      // Gear hidung: roda/strut/pintu kecil di bawah hidung.
+      const noseGear = (matName === 'PaletteMaterial001' || matName === 'PaletteMaterial003') &&
+        maxY <= 2.25 && minZ >= 24.7 && maxZ <= 27.8 && Math.abs(cent[0]) <= 0.8;
+      if (mainGear || noseGear) {
+        window.__gearComponents++;
+        window.__gearRemoved += c.tris.length;
+        for (const t of c.tris) removeTris.add(t);
+        continue;
+      }
+      // Fan mesin ASLI: bilah + spinner + cakram fan di intake kedua mesin.
+      const fan = matName === 'PaletteMaterial001' &&
+        minZ >= 9.35 && maxZ <= 10.35 &&
+        Math.abs(Math.abs(cent[0]) - 9.91) < 0.1 && Math.abs(cent[1] - 2.71) < 0.05;
+      if (fan) {
+        window.__fanTriangles += c.tris.length;
+        const side = cent[0] > 0 ? 1 : -1;
+        const seen = new Set();
+        for (const t of c.tris) for (let k = 0; k < 3; k++) {
+          const v = vi(t, k);
+          if (seen.has(v)) continue;
+          seen.add(v);
+          fanVerts.push({
+            pos, nor, index: v, side,
+            ox: pos.getX(v), oy: pos.getY(v),
+            onx: nor ? nor.getX(v) : 0, ony: nor ? nor.getY(v) : 0,
+          });
+        }
+      }
+    }
+    if (removeTris.size) {
+      if (idx) {
+        const keep = [];
+        for (let t = 0; t < triCount; t++) {
+          if (removeTris.has(t)) continue;
+          keep.push(idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]);
+        }
+        g.setIndex(keep);
+      } else {
+        const keepTris = [];
+        for (let t = 0; t < triCount; t++) if (!removeTris.has(t)) keepTris.push(t);
+        for (const name of Object.keys(g.attributes)) {
+          const at = g.attributes[name], sz = at.itemSize;
+          const arr = new Float32Array(keepTris.length * 3 * sz);
+          keepTris.forEach((ti0, ti) => {
+            for (let k = 0; k < 3; k++)
+              for (let cc = 0; cc < sz; cc++)
+                arr[(ti * 3 + k) * sz + cc] = at.array[(ti0 * 3 + k) * sz + cc];
+          });
+          g.setAttribute(name, new THREE.BufferAttribute(arr, sz));
+        }
       }
     }
   }
+  // Putar fan asli mengelilingi sumbu mesin (deterministik dari t).
+  window.__spinFans = (t) => {
+    const ang = t * 26.0, ca = Math.cos(ang), sa = Math.sin(ang);
+    const touched = new Set();
+    for (const f of fanVerts) {
+      const cx = f.side * 9.91, cy = 2.71;
+      const dx = f.ox - cx, dy = f.oy - cy;
+      f.pos.setX(f.index, cx + dx * ca - dy * sa);
+      f.pos.setY(f.index, cy + dx * sa + dy * ca);
+      if (f.nor) {
+        f.nor.setX(f.index, f.onx * ca - f.ony * sa);
+        f.nor.setY(f.index, f.onx * sa + f.ony * ca);
+      }
+      touched.add(f.pos); if (f.nor) touched.add(f.nor);
+    }
+    for (const at of touched) at.needsUpdate = true;
+  };
   const box3 = new THREE.Box3().setFromObject(planeInner);
   window.__planeSize = box3.getSize(new THREE.Vector3()).toArray();
   window.__planeLoaded = true;
@@ -398,6 +483,47 @@ const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8),
   new THREE.MeshStandardMaterial({ color: 0x550000, emissive: 0xff2211, emissiveIntensity: 0.2 }));
 beacon.position.set(0, 0.68, 0.6);
 planeGroup.add(beacon);
+
+// Mesin hidup: cakram blur fan berputar di intake + shimmer dorongan
+// samar di belakang kedua mesin. Fan aslinya sendiri diputar di
+// __spinFans (geometri model), blur ini hanya kesan putaran cepat.
+const engineFx = { blur: [], shimmerMats: [] };
+{
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 256, 256);
+  const R = rng(99);
+  for (let i = 0; i < 90; i++) {
+    const a0 = R() * Math.PI * 2, sweep = 0.5 + R() * 1.1;
+    const r = 34 + R() * 88;
+    g.strokeStyle = 'rgba(210,225,240,' + (0.05 + R() * 0.16).toFixed(3) + ')';
+    g.lineWidth = 2 + R() * 7;
+    g.beginPath(); g.arc(128, 128, r, a0, a0 + sweep); g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  for (const side of [1, -1]) {
+    const blur = new THREE.Mesh(
+      new THREE.RingGeometry(0.085, 0.315, 48),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+    blur.position.set(side * 2.18, -0.624, 2.17);
+    planeGroup.add(blur); engineFx.blur.push(blur);
+    const shimmerMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uT: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 vUv; uniform float uT;
+        void main(){
+          float flow = 0.5 + 0.5 * sin((vUv.y * 14.0 - uT * 7.0) + sin(vUv.x * 25.132) * 1.5);
+          float a = (1.0 - vUv.y) * (0.04 + 0.11 * flow) * smoothstep(0.0, 0.18, vUv.y);
+          gl_FragColor = vec4(0.82, 0.90, 0.98, a);
+        }`,
+    });
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.16, 1.9, 24, 1, true), shimmerMat);
+    cone.rotation.x = -Math.PI / 2; // sumbu silinder -> -Z (ke belakang)
+    cone.position.set(side * 2.18, -0.61, -0.02);
+    planeGroup.add(cone); engineFx.shimmerMats.push(shimmerMat);
+  }
+}
 
 // ---- Gerak pesawat: berputar holding, analitik dari t (deterministik) ----
 const ORBIT_R = 15, OMEGA = 0.16, THETA0 = 0.6;
@@ -423,7 +549,7 @@ function localToWorldAt(local, t) {
   return local.clone().applyMatrix4(_dummy.matrix);
 }
 // Nozzle jettison dekat ujung sayap, tepi belakang (lokal pesawat).
-const NOZZLE = (side) => new THREE.Vector3(side * 6.05, 0.72, -1.85);
+const NOZZLE = (side) => new THREE.Vector3(side * 6.28, 0.38, -2.05);
 
 // ---- Semprotan avtur: partikel kabut halus (deterministik dari t) ----
 const SPRAY_START = wordAt(3, 7);   // kata "menyemprotkan" (S4)
@@ -441,7 +567,7 @@ function weightAt(t) {
   if (t > SPRAY_END) return 193;
   return lerp(254, 193, smoothstep(SPRAY_START, SPRAY_END, t));
 }
-const P_COUNT = 2000, P_LIFE = 3.6;
+const P_COUNT = 2600, P_LIFE = 4.2;
 const pGeo = new THREE.BufferGeometry();
 const pPos = new Float32Array(P_COUNT * 3);
 const pSize = new Float32Array(P_COUNT);
@@ -472,6 +598,62 @@ const pMat = new THREE.ShaderMaterial({
 const spray = new THREE.Points(pGeo, pMat);
 spray.frustumCulled = false;
 scene.add(spray);
+// Pita aliran tipis: inti semprotan yang mengalir ke belakang dari nozzle,
+// melebar dan memudar. Partikel di atasnya menjadi kabut halusnya.
+const RIB_N = 29;
+const ribbons = [];
+for (const side of [1, -1]) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RIB_N * 2 * 3), 3));
+  g.setAttribute('aAlpha', new THREE.BufferAttribute(new Float32Array(RIB_N * 2), 1));
+  const idx = [];
+  for (let i = 0; i < RIB_N - 1; i++) {
+    const a = i * 2;
+    idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  g.setIndex(idx);
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'attribute float aAlpha; varying float vA; void main(){ vA = aAlpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(0.94, 0.98, 1.0, vA); }',
+  });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  ribbons.push({ side, geo: g });
+}
+function updateRibbons(t) {
+  for (const rb of ribbons) {
+    const posA = rb.geo.attributes.position, alA = rb.geo.attributes.aAlpha;
+    for (let i = 0; i < RIB_N; i++) {
+      const age = (i / (RIB_N - 1)) * P_LIFE;
+      const te = t - age;
+      const on = sprayOn(te);
+      const emit = localToWorldAt(NOZZLE(rb.side), te);
+      const st = planeStateAt(te);
+      const tau = 0.8;
+      const fwd = ORBIT_R * OMEGA * tau * (1 - Math.exp(-age / tau));
+      const leftX = Math.cos(st.yaw), leftZ = -Math.sin(st.yaw);
+      const out = rb.side * 0.05 * age;
+      const cx = emit.x + st.heading.x * fwd + leftX * out;
+      const cy = emit.y - (0.05 * age + 0.012 * age * age);
+      const cz = emit.z + st.heading.z * fwd + leftZ * out;
+      // Lebar pita tegak lurus arah pandang supaya selalu terbaca sebagai aliran.
+      const vx = camera.position.x - cx, vy = camera.position.y - cy, vz = camera.position.z - cz;
+      let wx = st.heading.y * vz - st.heading.z * vy;
+      let wy = st.heading.z * vx - st.heading.x * vz;
+      let wz = st.heading.x * vy - st.heading.y * vx;
+      const wl = Math.hypot(wx, wy, wz) || 1;
+      const half = (0.025 + age * 0.075) / wl;
+      wx *= half; wy *= half; wz *= half;
+      posA.setXYZ(i * 2, cx - wx, cy - wy, cz - wz);
+      posA.setXYZ(i * 2 + 1, cx + wx, cy + wy, cz + wz);
+      const a = 0.20 * on * smoothstep(0, 0.1, age) * (1 - smoothstep(2.0, P_LIFE, age));
+      alA.setX(i * 2, a); alA.setX(i * 2 + 1, a);
+    }
+    posA.needsUpdate = true; alA.needsUpdate = true;
+  }
+}
 const pSeed = [];
 {
   const R = rng(4242);
@@ -495,15 +677,17 @@ function updateSpray(t) {
     // Bahan bakar keluar sekecepatan pesawat lalu tertahan udara:
     // maju sebentar, lalu menggantung, menyebar, turun perlahan, memudar
     // jauh di atas tanah (tidak pernah sampai tanah).
-    const tau = 1.05;
+    const tau = 0.8;
     const fwd = ORBIT_R * OMEGA * tau * (1 - Math.exp(-age / tau));
-    const spread = 0.035 * age + 0.06 * Math.pow(age, 1.5);
-    const px = emit.x + st.heading.x * fwd + s.sx * spread;
-    const py = emit.y - (0.14 * age + 0.045 * age * age) + s.sy * spread * 0.55;
-    const pz = emit.z + st.heading.z * fwd + s.sz * spread;
+    const spread = 0.015 * age + 0.035 * Math.pow(age, 1.6);
+    const leftX = Math.cos(st.yaw), leftZ = -Math.sin(st.yaw);
+    const out = s.side * 0.05 * age; // melebar tipis menjauhi badan
+    const px = emit.x + st.heading.x * fwd + leftX * (out + s.sx * spread);
+    const py = emit.y - (0.05 * age + 0.012 * age * age) + s.sy * spread * 0.45;
+    const pz = emit.z + st.heading.z * fwd + leftZ * (out + s.sx * spread) + s.sz * spread * 0.4;
     pPos[i * 3] = px; pPos[i * 3 + 1] = py; pPos[i * 3 + 2] = pz;
-    pSize[i] = (1.15 + age * 1.55) * s.sp;
-    pAlpha[i] = 0.42 * on * smoothstep(0, 0.15, age) * (1 - smoothstep(1.9, P_LIFE, age));
+    pSize[i] = (0.18 + age * 0.22) * s.sp;
+    pAlpha[i] = 0.11 * on * smoothstep(0, 0.45, age) * (1 - smoothstep(2.2, P_LIFE, age));
   }
   pGeo.attributes.position.needsUpdate = true;
   pGeo.attributes.aSize.needsUpdate = true;
@@ -528,7 +712,7 @@ function headline(lines, t0, t1, t) {
   ov.fillText(lines[0], 44, 47);
   ov.restore();
 }
-function bigCard(main, sub, t0, dur, t, color = '#F4B63F', y = 140, w = 460, h = 150, fontMain = 66, fontSub = 20) {
+function bigCard(main, sub, t0, dur, t, color = '#F4B63F', y = 92, w = 460, h = 112, fontMain = 54, fontSub = 18) {
   if (t < t0 || t > t0 + dur) return;
   const a = Math.min(1, (t - t0) * 3, (t0 + dur - t) * 1.2);
   ov.save(); ov.globalAlpha = a;
@@ -624,12 +808,12 @@ function closingText(main, sub, t0, t1, t) {
   const a = clamp((t - t0) * 8, 0, 1); // fade-in singkat lalu SOLID
   ov.save(); ov.globalAlpha = a; ov.textAlign = 'center';
   ov.fillStyle = 'rgba(16,20,26,0.95)';
-  ov.beginPath(); ov.roundRect(30, 380, W - 60, 190, 18); ov.fill();
+  ov.beginPath(); ov.roundRect(30, 96, W - 60, 170, 18); ov.fill();
   ov.strokeStyle = '#F4B63F'; ov.lineWidth = 3; ov.stroke();
   ov.fillStyle = '#F4B63F'; ov.font = 'bold 46px ' + FONT;
-  ov.fillText(main, W / 2, 455);
+  ov.fillText(main, W / 2, 172);
   ov.fillStyle = '#FFF'; ov.font = 'bold 24px ' + FONT;
-  ov.fillText(sub, W / 2, 520);
+  ov.fillText(sub, W / 2, 232);
   ov.restore();
 }
 function ctaIcons(t0, t1, t, cy = 220) {
@@ -649,21 +833,21 @@ function ctaIcons(t0, t1, t, cy = 220) {
   ov.restore();
 }
 // Pengukur berat pesawat: bar 180-260 ton, batas aman mendarat 193.
-function weightGauge(weight, t0, t1, t, y = 318) {
+function weightGauge(weight, t0, t1, t, y = 918) {
   if (t < t0 || t > t1) return;
   const a = Math.min(1, (t - t0) * 3, (t1 - t) * 1.5);
   ov.save(); ov.globalAlpha = a;
-  const w = 540, h = 112, x = (W - w) / 2;
+  const w = 520, h = 86, x = (W - w) / 2;
   ov.fillStyle = 'rgba(16,20,26,0.92)';
   ov.beginPath(); ov.roundRect(x, y, w, h, 14); ov.fill();
   const safe = weight <= 193.5;
   ov.strokeStyle = safe ? '#3ddc5a' : 'rgba(244,182,63,0.9)'; ov.lineWidth = 2; ov.stroke();
   ov.textBaseline = 'middle';
   ov.fillStyle = '#FFF'; ov.font = 'bold 19px ' + FONT; ov.textAlign = 'left';
-  ov.fillText('BERAT PESAWAT', x + 18, y + 26);
+  ov.fillText('BERAT PESAWAT', x + 18, y + 21);
   ov.fillStyle = safe ? '#3ddc5a' : '#FF5A3C'; ov.font = 'bold 30px ' + FONT; ov.textAlign = 'right';
-  ov.fillText(Math.round(weight) + ' TON', x + w - 18, y + 26);
-  const bx = x + 18, bw = w - 36, by = y + 48, bh = 24;
+  ov.fillText(Math.round(weight) + ' TON', x + w - 18, y + 21);
+  const bx = x + 18, bw = w - 36, by = y + 38, bh = 18;
   const frac = (v) => clamp((v - 165) / 105, 0, 1);
   ov.fillStyle = 'rgba(255,255,255,0.16)';
   ov.beginPath(); ov.roundRect(bx, by, bw, bh, 6); ov.fill();
@@ -676,7 +860,7 @@ function weightGauge(weight, t0, t1, t, y = 318) {
   ov.beginPath(); ov.moveTo(lx, by - 5); ov.lineTo(lx, by + bh + 5); ov.stroke();
   ov.font = 'bold 16px ' + FONT; ov.textAlign = 'left';
   ov.fillStyle = safe ? '#3ddc5a' : '#FFC400';
-  ov.fillText(safe ? 'AMAN MENDARAT' : 'BATAS MENDARAT 193 TON', bx, y + 94);
+  ov.fillText(safe ? 'AMAN MENDARAT' : 'BATAS MENDARAT 193 TON', bx, y + 70);
   ov.restore();
 }
 
@@ -687,9 +871,9 @@ const CAM_KEYS = [
   [4.64, 15.5, 3.2, 16.5, 0, -0.2, -2, 52],
   [7.94, 29, 2.6, 5, 0, 0.2, 0, 50],            // S2: samping kiri, menanjak
   [19.15, 28, 3.6, 2, 0, 0.2, 0, 50],
-  [22.45, 17, 6.5, -15, 0, -0.5, 0, 52],          // S3: 3/4 belakang atas, holding
-  [25.5, 14.5, 5.0, -13.5, 0, -0.5, 0, 52],       // S3: dorongan kamera pelan (gerak di detik sepi antar-reveal)
-  [31.63, 16, 6, -16, 0, -0.5, 0, 52],
+  [22.45, 17, 6.5, -15, -1.2, -0.5, 0, 52],          // S3: 3/4 belakang atas, holding
+  [25.5, 14.5, 5.0, -13.5, -1.2, -0.5, 0, 52],       // S3: dorongan kamera pelan (gerak di detik sepi antar-reveal)
+  [31.63, 16, 6, -16, -1.2, -0.5, 0, 52],
   [34.37, 15.5, 4.2, -18.5, 0.5, -0.3, -2, 50],   // S4: belakang-kiri rapat, nozzle + semprotan
   [41.14, 15, 4.0, -19, 0.5, -0.3, -2, 50],
   [44.41, 9.5, 12.5, -19, 0, -3.2, -3, 54],       // S5: tinggi, kabut memudar di atas tanah
@@ -732,7 +916,9 @@ function renderFrame(t) {
     c.position.x = c.userData.bx + 1.6 * Math.sin(t * 0.05 + c.userData.ph);
     c.position.z = c.userData.bz + 1.2 * Math.cos(t * 0.04 + c.userData.ph);
   }
-  updateSpray(t);
+  if (window.__spinFans) window.__spinFans(t);
+  for (const b of engineFx.blur) b.rotation.z = -t * 7.0;
+  for (const m of engineFx.shimmerMats) m.uniforms.uT.value = t;
   // kamera mengikuti pesawat (offset lokal diputar yaw saja, horizon stabil)
   const [ox, oy, oz, tx, ty, tz, fov] = keysAt(CAM_KEYS, t);
   const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw);
@@ -740,18 +926,20 @@ function renderFrame(t) {
   camera.position.copy(st.pos).add(rotY(new THREE.Vector3(ox, oy, oz)));
   const target = st.pos.clone().add(rotY(new THREE.Vector3(tx, ty, tz)));
   camera.lookAt(target);
-  camera.fov = fov; camera.updateProjectionMatrix();
+  camera.fov = fov + 12; camera.updateProjectionMatrix();
+  updateSpray(t);
+  updateRibbons(t);
   renderer.render(scene, camera);
   // ---- overlay ----
   ov.clearRect(0, 0, W, H);
   const s = SUBS[si];
   if (s) headline(s.headline, s.t0 + 0.2, s.t1, t);
   const nozzleL = localToWorldAt(NOZZLE(1), t);
-  const mistAnchor = localToWorldAt(new THREE.Vector3(2.5, -0.8, -7), t);
+  const mistAnchor = localToWorldAt(new THREE.Vector3(7.8, -1.6, -10.0), t);
   const weight = weightAt(t);
   if (si === 0) {
-    bigCard('BUANG BAHAN BAKAR', 'KOK BISA?', 0.35, 4.09, t, '#F4B63F', 140, 540, 150, 52, 22);
-    label(nozzleL, 'NOZZLE UJUNG SAYAP', 'avtur menyemprot keluar', wordAt(0, 3), 4.64, t, 1, 0, { pin: { x: 400, y: 800 } });
+    bigCard('BUANG BAHAN BAKAR', 'KOK BISA?', 0.35, 4.09, t, '#F4B63F', 92, 500, 112, 44, 20);
+    label(nozzleL, 'NOZZLE UJUNG SAYAP', 'avtur menyemprot keluar', wordAt(0, 3), 4.64, t, 1, 0, { pin: { x: 390, y: 790 } });
   }
   if (si === 1) {
     bigCard('254 TON', 'BOLEH LEPAS LANDAS', wordAt(1, 11), wordAt(1, 17) - wordAt(1, 11) + 0.6, t);
@@ -759,22 +947,21 @@ function renderFrame(t) {
     weightGauge(weight, wordAt(1, 17), 19.15, t);
   }
   if (si === 2) {
-    bigCard('61 TON', 'SELISIHNYA — HARUS HILANG', wordAt(2, 13), 31.63 - wordAt(2, 13) + 0.4, t, '#FF5A3C', 140, 520);
+    bigCard('61 TON', 'SELISIHNYA — HARUS HILANG', wordAt(2, 13), 31.63 - wordAt(2, 13) + 0.4, t, '#FF5A3C', 92, 500);
     weightGauge(weight, 19.15, 31.63, t);
   }
   if (si === 3) {
-    label(nozzleL, 'NOZZLE DI UJUNG SAYAP', 'jauh dari mesin', wordAt(3, 10), 41.14, t, 1, 0, { pin: { x: 380, y: 780 } });
+    label(nozzleL, 'NOZZLE DI UJUNG SAYAP', 'jauh dari mesin', wordAt(3, 10), 41.14, t, 1, 0, { pin: { x: 380, y: 800 } });
     bigCard('±2 TON', 'PER MENIT', wordAt(3, 17), 41.14 - wordAt(3, 17) + 0.3, t);
     weightGauge(weight, 31.63, 41.14, t);
   }
   if (si === 4) {
-    bigCard('6.000 KAKI', 'KABUT MENGUAP DI UDARA', wordAt(4, 9), wordAt(4, 23) - wordAt(4, 9) + 0.5, t, '#4db2ff', 140, 520);
-    label(mistAnchor, 'KABUT HALUS', 'tidak menghujani tanah', wordAt(4, 15), 56.02, t, -1, 0, { pin: { x: 50, y: 820 } });
+    bigCard('6.000 KAKI', 'KABUT MENGUAP DI UDARA', wordAt(4, 9), wordAt(4, 23) - wordAt(4, 9) + 0.5, t, '#4db2ff', 92, 500);
     weightGauge(weight, 41.14, 56.02, t);
-    ctaIcons(wordAt(4, 29), 56.02, t, 300);
+    ctaIcons(wordAt(4, 29), 56.02, t, 800);
   }
   if (si === 5) {
-    bigCard('±1 JAM', 'BERPUTAR MEMBUANG BAHAN BAKAR', wordAt(5, 7), 65.33 - wordAt(5, 7) + 0.3, t, '#F4B63F', 140, 560, 150, 66, 19);
+    bigCard('±1 JAM', 'BERPUTAR MEMBUANG BAHAN BAKAR', wordAt(5, 7), 65.33 - wordAt(5, 7) + 0.3, t, '#F4B63F', 92, 540, 112, 54, 18);
     weightGauge(weight, 56.02, 65.33, t);
   }
   if (si === 6) {
