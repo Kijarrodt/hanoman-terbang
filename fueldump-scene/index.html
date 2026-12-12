@@ -1,0 +1,1085 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Buang Bahan Bakar — Penonton Adegan</title>
+<script src="./tools/vendor/addons/libs/meshopt_decoder.js"></script>
+<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js","three/addons/":"./tools/vendor/addons/"}}</script>
+<style>
+/* --- PENONTON ADEGAN (8 Des 2026) --- */
+html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
+#info{padding:12px 14px;background:#141a22;border-bottom:1px solid #2a3340}
+#infoScene{font-size:20px;font-weight:800;color:#ffd60a}
+#infoSentence{font-size:15px;line-height:1.5;margin-top:6px;min-height:44px}
+#infoTime{font-size:14px;color:#9fb0c3;margin-top:4px}
+#stage{position:relative;width:min(100vw,56.25vh);max-width:480px;aspect-ratio:9/16;margin:8px auto;background:#000}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+#panel{max-width:720px;margin:0 auto;padding:10px 12px 28px}
+#sceneGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sceneBtn{text-align:left;background:#1a222d;color:#fff;border:2px solid #2a3340;border-radius:12px;padding:10px 12px;font:14px/1.45 monospace;cursor:pointer}
+.sceneBtn b{display:block;font-size:15px;color:#ffd60a}
+.sceneBtn .tm{color:#9fb0c3;font-size:12px}
+.sceneBtn .sent{display:block;margin-top:4px;font-size:12px;color:#dbe4ee;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sceneBtn.active{border-color:#f26b1d;background:#2a2118}
+#controls{display:flex;gap:10px;margin-top:12px}
+#playAllBtn{flex:1;font-size:18px;font-weight:800;padding:16px 10px;background:#1e8e3e;color:#fff;border:0;border-radius:12px}
+#recBtn{font-size:20px;font-weight:800;padding:16px 22px;background:#d21f1f;color:#fff;border:0;border-radius:12px}
+#recBtn:disabled{opacity:.5}
+#status{font-size:14px;margin-top:12px;min-height:20px}
+#dlBtn{display:inline-block;margin-top:10px;font-size:18px;font-weight:700;padding:14px 26px;background:#1e8e3e;color:#fff;border-radius:12px;text-decoration:none}
+body.recording #info,body.recording #panel{display:none}
+body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
+</style>
+</head><body>
+<div id="info"><div id="infoScene">Buang Bahan Bakar — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 75 dtk</div></div>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
+<div id="panel">
+<div id="sceneGrid"></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (75 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="status"></div>
+<a id="dlBtn" style="display:none" download="fueldump-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ===== KITA BEDAH — BUANG BAHAN BAKAR DI UDARA (FUEL DUMP) =====
+// Slot SIANG Minggu 13 Des 2026 pk 12.00 WIB, profil Kiki Rizki.
+// Naskah: ~/workspace/konten-fb/draf-minggu-13-des-fueldump.md (172 kata,
+// 7 adegan). Hook: "Pesawat ini sengaja membuang bahan bakarnya di
+// udara. Kok bisa?"
+// Model pesawat: Boeing 787-9 G-ZBKC GLB ASLI (airmuseums.co.uk, lisensi
+// tidak dinyatakan, disetujui Kartika) dimuat langsung, skala 0,22
+// (panjang 62,8 m -> 13,8 unit; hidung +Z, sisi kiri +X).
+// Satu diorama langit: pesawat berputar holding di atas daratan jauh
+// di bawah, satu jalur kamera terus-menerus, tanpa hard cut. SIANG.
+// Semprotan avtur = partikel kabut halus dari nozzle kedua ujung sayap,
+// menyebar + memudar jauh sebelum tanah (twist S5).
+// TIMING KATA TAHAP 2 = TIMESTAMP WHISPER persis dari narasi final
+// narasi-fueldump-v1.mp3 (75,39 dtk; Kore take2 + edit tempo per adegan,
+// semua adegan 145-149 kata/mnt). Kuning subtitle TEPAT SATU kata yang
+// diucapkan (aturan Kartika 12 Des).
+// Batas adegan: S1 [0-4,64]; S2 [4,64-19,15]; S3 [19,15-31,63];
+// S4 [31,63-41,14]; S5 [41,14-56,02]; S6 [56,02-65,33]; S7 [65,33-75,4].
+// FAKTA: 787-9 MTOW 254.011 kg vs MLW 192.776 kg (EASA TCDS), selisih
+// +-61 ton; laju buang +-2 ton/mnt (widebody 1-2,5 ton/mnt); 5.000-6.000
+// kaki cukup agar sebagian besar menguap sebelum tanah (SKYbrary);
+// BA35 787-8 Heathrow-Chennai 15 Jun 2025 berputar +-1 jam membuang
+// bahan bakar lalu mendarat kembali di Heathrow (Simple Flying).
+
+// ---- Naskah (kata per adegan, sesuai draf) ----
+const SCENE_WORDS = [
+  { t0: 0.0, t1: 4.64, words: 'Pesawat ini sengaja membuang bahan bakarnya di udara. Kok bisa?'.split(' ') },
+  { t0: 4.64, t1: 19.15, words: 'Untuk terbang jauh, Boeing tujuh delapan tujuh boleh lepas landas seberat dua ratus lima puluh empat ton. Tapi mendaratnya maksimal hanya seratus sembilan puluh tiga ton, supaya badan dan rodanya tidak kelebihan beban.'.split(' ') },
+  { t0: 19.15, t1: 31.63, words: 'Jadi kalau ada masalah sesaat setelah lepas landas, pilot tidak bisa langsung turun. Selisih enam puluh satu ton itu harus hilang dulu, karena mendarat terlalu berat bisa merusak roda.'.split(' ') },
+  { t0: 31.63, t1: 41.14, words: 'Caranya, pesawat berputar di area kosong sambil menyemprotkan avtur dari nozzle di ujung sayap, jauh dari mesin, sekitar dua ton per menit.'.split(' ') },
+  { t0: 41.14, t1: 56.02, words: 'Tapi bahan bakar itu tidak menghujani tanah. Dari ketinggian enam ribu kaki, avtur pecah jadi kabut halus dan sebagian besar menguap di udara. Kalau trik ini bikin kamu takjub, like, share, dan follow dulu ya.'.split(' ') },
+  { t0: 56.02, t1: 65.33, words: 'Ini bukan teori. British Airways pernah berputar hampir satu jam di atas Inggris, membuang bahan bakar, sebelum mendarat kembali di London.'.split(' ') },
+  { t0: 65.33, t1: 75.4, words: 'Jadi membuang bahan bakar itu bukan boros, itu cara pulang dengan selamat. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'.split(' ') },
+];
+const SCENE_END = SCENE_WORDS.map(s => s.t1);
+// WORDS tahap 2: timestamp Whisper persis (172 kata kanonis; angka
+// Whisper 787/254/193/61/6000 dipecah merata ke kata ejaannya).
+const WORD_TIMES = [
+  [0.0,0.46], [0.46,0.78], [0.78,1.26], [1.26,1.68], [1.68,1.98], [1.98,2.36], [2.36,2.6], [2.6,2.98], [3.54,3.74], [3.74,4.1], // S1
+  [5.18,5.66], [5.66,5.98], [5.98,6.68], [6.82,7.24], [7.24,7.487], [7.487,7.733], [7.733,7.98], [7.98,8.82], [8.82,9.12], [9.12,9.62], [9.62,10.02], [10.02,10.308], [10.308,10.596], [10.596,10.884], [10.884,11.172], [11.172,11.46], [11.46,11.64], [12.34,12.66], [12.66,13.28], [13.28,13.86], [13.86,14.16], [14.16,14.475], [14.475,14.79], [14.79,15.105], [15.105,15.42], [15.42,15.64], [16.1,16.62], [16.62,16.98], [16.98,17.1], [17.1,17.56], [17.56,17.9], [17.9,18.42], [18.42,18.8], // S2
+  [19.5,20.1], [20.3,20.48], [20.48,20.72], [20.72,21.16], [21.16,21.64], [21.64,22.0], [22.0,22.24], [22.24,22.86], [23.32,23.96], [23.96,24.14], [24.14,24.38], [24.38,24.7], [24.7,25.18], [25.7,26.12], [26.12,26.32], [26.32,26.52], [26.52,26.72], [26.72,26.96], [26.96,27.26], [27.26,27.6], [27.6,28.0], [28.0,28.24], [28.72,29.06], [29.06,29.54], [29.54,29.88], [29.88,30.22], [30.22,30.58], [30.58,31.0], [31.0,31.34], // S3
+  [31.92,32.6], [33.06,33.38], [33.38,33.88], [33.88,34.06], [34.06,34.22], [34.22,34.74], [34.74,35.16], [35.16,35.8], [35.8,36.24], [36.24,36.54], [36.54,36.92], [36.92,37.12], [37.12,37.36], [37.36,37.78], [38.06,38.46], [38.46,38.6], [38.6,38.98], [39.38,39.78], [39.78,40.08], [40.08,40.28], [40.28,40.5], [40.5,40.82], // S4
+  [41.46,41.9], [41.9,42.2], [42.2,42.48], [42.48,42.7], [42.7,42.92], [42.92,43.4], [43.4,43.92], [44.62,45.02], [45.02,45.52], [45.52,45.68], [45.68,45.84], [45.84,46.38], [46.84,47.26], [47.26,47.64], [47.64,47.86], [47.86,48.14], [48.14,48.58], [48.58,48.84], [48.84,49.36], [49.36,49.62], [49.62,50.1], [50.1,50.26], [50.26,50.58], [51.52,52.06], [52.06,52.34], [52.34,52.5], [52.5,52.8], [52.8,53.1], [53.1,53.48], [53.82,54.16], [54.5,54.64], [54.64,54.84], [54.84,55.1], [55.1,55.38], [55.38,55.6], // S5
+  [56.44,56.74], [56.74,57.0], [57.0,57.4], [58.1,58.64], [58.64,59.18], [59.18,59.52], [59.52,60.02], [60.02,60.44], [60.44,60.68], [60.68,60.96], [60.96,61.14], [61.14,61.42], [61.42,61.9], [62.08,62.62], [62.62,62.88], [62.88,63.26], [63.6,64.0], [64.0,64.32], [64.32,64.66], [64.66,64.82], [64.82,65.08], // S6
+  [65.58,66.24], [66.44,66.78], [66.78,67.04], [67.04,67.34], [67.34,67.52], [67.52,67.78], [67.78,68.32], [68.7,68.96], [68.96,69.22], [69.22,69.64], [69.64,69.84], [69.84,70.34], [70.92,71.36], [71.36,71.68], [71.68,71.88], [71.88,72.04], [72.04,72.24], [72.24,72.54], [72.54,73.26], [73.64,73.94], [73.94,74.04], [74.04,74.46], // S7
+];
+const WORDS = [];
+{
+  let gi = 0;
+  SCENE_WORDS.forEach((s, si) => {
+    s.words.forEach((w, wi) => {
+      const [t0, t1] = WORD_TIMES[gi];
+      WORDS.push({ w, t0, t1, si, wi, gi: gi++ });
+    });
+  });
+}
+function wordAt(si, wi) { const f = WORDS.find(w => w.si === si && w.wi === wi); return f ? f.t0 : SCENE_WORDS[si].t0; }
+// CUES: klausa pendek per adegan (kalimat UTUH stabil selama diucapkan).
+const CUE_SPLITS = [
+  [[0, 7], [8, 9]],                                   // S1
+  [[0, 7], [8, 16], [17, 25], [26, 32]],              // S2
+  [[0, 7], [8, 12], [13, 21], [22, 28]],              // S3
+  [[0, 5], [6, 13], [14, 21]],                        // S4
+  [[0, 6], [7, 11], [12, 17], [18, 22], [23, 34]],    // S5
+  [[0, 2], [3, 12], [13, 20]],                        // S6
+  [[0, 6], [7, 11], [12, 18], [19, 21]],              // S7
+];
+const CUES = [];
+SCENE_WORDS.forEach((s, si) => {
+  CUE_SPLITS[si].forEach(([a, b]) => {
+    const ws = WORDS.filter(w => w.si === si && w.wi >= a && w.wi <= b);
+    CUES.push({ si, a, b, text: ws.map(w => w.w).join(' '), t0: ws[0].t0, t1: ws[ws.length - 1].t1 });
+  });
+});
+// Cue aktif sampai kata pertama cue BERIKUTNYA (cue terakhir DITAHAN di
+// jeda hening, band tidak pernah kosong).
+function cueAt(t) {
+  for (let i = 0; i < CUES.length; i++) {
+    const c = CUES[i], next = CUES[i + 1];
+    const end = next ? next.t0 : SCENE_WORDS[c.si].t1;
+    if (t >= c.t0 && t < end) return c;
+  }
+  return null;
+}
+window.CUES = CUES; window.cueAt = cueAt;
+// Kuning TEPAT SATU kata yang sedang diucapkan (Kartika 12 Des). Di jeda,
+// kata terakhir yang mulai diucapkan ditahan kuning sampai kata berikut.
+function captionStateAt(t) {
+  const c = cueAt(t);
+  if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  let current = cueWords[0];
+  for (const w of cueWords) {
+    if (t >= w.t0) current = w;
+    else break;
+  }
+  return { cue: c, cueWords, current, yellowWords: [current] };
+}
+window.captionStateAt = function (t) {
+  const s = captionStateAt(t);
+  if (!s) return null;
+  return {
+    cueText: s.cue.text,
+    currentWord: s.current.w,
+    currentGi: s.current.gi,
+    yellowWords: s.yellowWords.map(w => w.w),
+    yellowCount: s.yellowWords.length,
+  };
+};
+window.cueRenderInfo = function (t) {
+  const c = cueAt(t);
+  if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  ov.save(); ov.font = 'bold 26px ' + FONT;
+  const maxW = W - 96;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  const out = { text: c.text, t0: c.t0, t1: c.t1, lines: lines.map(l => l.map(x => x.w).join(' ')), widths: lines.map(l => ov.measureText(l.map(x => x.w).join(' ')).width) };
+  ov.restore();
+  return out;
+};
+const SUBS = [
+  { t0: 0.0, t1: 4.64, headline: ['BUANG BAHAN BAKAR'] },
+  { t0: 4.64, t1: 19.15, headline: ['254 VS 193 TON'] },
+  { t0: 19.15, t1: 31.63, headline: ['TIDAK BISA LANGSUNG TURUN'] },
+  { t0: 31.63, t1: 41.14, headline: ['MENYEMPROT DARI SAYAP'] },
+  { t0: 41.14, t1: 56.02, headline: ['MENGUAP DI UDARA'] },
+  { t0: 56.02, t1: 65.33, headline: ['KASUS NYATA'] },
+  { t0: 65.33, t1: 75.4, headline: null },
+];
+
+// ---- Renderer / scene ----
+const W = 720, H = 1280, DUR = 75.4;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
+// setSize(W,H,false): JANGAN tulis inline style — cacat label 9 Des.
+renderer.setSize(W, H, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ec2ea);
+scene.fog = new THREE.Fog(0xcfe0f0, 55, 170);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.3;
+const camera = new THREE.PerspectiveCamera(52, W / H, 0.05, 400);
+{ // langit gradasi siang
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g2 = c.getContext('2d'); const gr = g2.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#2f7fc4'); gr.addColorStop(0.5, '#7db8e8'); gr.addColorStop(0.78, '#dceaf5'); gr.addColorStop(1, '#f2ecd8');
+  g2.fillStyle = gr; g2.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 24, 16), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false }));
+  scene.add(sky);
+}
+scene.add(new THREE.HemisphereLight(0xfff6e0, 0x7a8a9a, 0.8));
+const sun = new THREE.DirectionalLight(0xFFF6DC, 2.6);
+sun.position.set(30, 45, 20);
+scene.add(sun); scene.add(sun.target);
+const fill = new THREE.DirectionalLight(0xcfe0ff, 0.55); fill.position.set(-25, 10, -30); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xfff0d8, 0.5); rim.position.set(-15, 20, 35); scene.add(rim);
+
+// ================= HELPERS =================
+function lerp(a, b, u) { return a + (b - a) * u; }
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function smooth(x) { return x * x * (3 - 2 * x); }
+function smoothstep(a, b, x) { return smooth(clamp((x - a) / (b - a), 0, 1)); }
+function easeOut(x) { return 1 - Math.pow(1 - clamp(x, 0, 1), 3); }
+function valAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) return lerp(a[1], b[1], smooth((t - a[0]) / Math.max(1e-9, b[0] - a[0])));
+  }
+  return keys[keys.length - 1][1];
+}
+const M = (c, r = 0.9, m = 0.0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
+// RNG deterministik (mulberry32) untuk tekstur tanah + partikel.
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
+
+// ---- Daratan jauh di bawah: petak sawah/ladang + sungai + landasan ----
+const GROUND_Y = -22;
+{
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+  const g = c.getContext('2d'); const R = rng(12345);
+  g.fillStyle = '#7d9b57'; g.fillRect(0, 0, 1024, 1024);
+  const palette = ['#86a75e', '#74934e', '#93b06a', '#a8a15e', '#8a9a52', '#6d8a4a', '#b5a86b', '#7fae62'];
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = palette[(R() * palette.length) | 0];
+    const w = 40 + R() * 150, h = 30 + R() * 110;
+    g.save(); g.translate(R() * 1024, R() * 1024); g.rotate((R() - 0.5) * 0.5);
+    g.fillRect(-w / 2, -h / 2, w, h); g.restore();
+  }
+  // jalan-jalan tipis
+  g.strokeStyle = 'rgba(230,225,205,0.75)'; g.lineWidth = 3;
+  for (let i = 0; i < 9; i++) {
+    g.beginPath(); let x = R() * 1024, y = 0; g.moveTo(x, y);
+    while (y < 1024) { y += 90 + R() * 80; x += (R() - 0.5) * 130; g.lineTo(x, y); }
+    g.stroke();
+  }
+  // sungai berkelok
+  g.strokeStyle = 'rgba(90,150,200,0.9)'; g.lineWidth = 13; g.lineCap = 'round';
+  g.beginPath(); let sx = 120, sy = -20; g.moveTo(sx, sy);
+  while (sy < 1060) { sy += 110; sx += 90 + Math.sin(sy * 0.01) * 120; g.lineTo(sx, sy); }
+  g.stroke();
+  // permukiman: gugus titik terang
+  g.fillStyle = 'rgba(238,232,218,0.95)';
+  for (const [cx, cy] of [[700, 300], [300, 720], [820, 780]]) {
+    for (let i = 0; i < 130; i++) {
+      g.fillRect(cx + (R() - 0.5) * 150, cy + (R() - 0.5) * 110, 4.5, 3.5);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(150, 48),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND_Y;
+  scene.add(ground);
+  // landasan pacu (tujuan pulang di S7) + apron kecil
+  const runway = new THREE.Group();
+  runway.position.set(14, GROUND_Y + 0.03, -10); runway.rotation.y = 0.5;
+  scene.add(runway);
+  const strip = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 17), M(0x3c4148, 1, 0));
+  strip.rotation.x = -Math.PI / 2; runway.add(strip);
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.5), M(0x9aa0a4, 1, 0));
+  apron.rotation.x = -Math.PI / 2; apron.position.set(3.6, 0.005, 2); runway.add(apron);
+  const markM = new THREE.MeshBasicMaterial({ color: 0xf2f2ee });
+  for (let i = 0; i < 9; i++) {
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.9), markM);
+    dash.rotation.x = -Math.PI / 2; dash.position.set(0, 0.01, -7.2 + i * 1.8);
+    runway.add(dash);
+  }
+  for (const sx of [-1.15, 1.15]) {
+    const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 17), markM);
+    edge.rotation.x = -Math.PI / 2; edge.position.set(sx, 0.01, 0);
+    runway.add(edge);
+  }
+}
+
+// ---- Awan: lapisan bawah pesawat + sedikit sejajar, melayang pelan ----
+const clouds = [];
+{
+  const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.88 });
+  const R = rng(777);
+  for (let i = 0; i < 30; i++) {
+    const ang = R() * Math.PI * 2, rad = 26 + R() * 55;
+    const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
+    const y = i < 22 ? -9.5 - R() * 4.5 : -3.5 + R() * 3.0;
+    const g = new THREE.Group();
+    const puffs = 4 + ((R() * 3) | 0);
+    for (let j = 0; j < puffs; j++) {
+      const r = 1.15 + R() * 1.6;
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cm);
+      puff.position.set((R() - 0.5) * 5.5, (R() - 0.5) * 0.9, (R() - 0.5) * 3.2);
+      puff.scale.y = 0.34; g.add(puff);
+    }
+    g.position.set(x, y, z);
+    g.userData = { bx: x, bz: z, ph: R() * Math.PI * 2 };
+    scene.add(g); clouds.push(g);
+  }
+}
+
+// ================= PESAWAT =================
+// Skala 0,22; hidung +Z, sisi kiri +X. Pusat badan digeser ke origin
+// lokal (y badan ~1,22 di proyek perosotan -> grup anak y=-1,22).
+const PS = 0.22;
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(window.MeshoptDecoder);
+const planeGroup = new THREE.Group(); scene.add(planeGroup);
+planeGroup.rotation.order = 'YXZ';
+const planeInner = new THREE.Group();
+planeInner.position.y = -1.22;
+planeInner.scale.setScalar(PS);
+planeGroup.add(planeInner);
+function dequant(gltf) {
+  gltf.scene.updateMatrixWorld(true);
+  const meshes = [];
+  gltf.scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  for (const o of meshes) {
+    for (const attrName of ['position', 'normal']) {
+      const a = o.geometry.attributes[attrName];
+      if (!a || a.array instanceof Float32Array) continue;
+      const arr = new Float32Array(a.count * 3);
+      for (let i = 0; i < a.count; i++) { arr[i * 3] = a.getX(i); arr[i * 3 + 1] = a.getY(i); arr[i * 3 + 2] = a.getZ(i); }
+      o.geometry.setAttribute(attrName, new THREE.BufferAttribute(arr, 3));
+    }
+    o.geometry.applyMatrix4(o.matrixWorld);
+    o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix();
+  }
+  return meshes;
+}
+let loaded = false;
+async function loadPlane() {
+  const gltf = await loader.loadAsync('./ref-model-asli/boeing-787-airmuseums.glb');
+  const meshes = dequant(gltf);
+  for (const o of meshes) {
+    planeInner.add(o);
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const mt of mats) mt.side = THREE.DoubleSide;
+  }
+
+  // Roda pendarat model apron harus hilang di udara: gear menyatu di mesh
+  // besar, jadi buang segitiga di zona gear (di bawah dasar badan, dekat
+  // garis tengah). Mesin di |x|~10 m tidak tersentuh.
+  window.__gearRemoved = 0;
+  for (const o of meshes) {
+    const g = o.geometry;
+    const pos = g.attributes.position;
+    const isGear = (a, b, c) => {
+      const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
+      const cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3;
+      const cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
+      return (cy < 2.5 && Math.abs(cx) < 5.9) ||
+        (cy < 3.3 && Math.abs(cx) > 1.1 && Math.abs(cx) < 4.6 && cz > -9 && cz < 9) ||
+        (cy < 3.3 && Math.abs(cx) < 1.2 && cz > 17);
+    };
+    if (g.index) {
+      const idx = g.index.array, keep = [];
+      for (let i = 0; i < idx.length; i += 3) {
+        if (isGear(idx[i], idx[i + 1], idx[i + 2])) { window.__gearRemoved++; continue; }
+        keep.push(idx[i], idx[i + 1], idx[i + 2]);
+      }
+      g.setIndex(keep);
+    } else {
+      const keepTris = [];
+      for (let i = 0; i < pos.count; i += 3) { if (!isGear(i, i + 1, i + 2)) keepTris.push(i); else window.__gearRemoved++; }
+      for (const name of Object.keys(g.attributes)) {
+        const at = g.attributes[name], sz = at.itemSize;
+        const arr = new Float32Array(keepTris.length * 3 * sz);
+        keepTris.forEach((vi, ti) => {
+          for (let k = 0; k < 3; k++)
+            for (let c = 0; c < sz; c++)
+              arr[(ti * 3 + k) * sz + c] = at.array[(vi + k) * sz + c];
+        });
+        g.setAttribute(name, new THREE.BufferAttribute(arr, sz));
+      }
+    }
+  }
+  const box3 = new THREE.Box3().setFromObject(planeInner);
+  window.__planeSize = box3.getSize(new THREE.Vector3()).toArray();
+  window.__planeLoaded = true;
+  loaded = true;
+  window.__ready = true;
+}
+loadPlane();
+
+// Lampu beacon merah berkedip di punggung badan.
+const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8),
+  new THREE.MeshStandardMaterial({ color: 0x550000, emissive: 0xff2211, emissiveIntensity: 0.2 }));
+beacon.position.set(0, 0.68, 0.6);
+planeGroup.add(beacon);
+
+// ---- Gerak pesawat: berputar holding, analitik dari t (deterministik) ----
+const ORBIT_R = 15, OMEGA = 0.16, THETA0 = 0.6;
+const ALT_KEYS = [[0.0, 0], [4.64, 0.2], [11.24, 1.5], [19.15, 1.6], [31.63, 1.3], [41.14, 1.1], [56.02, 1.0], [65.33, 0.2], [75.4, -1.8]];
+const BANK_KEYS = [[0.0, 0.42], [4.64, 0.40], [8.41, 0.14], [19.15, 0.16], [24.29, 0.34], [31.63, 0.42], [56.02, 0.42], [61.85, 0.30], [66.6, 0.10], [75.4, 0.06]];
+const PITCH_KEYS = [[0.0, 0.03], [4.64, 0.05], [9.35, 0.17], [16.89, 0.13], [19.15, 0.05], [31.63, 0.03], [65.33, 0.0], [70.51, -0.07], [75.4, -0.09]];
+function planeStateAt(t) {
+  const th = THETA0 + OMEGA * t;
+  const pos = new THREE.Vector3(ORBIT_R * Math.sin(th), valAt(ALT_KEYS, t), ORBIT_R * Math.cos(th));
+  const heading = new THREE.Vector3(Math.cos(th), 0, -Math.sin(th));
+  const yaw = Math.atan2(heading.x, heading.z);
+  const bank = valAt(BANK_KEYS, t) + 0.018 * Math.sin(t * 0.9);
+  const pitch = valAt(PITCH_KEYS, t) + 0.008 * Math.sin(t * 1.3 + 1);
+  return { pos, heading, yaw, bank, pitch, th };
+}
+const _dummy = new THREE.Object3D();
+_dummy.rotation.order = 'YXZ';
+function localToWorldAt(local, t) {
+  const s = planeStateAt(t);
+  _dummy.position.copy(s.pos);
+  _dummy.rotation.set(-s.pitch, s.yaw, -s.bank);
+  _dummy.updateMatrix();
+  return local.clone().applyMatrix4(_dummy.matrix);
+}
+// Nozzle jettison dekat ujung sayap, tepi belakang (lokal pesawat).
+const NOZZLE = (side) => new THREE.Vector3(side * 6.05, 0.72, -1.85);
+
+// ---- Semprotan avtur: partikel kabut halus (deterministik dari t) ----
+const SPRAY_START = wordAt(3, 7);   // kata "menyemprotkan" (S4)
+const SPRAY_END = wordAt(5, 17);    // kata "mendarat" (S6): berat 193, berhenti
+function sprayOn(te) {
+  // S1 hook sudah menyemprot; berhenti saat penjelasan berat (S2-S3);
+  // mulai lagi tepat saat kalimat membuang (S4), berhenti di S6.
+  const hook = 1 - smoothstep(4.08, 4.83, te);
+  const main = smoothstep(SPRAY_START - 0.15, SPRAY_START + 0.55, te) *
+    (1 - smoothstep(SPRAY_END - 1.6, SPRAY_END, te));
+  return Math.max(hook, main);
+}
+function weightAt(t) {
+  if (t < SPRAY_START) return 254;
+  if (t > SPRAY_END) return 193;
+  return lerp(254, 193, smoothstep(SPRAY_START, SPRAY_END, t));
+}
+const P_COUNT = 2000, P_LIFE = 3.6;
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(P_COUNT * 3);
+const pSize = new Float32Array(P_COUNT);
+const pAlpha = new Float32Array(P_COUNT);
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+pGeo.setAttribute('aSize', new THREE.BufferAttribute(pSize, 1));
+pGeo.setAttribute('aAlpha', new THREE.BufferAttribute(pAlpha, 1));
+const pMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  vertexShader: `
+    attribute float aSize; attribute float aAlpha; varying float vA;
+    void main() {
+      vA = aAlpha;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = aSize * (240.0 / max(1.0, -mv.z));
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    varying float vA;
+    void main() {
+      vec2 d = gl_PointCoord - 0.5;
+      float r2 = dot(d, d) * 4.0;
+      float a = smoothstep(1.0, 0.15, r2) * vA;
+      if (a < 0.003) discard;
+      gl_FragColor = vec4(0.93, 0.97, 1.0, a);
+    }`,
+});
+const spray = new THREE.Points(pGeo, pMat);
+spray.frustumCulled = false;
+scene.add(spray);
+const pSeed = [];
+{
+  const R = rng(4242);
+  for (let i = 0; i < P_COUNT; i++) {
+    pSeed.push({
+      side: i % 2 ? 1 : -1, ph: R(),
+      sx: R() * 2 - 1, sy: R() * 2 - 1, sz: R() * 2 - 1,
+      sp: 0.75 + R() * 0.5,
+    });
+  }
+}
+function updateSpray(t) {
+  for (let i = 0; i < P_COUNT; i++) {
+    const s = pSeed[i];
+    const age = (((t / P_LIFE + s.ph) % 1) + 1) % 1 * P_LIFE;
+    const te = t - age;
+    const on = sprayOn(te);
+    if (on <= 0.01) { pAlpha[i] = 0; pPos[i * 3 + 1] = -999; continue; }
+    const emit = localToWorldAt(NOZZLE(s.side), te);
+    const st = planeStateAt(te);
+    // Bahan bakar keluar sekecepatan pesawat lalu tertahan udara:
+    // maju sebentar, lalu menggantung, menyebar, turun perlahan, memudar
+    // jauh di atas tanah (tidak pernah sampai tanah).
+    const tau = 1.05;
+    const fwd = ORBIT_R * OMEGA * tau * (1 - Math.exp(-age / tau));
+    const spread = 0.035 * age + 0.06 * Math.pow(age, 1.5);
+    const px = emit.x + st.heading.x * fwd + s.sx * spread;
+    const py = emit.y - (0.14 * age + 0.045 * age * age) + s.sy * spread * 0.55;
+    const pz = emit.z + st.heading.z * fwd + s.sz * spread;
+    pPos[i * 3] = px; pPos[i * 3 + 1] = py; pPos[i * 3 + 2] = pz;
+    pSize[i] = (1.15 + age * 1.55) * s.sp;
+    pAlpha[i] = 0.42 * on * smoothstep(0, 0.15, age) * (1 - smoothstep(1.9, P_LIFE, age));
+  }
+  pGeo.attributes.position.needsUpdate = true;
+  pGeo.attributes.aSize.needsUpdate = true;
+  pGeo.attributes.aAlpha.needsUpdate = true;
+}
+
+// ================= OVERLAY 2D (pola perosotan, terbukti) =================
+const ov = document.getElementById('ov').getContext('2d');
+const FONT = '"IBM Plex Mono", monospace';
+function project(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * W, y: (-p.y * 0.5 + 0.5) * H, behind: p.z > 1 };
+}
+function headline(lines, t0, t1, t) {
+  if (!lines || t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 22px ' + FONT;
+  ov.fillStyle = 'rgba(16,20,26,0.85)'; ov.fillRect(24, 26, 36 + ov.measureText(lines[0]).width, 40);
+  ov.fillStyle = '#F4B63F'; ov.fillRect(24, 26, 5, 40);
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.fillText(lines[0], 44, 47);
+  ov.restore();
+}
+function bigCard(main, sub, t0, dur, t, color = '#F4B63F', y = 140, w = 460, h = 150, fontMain = 66, fontSub = 20) {
+  if (t < t0 || t > t0 + dur) return;
+  const a = Math.min(1, (t - t0) * 3, (t0 + dur - t) * 1.2);
+  ov.save(); ov.globalAlpha = a;
+  ov.textAlign = 'center'; ov.textBaseline = 'middle';
+  ov.fillStyle = 'rgba(16,20,26,0.95)';
+  const x = (W - w) / 2;
+  ov.beginPath(); ov.roundRect(x, y, w, h, 18); ov.fill();
+  ov.strokeStyle = color; ov.lineWidth = 3; ov.stroke();
+  let fm = fontMain;
+  ov.font = 'bold ' + fm + 'px ' + FONT;
+  while (fm > 28 && ov.measureText(main).width > w - 40) { fm -= 4; ov.font = 'bold ' + fm + 'px ' + FONT; }
+  ov.fillStyle = color;
+  ov.fillText(main, W / 2, y + h * 0.42);
+  if (sub) {
+    let fs = fontSub;
+    ov.font = 'bold ' + fs + 'px ' + FONT;
+    while (fs > 14 && ov.measureText(sub).width > w - 40) { fs -= 2; ov.font = 'bold ' + fs + 'px ' + FONT; }
+    ov.fillStyle = '#FFF';
+    ov.fillText(sub, W / 2, y + h * 0.8);
+  }
+  ov.restore();
+}
+function label(anchorV, text, sub, t0, t1, t, side = 1, dy = 0, opts = {}) {
+  if (t < t0 || t > t1 || !anchorV) return;
+  const p = project(anchorV); if (p.behind) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 19px ' + FONT;
+  let tw = ov.measureText(text).width + 24;
+  if (sub) { ov.font = '15px ' + FONT; tw = Math.max(tw, ov.measureText(sub).width + 24); ov.font = 'bold 19px ' + FONT; }
+  const boxH = sub ? 60 : 38;
+  let bx, by;
+  if (opts.pin) {
+    bx = clamp(opts.pin.x, 8, W - tw - 8);
+    by = clamp(opts.pin.y, 70, H - 90);
+  } else {
+    bx = clamp(p.x + 14 * side - (side < 0 ? tw : 0), 8, W - tw - 8);
+    by = clamp(p.y - 46 + dy, 70, H - 90);
+  }
+  if (opts.pin) {
+    const ex = clamp(p.x, 8, W - 8), ey = Math.min(p.y, 1040);
+    const sx = clamp(bx + tw / 2, 8, W - 8), sy = by + boxH;
+    ov.lineCap = 'round';
+    for (const [col, w] of [['rgba(16,20,26,0.9)', 5], ['rgba(255,255,255,0.9)', 2]]) {
+      ov.strokeStyle = col; ov.lineWidth = w;
+      ov.beginPath(); ov.moveTo(sx, sy); ov.lineTo(ex, ey); ov.stroke();
+    }
+  }
+  ov.fillStyle = '#FFC400';
+  ov.beginPath(); ov.arc(p.x, p.y, 7, 0, Math.PI * 2); ov.fill();
+  ov.strokeStyle = 'rgba(255,255,255,0.9)'; ov.lineWidth = 2; ov.stroke();
+  ov.fillStyle = 'rgba(16,20,26,0.88)';
+  ov.beginPath(); ov.roundRect(bx, by, tw, boxH, 8); ov.fill();
+  ov.strokeStyle = 'rgba(244,182,63,0.9)'; ov.lineWidth = 1.5; ov.stroke();
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.font = 'bold 19px ' + FONT;
+  ov.fillText(text, bx + 12, by + 20);
+  if (sub) { ov.fillStyle = '#FFC400'; ov.font = '15px ' + FONT; ov.fillText(sub, bx + 12, by + 46); }
+  ov.restore();
+}
+function captions(t) {
+  const state = captionStateAt(t);
+  if (!state) return;
+  const cur = state.current;
+  const cueWords = state.cueWords;
+  ov.save();
+  ov.textAlign = 'left'; ov.textBaseline = 'alphabetic';
+  const baseY = H - 190, textX = 48, maxW = W - 2 * textX;
+  ov.font = 'bold 26px ' + FONT;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  ov.fillStyle = 'rgba(0,0,0,0.55)';
+  ov.beginPath(); ov.roundRect(20, baseY - 42, W - 40, lines.length * 40 + 26, 12); ov.fill();
+  lines.forEach((l, li) => {
+    let x = textX;
+    l.forEach((w) => {
+      const isCur = w.gi === cur.gi;
+      // Satu-satunya kuning di subtitle: kata yang sedang diucapkan.
+      ov.fillStyle = isCur ? '#FFC400' : '#FFFFFF';
+      ov.fillText(w.w, x, baseY + li * 40);
+      x += ov.measureText(w.w + ' ').width;
+    });
+  });
+  ov.restore();
+}
+function closingText(main, sub, t0, t1, t) {
+  if (t < t0 || t > t1) return;
+  const a = clamp((t - t0) * 8, 0, 1); // fade-in singkat lalu SOLID
+  ov.save(); ov.globalAlpha = a; ov.textAlign = 'center';
+  ov.fillStyle = 'rgba(16,20,26,0.95)';
+  ov.beginPath(); ov.roundRect(30, 380, W - 60, 190, 18); ov.fill();
+  ov.strokeStyle = '#F4B63F'; ov.lineWidth = 3; ov.stroke();
+  ov.fillStyle = '#F4B63F'; ov.font = 'bold 46px ' + FONT;
+  ov.fillText(main, W / 2, 455);
+  ov.fillStyle = '#FFF'; ov.font = 'bold 24px ' + FONT;
+  ov.fillText(sub, W / 2, 520);
+  ov.restore();
+}
+function ctaIcons(t0, t1, t, cy = 220) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 2, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a * 0.9; ov.translate(W - 66, cy);
+  ov.fillStyle = 'rgba(16,20,26,0.75)';
+  ov.beginPath(); ov.roundRect(-26, -26, 52, 132, 14); ov.fill();
+  const drawHeart = (y) => { ov.fillStyle = '#FF5A5A'; ov.beginPath();
+    ov.moveTo(0, y + 8); ov.bezierCurveTo(-14, y - 4, -6, y - 16, 0, y - 6);
+    ov.bezierCurveTo(6, y - 16, 14, y - 4, 0, y + 8); ov.fill(); };
+  const drawShare = (y) => { ov.strokeStyle = '#FFF'; ov.lineWidth = 3; ov.beginPath();
+    ov.arc(-4, y, 4, 0, Math.PI * 2); ov.arc(8, y - 10, 4, 0, Math.PI * 2); ov.arc(8, y + 10, 4, 0, Math.PI * 2);
+    ov.moveTo(0, y - 2); ov.lineTo(5, y - 8); ov.moveTo(0, y + 2); ov.lineTo(5, y + 8); ov.stroke(); };
+  const drawPlus = (y) => { ov.fillStyle = '#FFF'; ov.fillRect(-2, y - 10, 4, 20); ov.fillRect(-10, y - 2, 20, 4); };
+  drawHeart(0); drawShare(44); drawPlus(84);
+  ov.restore();
+}
+// Pengukur berat pesawat: bar 180-260 ton, batas aman mendarat 193.
+function weightGauge(weight, t0, t1, t, y = 318) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 3, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a;
+  const w = 540, h = 112, x = (W - w) / 2;
+  ov.fillStyle = 'rgba(16,20,26,0.92)';
+  ov.beginPath(); ov.roundRect(x, y, w, h, 14); ov.fill();
+  const safe = weight <= 193.5;
+  ov.strokeStyle = safe ? '#3ddc5a' : 'rgba(244,182,63,0.9)'; ov.lineWidth = 2; ov.stroke();
+  ov.textBaseline = 'middle';
+  ov.fillStyle = '#FFF'; ov.font = 'bold 19px ' + FONT; ov.textAlign = 'left';
+  ov.fillText('BERAT PESAWAT', x + 18, y + 26);
+  ov.fillStyle = safe ? '#3ddc5a' : '#FF5A3C'; ov.font = 'bold 30px ' + FONT; ov.textAlign = 'right';
+  ov.fillText(Math.round(weight) + ' TON', x + w - 18, y + 26);
+  const bx = x + 18, bw = w - 36, by = y + 48, bh = 24;
+  const frac = (v) => clamp((v - 165) / 105, 0, 1);
+  ov.fillStyle = 'rgba(255,255,255,0.16)';
+  ov.beginPath(); ov.roundRect(bx, by, bw, bh, 6); ov.fill();
+  // Bar berdenyut merah saat masih terlalu berat (bahaya), hijau solid saat aman.
+  ov.fillStyle = safe ? '#3ddc5a' : (Math.sin(t * 5.2) > 0 ? '#FF5A3C' : '#F4B63F');
+  ov.beginPath(); ov.roundRect(bx, by, bw * frac(weight), bh, 6); ov.fill();
+  // garis batas 193
+  const lx = bx + bw * frac(193);
+  ov.strokeStyle = '#FFF'; ov.lineWidth = 3;
+  ov.beginPath(); ov.moveTo(lx, by - 5); ov.lineTo(lx, by + bh + 5); ov.stroke();
+  ov.font = 'bold 16px ' + FONT; ov.textAlign = 'left';
+  ov.fillStyle = safe ? '#3ddc5a' : '#FFC400';
+  ov.fillText(safe ? 'AMAN MENDARAT' : 'BATAS MENDARAT 193 TON', bx, y + 94);
+  ov.restore();
+}
+
+// ---- Jalur kamera: offset lokal pesawat (x kiri, y atas, z hidung) ----
+// Satu jalur terus-menerus mengikuti pesawat berputar, tanpa hard cut.
+const CAM_KEYS = [
+  [0.0, 14.5, 2.8, 17.5, 0, -0.2, -2, 52],     // S1 hook: 3/4 depan-kiri, semprotan terlihat
+  [4.64, 15.5, 3.2, 16.5, 0, -0.2, -2, 52],
+  [7.94, 29, 2.6, 5, 0, 0.2, 0, 50],            // S2: samping kiri, menanjak
+  [19.15, 28, 3.6, 2, 0, 0.2, 0, 50],
+  [22.45, 17, 6.5, -15, 0, -0.5, 0, 52],          // S3: 3/4 belakang atas, holding
+  [25.5, 14.5, 5.0, -13.5, 0, -0.5, 0, 52],       // S3: dorongan kamera pelan (gerak di detik sepi antar-reveal)
+  [31.63, 16, 6, -16, 0, -0.5, 0, 52],
+  [34.37, 15.5, 4.2, -18.5, 0.5, -0.3, -2, 50],   // S4: belakang-kiri rapat, nozzle + semprotan
+  [41.14, 15, 4.0, -19, 0.5, -0.3, -2, 50],
+  [44.41, 9.5, 12.5, -19, 0, -3.2, -3, 54],       // S5: tinggi, kabut memudar di atas tanah
+  [56.02, 11, 11.5, -18, 0, -3, -3, 54],
+  [59.03, 24, 9, -13, 0, -1, 0, 52],              // S6: lebar, pola putaran + landasan
+  [65.33, 22, 7, -8, 0, -0.8, 0, 52],
+  [68.56, 15.5, 2.6, 19, 0, -0.3, 0, 52],         // S7: 3/4 depan, menurun pulang
+  [75.4, 16.5, 2.2, 17.5, 0, -0.3, 0, 52],
+];
+function keysAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0].slice(1);
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) {
+      if (b[0] - a[0] < 1e-9) return b.slice(1);
+      const u = smooth((t - a[0]) / (b[0] - a[0]));
+      return a.slice(1).map((v, k) => lerp(v, b[k + 1], u));
+    }
+  }
+  return keys[keys.length - 1].slice(1);
+}
+window.__keysOk = CAM_KEYS.every(k => k.length === 8);
+if (!window.__keysOk) console.error('KEYS BAD: CAM key length mismatch');
+
+// ---- renderFrame ----
+function renderFrame(t) {
+  if (!loaded) return;
+  t = clamp(t, 0, DUR - 0.01);
+  const si = SCENE_WORDS.findIndex((s, i) => t >= s.t0 && t < SCENE_END[i]);
+  const st = planeStateAt(t);
+  planeGroup.position.copy(st.pos);
+  planeGroup.position.y += 0.05 * Math.sin(t * 1.1);
+  planeGroup.rotation.set(-st.pitch, st.yaw, -st.bank);
+  // beacon berkedip
+  const bl = Math.pow(Math.max(0, Math.sin(t * 2.6)), 6);
+  beacon.material.emissiveIntensity = 0.2 + 3.2 * bl;
+  beacon.scale.setScalar(1 + 1.6 * bl);
+  // awan melayang pelan
+  for (const c of clouds) {
+    c.position.x = c.userData.bx + 1.6 * Math.sin(t * 0.05 + c.userData.ph);
+    c.position.z = c.userData.bz + 1.2 * Math.cos(t * 0.04 + c.userData.ph);
+  }
+  updateSpray(t);
+  // kamera mengikuti pesawat (offset lokal diputar yaw saja, horizon stabil)
+  const [ox, oy, oz, tx, ty, tz, fov] = keysAt(CAM_KEYS, t);
+  const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw);
+  const rotY = (v) => new THREE.Vector3(v.x * cy + v.z * sy, v.y, -v.x * sy + v.z * cy);
+  camera.position.copy(st.pos).add(rotY(new THREE.Vector3(ox, oy, oz)));
+  const target = st.pos.clone().add(rotY(new THREE.Vector3(tx, ty, tz)));
+  camera.lookAt(target);
+  camera.fov = fov; camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  // ---- overlay ----
+  ov.clearRect(0, 0, W, H);
+  const s = SUBS[si];
+  if (s) headline(s.headline, s.t0 + 0.2, s.t1, t);
+  const nozzleL = localToWorldAt(NOZZLE(1), t);
+  const mistAnchor = localToWorldAt(new THREE.Vector3(2.5, -0.8, -7), t);
+  const weight = weightAt(t);
+  if (si === 0) {
+    bigCard('BUANG BAHAN BAKAR', 'KOK BISA?', 0.35, 4.09, t, '#F4B63F', 140, 540, 150, 52, 22);
+    label(nozzleL, 'NOZZLE UJUNG SAYAP', 'avtur menyemprot keluar', wordAt(0, 3), 4.64, t, 1, 0, { pin: { x: 400, y: 800 } });
+  }
+  if (si === 1) {
+    bigCard('254 TON', 'BOLEH LEPAS LANDAS', wordAt(1, 11), wordAt(1, 17) - wordAt(1, 11) + 0.6, t);
+    bigCard('193 TON', 'MAKSIMAL MENDARAT', wordAt(1, 21), 19.15 - wordAt(1, 21) + 0.4, t, '#FF5A3C');
+    weightGauge(weight, wordAt(1, 17), 19.15, t);
+  }
+  if (si === 2) {
+    bigCard('61 TON', 'SELISIHNYA — HARUS HILANG', wordAt(2, 13), 31.63 - wordAt(2, 13) + 0.4, t, '#FF5A3C', 140, 520);
+    weightGauge(weight, 19.15, 31.63, t);
+  }
+  if (si === 3) {
+    label(nozzleL, 'NOZZLE DI UJUNG SAYAP', 'jauh dari mesin', wordAt(3, 10), 41.14, t, 1, 0, { pin: { x: 380, y: 780 } });
+    bigCard('±2 TON', 'PER MENIT', wordAt(3, 17), 41.14 - wordAt(3, 17) + 0.3, t);
+    weightGauge(weight, 31.63, 41.14, t);
+  }
+  if (si === 4) {
+    bigCard('6.000 KAKI', 'KABUT MENGUAP DI UDARA', wordAt(4, 9), wordAt(4, 23) - wordAt(4, 9) + 0.5, t, '#4db2ff', 140, 520);
+    label(mistAnchor, 'KABUT HALUS', 'tidak menghujani tanah', wordAt(4, 15), 56.02, t, -1, 0, { pin: { x: 50, y: 820 } });
+    weightGauge(weight, 41.14, 56.02, t);
+    ctaIcons(wordAt(4, 29), 56.02, t, 300);
+  }
+  if (si === 5) {
+    bigCard('±1 JAM', 'BERPUTAR MEMBUANG BAHAN BAKAR', wordAt(5, 7), 65.33 - wordAt(5, 7) + 0.3, t, '#F4B63F', 140, 560, 150, 66, 19);
+    weightGauge(weight, 56.02, 65.33, t);
+  }
+  if (si === 6) {
+    weightGauge(weight, 65.33, wordAt(6, 12), t);
+    closingText('VIDEO APA SELANJUTNYA?', 'Tulis di komentar', wordAt(6, 12), 75.4, t);
+  }
+  captions(t);
+}
+window.renderFrame = renderFrame;
+window.__ready = false;
+window.WORDS = WORDS;
+window.SCENE_END = SCENE_END;
+window.DUR = DUR;
+</script>
+<audio id="nar" src="narasi-fueldump.mp3" preload="auto"></audio>
+<canvas id="rec" width="720" height="1280" style="display:none"></canvas>
+<script>
+(function(){
+  var infoScene=document.getElementById('infoScene'),
+      infoSentence=document.getElementById('infoSentence'),
+      infoTime=document.getElementById('infoTime'),
+      stage=document.getElementById('stage'),
+      grid=document.getElementById('sceneGrid'),
+      playAllBtn=document.getElementById('playAllBtn'),
+      btn=document.getElementById('recBtn'),
+      statusEl=document.getElementById('status'), dl=document.getElementById('dlBtn'),
+      audio=document.getElementById('nar'),
+      glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
+      recC=document.getElementById('rec'), rctx=recC.getContext('2d');
+  var DUR=75.4, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
+    var s=parseInt(q.get('scene'),10); if(s>=1&&s<=7) PARAM_SCENE=s-1;
+    var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
+  var SCENE_END=[4.64,19.15,31.63,41.14,56.02,65.33,75.4];
+  var SCENE_START=[0,4.64,19.15,31.63,41.14,56.02,65.33];
+  var SCENES=[
+    {title:'Hook — buang bahan bakar', sent:'Pesawat ini sengaja membuang bahan bakarnya di udara. Kok bisa?'},
+    {title:'254 vs 193 ton', sent:'Untuk terbang jauh, Boeing tujuh delapan tujuh boleh lepas landas seberat dua ratus lima puluh empat ton. Tapi mendaratnya maksimal hanya seratus sembilan puluh tiga ton, supaya badan dan rodanya tidak kelebihan beban.'},
+    {title:'Tidak bisa langsung turun', sent:'Jadi kalau ada masalah sesaat setelah lepas landas, pilot tidak bisa langsung turun. Selisih enam puluh satu ton itu harus hilang dulu, karena mendarat terlalu berat bisa merusak roda.'},
+    {title:'Menyemprot dari sayap', sent:'Caranya, pesawat berputar di area kosong sambil menyemprotkan avtur dari nozzle di ujung sayap, jauh dari mesin, sekitar dua ton per menit.'},
+    {title:'Menguap di udara + CTA', sent:'Tapi bahan bakar itu tidak menghujani tanah. Dari ketinggian enam ribu kaki, avtur pecah jadi kabut halus dan sebagian besar menguap di udara. Kalau trik ini bikin kamu takjub, like, share, dan follow dulu ya.'},
+    {title:'Kasus nyata British Airways', sent:'Ini bukan teori. British Airways pernah berputar hampir satu jam di atas Inggris, membuang bahan bakar, sebelum mendarat kembali di London.'},
+    {title:'Penutup — pulang selamat', sent:'Jadi membuang bahan bakar itu bukan boros, itu cara pulang dengan selamat. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'}
+  ];
+  // Kalimat per kalimat dari WORDS (timing Whisper asli) — untuk bar info.
+  // Dibangun LAZY di warmup(): IIFE ini jalan SEBELUM module script, jadi
+  // window.WORDS belum ada saat file ini di-parse.
+  var SENTENCES=[];
+  function buildSentences(){
+    if(SENTENCES.length) return;
+    try{
+      var cur=null;
+      (window.WORDS||[]).forEach(function(w){
+        if(!cur) cur={t0:w.t0,t1:w.t1,text:w.w};
+        else { cur.t1=w.t1; cur.text+=' '+w.w; }
+        if(/[.!?]$/.test(w.w)){ SENTENCES.push(cur); cur=null; }
+      });
+      if(cur) SENTENCES.push(cur);
+    }catch(e){}
+  }
+  function sentenceAt(t){
+    buildSentences();
+    for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
+    return '';
+  }
+  function fmt(t){ var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+  SCENES.forEach(function(sc,i){
+    var b=document.createElement('button');
+    b.className='sceneBtn'; b.id='sceneBtn'+i;
+    b.innerHTML='<b>Adegan '+(i+1)+' · '+sc.title+'</b><span class="tm">'+fmt(SCENE_START[i])+'–'+fmt(SCENE_END[i])+' · '+(SCENE_END[i]-SCENE_START[i]).toFixed(1)+' dtk</span><span class="sent">'+sc.sent+'</span>';
+    b.onclick=function(){ if(recording) return; playScene(i); };
+    grid.appendChild(b);
+  });
+  // Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan — VP9
+  // software di HP hanya sanggup ~14,5 fps), lalu VP8, terakhir VP9.
+  // ?codec=vp8 / ?codec=vp9 memaksa codec tertentu (untuk tes).
+  function pickMime(){
+    var prefs = CODEC==='vp9'
+      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+      : CODEC==='vp8'
+      ? ['video/webm;codecs=vp8,opus','video/webm']
+      : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+         'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+    for(var i=0;i<prefs.length;i++){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+    }
+    return '';
+  }
+  function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
+  var actx=null, mediaDest=null, wakeLock=null, rec=null, chunks=[], recording=false,
+      endWall=0, lastRender=0, lastInfo=0, lastT=0, framesDrawn=0,
+      mode='idle', playEnd=DUR, playStartWall=0, playT0=0, rafRunning=false, lastMime='', lastScene=-1, warmed=false;
+
+  function rendererInfo(){
+    try{
+      var gl=glC.getContext('webgl2')||glC.getContext('webgl');
+      var ext=gl.getExtension('WEBGL_debug_renderer_info');
+      return ext? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    }catch(e){ return 'n/a'; }
+  }
+  var iv=setInterval(function(){
+    if(window.__ready){
+      clearInterval(iv);
+      warmup();
+    }
+  },200);
+
+  // Pemanasan: render 3 frame representatif (awal / interior / rumble) supaya
+  // shader terkompilasi SEBELUM REC ditekan — di HP ~instan, di SwiftShader
+  // beberapa detik. Preview akhir di t=0.
+  async function warmup(){
+    statusEl.textContent='Memuat scene Buang Bahan Bakar…';
+    for (const wt of [0, 30, 60]) {
+      window.renderFrame(wt);
+      rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+    window.renderFrame(0);
+    rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+    warmed=true;
+    buildSentences();
+    statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
+    btn.disabled=false;
+    if(PARAM_SCENE>=0){ seekPreview(SCENE_START[PARAM_SCENE]); }
+    else if(PARAM_T>=0){ seekPreview(PARAM_T); }
+    else { updateInfo(0); }
+  }
+
+  function updateInfo(t){
+    var si=SCENE_END.findIndex(function(e){return t<e;}); if(si<0) si=6;
+    if(mode!=='idle') lastScene=si;
+    infoScene.textContent='Adegan '+(si+1)+' · '+SCENES[si].title;
+    var s=sentenceAt(t); if(s) infoSentence.textContent='“'+s+'”';
+    infoTime.textContent='t = '+t.toFixed(1)+' / '+DUR+' dtk';
+    for(var i=0;i<7;i++){ var b=document.getElementById('sceneBtn'+i); if(b) b.classList.toggle('active', i===lastScene); }
+  }
+  function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
+
+  // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
+  // Narasi 75,39 dtk: setelah audio habis, t jalan dari jam dinding.
+  // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
+  // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
+  // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
+  // Chrome (tanpa output audio) jam audio bisa lari ~6x lebih cepat dari waktu
+  // nyata — tanpa pengaman ini rekaman berhenti prematur. Di HP asli jam audio
+  // = jam hardware (real-time) sehingga pengaman ini tidak pernah aktif.
+  function wallT(now){ return (now-playStartWall)/1000; }
+  audio.addEventListener('ended', function(){ if(!endWall) endWall=performance.now(); });
+
+  // FASE 1 (tanpa narasi): bila audio gagal dimuat, t didorong jam dinding.
+  var NO_AUDIO=false;
+  audio.addEventListener('error', function(){ NO_AUDIO=true; });
+  setTimeout(function(){ if(audio.readyState===0) NO_AUDIO=true; }, 4000);
+  function audioTime(now){
+    if(NO_AUDIO) return Math.min(playT0 + wallT(now), DUR);
+    if(audio.ended && endWall) return Math.min(audio.duration + (now-endWall)/1000, DUR);
+    return Math.min(audio.currentTime, DUR);
+  }
+  // Seek yang tahan banting: currentTime yang dipasang SEBELUM metadata
+  // termuat diabaikan diam-diam oleh browser — tunggu metadata dulu, lalu
+  // pasang, lalu verifikasi; bila meleset, pasang ulang sekali.
+  async function seekAudio(t0){
+    if(NO_AUDIO) return;
+    if(audio.readyState<1){
+      await new Promise(function(res){
+        var done=false;
+        function fin(){ if(!done){ done=true; res(); } }
+        try{ audio.addEventListener('loadedmetadata', fin, {once:true}); }catch(e){}
+        setTimeout(fin, 3000);
+      });
+    }
+    try{ audio.currentTime=t0; }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 120); });
+    try{ if(Math.abs(audio.currentTime-t0)>0.5) audio.currentTime=t0; }catch(e){}
+  }
+  async function lockWake(){
+    try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='visible' && recording && !wakeLock) lockWake();
+  });
+
+  function stopPlayback(){ mode='idle'; try{ audio.pause(); }catch(e){} }
+  async function playFrom(t0, end, newMode){
+    if(recording) return;
+    stopPlayback();
+    endWall=0;
+    await seekAudio(t0);
+    mode=newMode; playEnd=end; playT0=t0; playStartWall=performance.now();
+    lastRender=0; lastInfo=0;
+    var p=audio.play();
+    if(p && p.catch) p.catch(function(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; mode='idle'; } });
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+    updateInfo(t0);
+    try{ stage.scrollIntoView({block:'start'}); }catch(e){}
+  }
+  function playScene(i){ playFrom(SCENE_START[i], SCENE_END[i], 'scene'); }
+  function playAll(){ playFrom(0, DUR, 'all'); }
+  playAllBtn.onclick=function(){ playAll(); };
+
+  function tick(now){
+    if(mode==='idle' && !recording){ rafRunning=false; return; }
+    var t=Math.min(audioTime(now), playT0 + wallT(now)+0.5);
+    lastT=t;
+    var endT=recording?DUR:playEnd;
+    if(t>=endT){
+      if(recording){ recording=false; mode='idle'; audio.pause(); try{ rec.stop(); }catch(e){} }
+      else { window.renderFrame(Math.min(endT,DUR)); updateInfo(Math.min(endT,DUR)); mode='idle'; audio.pause(); }
+      rafRunning=false; return;
+    }
+    if(now-lastRender>=33){ // render ~30 fps cukup untuk capture 24 fps
+      lastRender=now;
+      window.renderFrame(t);
+      if(recording){ rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0); framesDrawn++; }
+    }
+    if(now-lastInfo>150){
+      lastInfo=now; updateInfo(t);
+      if(recording){ statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(lastMime); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  btn.onclick=async function(){
+    if(recording) return;
+    stopPlayback();
+    btn.disabled=true; btn.style.display='none';
+    dl.style.display='none';
+    statusEl.textContent='Menyiapkan perekam…';
+    try{ await lockWake(); }catch(e){}
+    try{ await document.documentElement.requestFullscreen(); }catch(e){}
+    try{
+      if(!actx){
+        actx=new (window.AudioContext||window.webkitAudioContext)();
+        var src=actx.createMediaElementSource(audio);
+        mediaDest=actx.createMediaStreamDestination();
+        src.connect(mediaDest);
+        src.connect(actx.destination);
+      }
+      await actx.resume();
+    }catch(e){ statusEl.textContent='Audio gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    var vStream=recC.captureStream(24);
+    var stream=new MediaStream(vStream.getVideoTracks().concat(mediaDest.stream.getAudioTracks()));
+    var mime=pickMime();
+    if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
+    chunks=[];
+    try{
+      var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
+    }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    lastMime=mime;
+    window.__recDebug={mime:mime,actxState:function(){return actx?actx.state:'none';},
+      tracks:function(){return stream.getTracks().map(function(t){return t.kind+':'+t.readyState+(t.muted?':muted':'');});},
+      chunks:function(){return chunks.length;}, recState:function(){return rec?rec.state:'none';},
+      audioT:function(){return audio.currentTime;}, sceneT:function(){return lastT;},
+      frames:function(){return framesDrawn;}, warmed:function(){return warmed;}, errors:[],
+      grab: async function(){
+        try{
+          const t = stream.getVideoTracks()[0];
+          const bmp = await new ImageCapture(t).grabFrame();
+          return bmp.width+'x'+bmp.height;
+        }catch(e){ return 'ERR:'+e.message; }
+      }};
+    rec.onerror=function(ev){ window.__recDebug.errors.push(String((ev.error&&ev.error.name)||ev.error||'unknown')); };
+    rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop=function(){
+      console.log('[rekam] onstop chunks='+chunks.length);
+      var isMp4 = mime.indexOf('mp4')>=0;
+      var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
+      var url=URL.createObjectURL(blob);
+      dl.href=url; dl.download='fueldump-rekam-hp.'+(isMp4?'mp4':'webm');
+      dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+      dl.style.display='inline-block';
+      statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
+      infoScene.textContent='Rekaman selesai.';
+      btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
+      document.body.classList.remove('recording');
+      if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+      if(document.fullscreenElement){ try{document.exitFullscreen();}catch(e){} }
+    };
+    document.body.classList.add('recording');
+    audio.currentTime=0; endWall=0;
+    try{ await audio.play(); }catch(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; } }
+    recording=true;
+    mode='rec';
+    playT0=0;
+    playStartWall=performance.now();
+    rec.start(1000);
+    console.log('[rekam] mulai mime='+mime);
+    infoScene.textContent='● MEREKAM — jangan keluar dari halaman ini';
+    infoSentence.textContent='Codec: '+codecLabel(mime);
+    infoTime.textContent='t = 0,0 / '+DUR+' dtk';
+    lastRender=0; lastInfo=0;
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+  };
+
+  window.__sceneDebug={
+    scene:function(){ var si=SCENE_END.findIndex(function(e){return lastT<e;}); return si<0?6:si; },
+    t:function(){ return lastT; },
+    mode:function(){ return mode; },
+    playScene:playScene, playAll:playAll,
+    info:function(){ return infoScene.textContent+' | '+infoSentence.textContent+' | '+infoTime.textContent; },
+    audioT:function(){ return audio.currentTime; },
+    warmed:function(){ return warmed; },
+    sentences:function(){ return SENTENCES.length; }
+  };
+})();
+</script>
+</body></html>
