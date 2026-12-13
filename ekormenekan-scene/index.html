@@ -27,11 +27,11 @@ body.recording #info,body.recording #panel{display:none}
 body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
 </style>
 </head><body>
-<div id="info"><div id="infoScene">Ekor Menekan ke Bawah — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 76 dtk</div></div>
+<div id="info"><div id="infoScene">Ekor Menekan ke Bawah — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 82 dtk</div></div>
 <div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
 <div id="panel">
 <div id="sceneGrid"></div>
-<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (76 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (82 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
 <div id="status"></div>
 <a id="dlBtn" style="display:none" download="ekormenekan-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
 </div>
@@ -66,26 +66,26 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---- Naskah (kata per adegan, sesuai draf) ----
 const SCENE_WORDS = [
-  { t0: 0, t1: 5.02, words: 'Pesawat ini bisa terbang karena ekornya menekan ke bawah. Kok bisa?'.split(' ') },
-  { t0: 5.02, t1: 17.87, words: 'Kita mengira sayap kecil di ekor ikut mengangkat pesawat. Ternyata tugasnya justru kebalikannya, menekan ekor ke bawah terus menerus. Padahal tanpa tekanan itu, pesawat tidak akan terbang lurus.'.split(' ') },
-  { t0: 17.87, t1: 32.56, words: 'Bayangkan pesawat seperti jungkat jungkit. Pusat beratnya berada di depan pusat gaya angkat sayap, jadi hidungnya cenderung menunduk sendiri. Sayap mengangkat dari belakang titik berat, seperti tangan mengangkat jungkat jungkit dari tempat yang salah.'.split(' ') },
-  { t0: 32.56, t1: 42.1, words: 'Di sinilah ekor bekerja. Udara menekan stabilizer horizontal ke bawah, ekor tertahan, dan hidung tetap terangkat seimbang selama penerbangan.'.split(' ') },
-  { t0: 42.1, t1: 55.89, words: 'Kalau pilot ingin hidung naik, elevator di tepi ekor diangkat. Tekanan ke bawah bertambah, ekor turun, hidung pun naik. Kalau fakta ini bikin kamu takjub, like, share, dan follow dulu ya.'.split(' ') },
-  { t0: 55.89, t1: 65.39, words: 'Untuk perjalanan jauh, seluruh stabilizer dimiringkan perlahan oleh aktuator sekrup listrik. Pesawat tetap seimbang tanpa pilot menahan kendali terus menerus.'.split(' ') },
-  { t0: 65.39, t1: 76.1, words: 'Jadi ekor bukan sayap cadangan. Tanpa tekanan ke bawah itu, hidung pesawat langsung menukik. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'.split(' ') },
+  { t0: 0, t1: 7.36, words: 'Pesawat ini bisa terbang karena ekornya menekan ke bawah. Kok bisa?'.split(' ') },
+  { t0: 7.36, t1: 22.41, words: 'Kita mengira sayap kecil di ekor ikut mengangkat pesawat. Ternyata tugasnya justru kebalikannya, menekan ekor ke bawah terus menerus. Padahal tanpa tekanan itu, pesawat tidak akan terbang lurus.'.split(' ') },
+  { t0: 22.41, t1: 38.08, words: 'Bayangkan pesawat seperti jungkat jungkit. Pusat beratnya berada di depan pusat gaya angkat sayap, jadi hidungnya cenderung menunduk sendiri. Sayap mengangkat dari belakang titik berat, seperti tangan mengangkat jungkat jungkit dari tempat yang salah.'.split(' ') },
+  { t0: 38.08, t1: 48.62, words: 'Di sinilah ekor bekerja. Udara menekan stabilizer horizontal ke bawah, ekor tertahan, dan hidung tetap terangkat seimbang selama penerbangan.'.split(' ') },
+  { t0: 48.62, t1: 61.86, words: 'Kalau pilot ingin hidung naik, elevator di tepi ekor diangkat. Tekanan ke bawah bertambah, ekor turun, hidung pun naik. Kalau fakta ini bikin kamu takjub, like, share, dan follow dulu ya.'.split(' ') },
+  { t0: 61.86, t1: 71.65, words: 'Untuk perjalanan jauh, seluruh stabilizer dimiringkan perlahan oleh aktuator sekrup listrik. Pesawat tetap seimbang tanpa pilot menahan kendali terus menerus.'.split(' ') },
+  { t0: 71.65, t1: 82.2, words: 'Jadi ekor bukan sayap cadangan. Tanpa tekanan ke bawah itu, hidung pesawat langsung menukik. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'.split(' ') },
 ];
 const SCENE_END = SCENE_WORDS.map(s => s.t1);
-// WORDS tahap 2: timestamp Whisper persis dari narasi final
-// narasi-ekormenekan-v1.mp3 (76,08 dtk; Kore take1 + atempo S1/S3/S5/S7,
-// 167/167 kata kanonis, semua adegan <=148 kata/mnt).
+// WORDS v2: timestamp Whisper persis dari narasi-ekormenekan-v2.mp3
+// (82,19 dtk; Kore take emosi kuat 13 Des atas keluhan monoton Kartika,
+// F0 std 51,1 Hz vs 39,4 take lama; 167/167 kata, tempo <=150 kata/mnt).
 const WORD_TIMES = [
-  [0.000,0.500], [0.500,0.860], [0.860,1.200], [1.200,1.620], [1.620,1.900], [1.900,2.400], [2.400,2.760], [2.760,2.900], [2.900,3.380], [3.780,4.020], [4.020,4.460], // S1
-  [5.580,6.080], [6.080,6.560], [6.560,6.920], [6.920,7.220], [7.220,7.340], [7.340,7.660], [7.660,7.900], [7.900,8.240], [8.240,8.700], [9.080,9.620], [9.620,10.120], [10.120,10.400], [10.400,11.040], [11.420,11.920], [11.920,12.180], [12.180,12.300], [12.300,12.640], [12.640,12.860], [12.860,13.260], [13.860,14.520], [14.520,14.800], [14.800,15.180], [15.180,15.460], [15.840,16.220], [16.220,16.400], [16.400,16.640], [16.640,16.900], [16.900,17.360], // S2
-  [18.380,19.140], [19.140,19.620], [19.620,19.840], [19.840,20.280], [20.280,20.720], [21.180,21.560], [21.560,22.040], [22.040,22.380], [22.380,22.560], [22.560,22.860], [22.860,23.180], [23.180,23.360], [23.360,23.680], [23.680,24.160], [24.400,24.740], [24.740,25.260], [25.260,25.620], [25.620,25.980], [25.980,26.360], [26.920,27.480], [27.480,27.900], [27.900,28.120], [28.120,28.440], [28.440,28.740], [28.740,29.160], [29.400,29.700], [29.700,30.140], [30.140,30.560], [30.560,30.820], [30.820,31.160], [31.160,31.360], [31.360,31.680], [31.680,31.840], [31.840,32.160], // S3
-  [32.960,33.640], [33.640,34.000], [34.000,34.360], [34.360,34.860], [35.360,35.720], [35.720,36.140], [36.140,36.660], [36.660,37.120], [37.120,37.360], [37.360,37.760], [38.020,38.320], [38.320,38.860], [39.320,39.360], [39.360,39.660], [39.660,39.980], [39.980,40.300], [40.300,40.740], [40.740,41.060], [41.060,41.580], // S4
-  [42.620,43.280], [43.280,43.600], [43.600,43.900], [43.900,44.200], [44.200,44.580], [44.960,45.380], [45.380,45.720], [45.720,45.920], [45.920,46.220], [46.220,46.820], [47.280,47.560], [47.560,47.780], [47.780,48.080], [48.080,48.720], [49.060,49.320], [49.320,49.800], [50.040,50.280], [50.280,50.440], [50.440,50.880], [51.300,51.680], [51.680,52.040], [52.040,52.260], [52.260,52.600], [52.600,52.840], [52.840,53.360], [53.860,54.020], [54.260,54.340], [54.340,54.600], [54.600,54.840], [54.840,55.160], [55.160,55.420], // S5
-  [56.360,57.060], [57.060,57.540], [57.540,58.080], [58.080,58.540], [58.540,59.080], [59.080,59.640], [59.640,60.140], [60.140,60.300], [60.300,60.800], [60.800,61.160], [61.160,61.580], [61.900,62.260], [62.260,62.580], [62.580,63.020], [63.140,63.360], [63.360,63.560], [63.560,63.900], [63.900,64.260], [64.260,64.440], [64.440,64.860], // S6
-  [65.920,66.640], [66.640,67.040], [67.040,67.280], [67.280,67.640], [67.640,68.080], [68.640,68.940], [68.940,69.360], [69.360,69.460], [69.460,69.780], [69.780,70.080], [70.300,70.520], [70.520,70.920], [70.920,71.300], [71.300,71.820], [72.220,72.520], [72.520,72.820], [72.820,73.040], [73.040,73.160], [73.160,73.400], [73.400,73.680], [73.680,74.440], [74.860,75.120], [75.120,75.240], [75.240,75.700], // S7
+  [0.000,0.667], [0.667,1.051], [1.051,1.758], [1.758,2.323], [2.323,2.848], [2.848,3.576], [3.576,4.646], [4.646,4.828], [4.828,5.737], [6.141,6.465], [6.465,6.828], // S1
+  [7.899,8.343], [8.343,8.949], [8.949,9.333], [9.333,9.636], [9.636,9.778], [9.778,10.141], [10.141,10.525], [10.525,10.929], [10.929,11.475], [12.040,12.788], [12.788,13.596], [13.596,14.141], [14.141,14.808], [15.131,15.717], [15.717,16.000], [16.000,16.121], [16.121,16.545], [16.545,17.111], [17.111,17.515], [18.263,19.071], [19.071,19.414], [19.414,19.838], [19.838,20.121], [20.121,20.848], [20.848,21.030], [21.030,21.313], [21.313,21.576], [21.576,22.081], // S2
+  [22.747,23.596], [23.596,24.081], [24.081,24.323], [24.323,24.747], [24.747,25.111], [25.576,26.061], [26.061,26.566], [26.566,26.869], [26.869,27.030], [27.030,27.354], [27.354,27.717], [27.717,27.939], [27.939,28.202], [28.202,28.626], [28.626,29.434], [29.434,30.121], [30.121,30.525], [30.525,30.889], [30.889,31.253], [31.939,32.485], [32.485,32.909], [32.909,33.131], [33.131,33.616], [33.616,33.919], [33.919,34.263], [34.525,35.071], [35.071,35.414], [35.414,35.838], [35.838,36.121], [36.121,36.525], [36.525,36.788], [36.788,37.152], [37.152,37.313], [37.313,37.697], // S3
+  [38.465,38.869], [38.869,39.313], [39.313,39.798], [39.798,40.303], [40.929,41.374], [41.374,41.838], [41.838,42.465], [42.465,42.949], [42.949,43.273], [43.273,43.737], [44.040,44.384], [44.384,44.970], [44.970,45.455], [45.455,45.899], [45.899,46.222], [46.222,46.566], [46.566,47.010], [47.010,47.616], [47.616,48.162], // S4
+  [49.071,49.556], [49.556,49.859], [49.859,50.121], [50.121,50.384], [50.384,50.707], [51.111,51.576], [51.576,51.818], [51.818,52.040], [52.040,52.323], [52.323,52.869], [53.333,53.697], [53.697,53.859], [53.859,54.141], [54.141,54.667], [55.010,55.232], [55.232,55.616], [55.960,56.202], [56.202,56.364], [56.364,56.768], [57.333,57.697], [57.697,58.101], [58.101,58.263], [58.263,58.545], [58.545,58.727], [58.727,59.192], [59.434,59.798], [60.162,60.404], [60.404,60.727], [60.727,60.970], [60.970,61.273], [61.273,61.495], // S5
+  [62.222,62.687], [62.687,63.212], [63.212,63.778], [63.879,64.222], [64.222,64.808], [64.808,65.333], [65.333,65.879], [65.879,66.121], [66.121,66.667], [66.667,67.059], [67.059,67.515], [68.061,68.485], [68.485,68.808], [68.808,69.253], [69.253,69.636], [69.636,69.859], [69.859,70.242], [70.242,70.687], [70.687,70.889], [70.889,71.253], // S6
+  [72.040,72.586], [72.586,73.152], [73.152,73.394], [73.394,73.737], [73.737,74.182], [74.687,75.111], [75.111,75.515], [75.515,75.616], [75.616,75.919], [75.919,76.162], [76.485,76.808], [76.808,77.293], [77.293,77.960], [77.960,78.444], [78.828,79.172], [79.172,79.495], [79.495,79.677], [79.677,79.818], [79.818,80.020], [80.020,80.283], [80.283,80.949], [81.394,81.657], [81.657,81.778], [81.778,82.101], // S7
 ];
 const WORDS = [];
 {
@@ -168,17 +168,17 @@ window.cueRenderInfo = function (t) {
   return out;
 };
 const SUBS = [
-  { t0: 0, t1: 5.02, headline: ['EKOR MENEKAN KE BAWAH'] },
-  { t0: 5.02, t1: 17.87, headline: ['BUKAN MENGANGKAT'] },
-  { t0: 17.87, t1: 32.56, headline: ['JUNGKAT-JUNGKIT'] },
-  { t0: 32.56, t1: 42.1, headline: ['EKOR MENAHAN HIDUNG'] },
-  { t0: 42.1, t1: 55.89, headline: ['ELEVATOR DIANGKAT'] },
-  { t0: 55.89, t1: 65.39, headline: ['TRIM STABILIZER'] },
-  { t0: 65.39, t1: 76.1, headline: null },
+  { t0: 0, t1: 7.36, headline: ['EKOR MENEKAN KE BAWAH'] },
+  { t0: 7.36, t1: 22.41, headline: ['BUKAN MENGANGKAT'] },
+  { t0: 22.41, t1: 38.08, headline: ['JUNGKAT-JUNGKIT'] },
+  { t0: 38.08, t1: 48.62, headline: ['EKOR MENAHAN HIDUNG'] },
+  { t0: 48.62, t1: 61.86, headline: ['ELEVATOR DIANGKAT'] },
+  { t0: 61.86, t1: 71.65, headline: ['TRIM STABILIZER'] },
+  { t0: 71.65, t1: 82.2, headline: null },
 ];
 
 // ---- Renderer / scene ----
-const W = 720, H = 1280, DUR = 76.1;
+const W = 720, H = 1280, DUR = 82.2;
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
 // setSize(W,H,false): JANGAN tulis inline style — cacat label 9 Des.
 renderer.setSize(W, H, false);
@@ -491,8 +491,8 @@ async function loadPlane() {
   };
   // Elevator + trim stabilizer dari mesh model asli (rotasi sumbu X).
   window.__moveTail = (t) => {
-    const elevA = 0.24 * smoothstep(wordAt(4, 6), wordAt(4, 9), t) * (1 - smoothstep(wordAt(4, 16), 55.89, t));
-    const trimA = -0.02 + 0.055 * smoothstep(wordAt(5, 4), wordAt(5, 10), t) - 0.02 * smoothstep(65.39, 69.78, t);
+    const elevA = 0.24 * smoothstep(wordAt(4, 6), wordAt(4, 9), t) * (1 - smoothstep(wordAt(4, 16), 61.86, t));
+    const trimA = -0.02 + 0.055 * smoothstep(wordAt(5, 4), wordAt(5, 10), t) - 0.02 * smoothstep(71.65, 75.97, t);
     const touched = new Set();
     for (const f of tailVerts) {
       let y = f.oy, z = f.oz, ny = f.ony, nz = f.onz;
@@ -573,9 +573,9 @@ const engineFx = { blur: [], shimmerMats: [] };
 
 // ---- Gerak pesawat: berputar holding, analitik dari t (deterministik) ----
 const ORBIT_R = 15, OMEGA = 0.16, THETA0 = 0.6;
-const ALT_KEYS = [[0.00, 0], [32.56, 0.3], [55.89, 0.8], [76.10, 0.6]];
-const BANK_KEYS = [[0.00, 0.16], [17.87, 0.10], [32.56, 0.20], [42.10, 0.14], [55.89, 0.18], [65.39, 0.12], [76.10, 0.08]];
-const PITCH_KEYS = [[0.00, 0.02], [17.87, 0.0], [24.04, -0.02], [28.94, -0.09], [32.56, -0.07], [36.26, 0.0], [42.10, 0.02], [45.98, 0.10], [50.07, 0.12], [55.89, 0.04], [65.39, 0.03], [68.76, -0.10], [71.31, -0.12], [73.35, 0.02], [76.10, 0.03]];
+const ALT_KEYS = [[0.00, 0], [38.08, 0.3], [61.86, 0.8], [82.20, 0.6]];
+const BANK_KEYS = [[0.00, 0.16], [22.41, 0.10], [38.08, 0.20], [48.62, 0.14], [61.86, 0.18], [71.65, 0.12], [82.20, 0.08]];
+const PITCH_KEYS = [[0.00, 0.02], [22.41, 0.0], [28.99, -0.02], [34.22, -0.09], [38.08, -0.07], [42.17, 0.0], [48.62, 0.02], [52.35, 0.10], [56.27, 0.12], [61.86, 0.04], [71.65, 0.03], [74.97, -0.10], [77.48, -0.12], [79.49, 0.02], [82.20, 0.03]];
 function planeStateAt(t) {
   const th = THETA0 + OMEGA * t;
   const pos = new THREE.Vector3(ORBIT_R * Math.sin(th), valAt(ALT_KEYS, t), ORBIT_R * Math.cos(th));
@@ -652,30 +652,30 @@ function updateForces(t) {
   // Panah tekan ekor: hook ON, dugaan biru di S2, reveal membesar S4,
   // bertambah S5, hilang sesaat di twist S7 lalu kembali.
   let tailA = 0.95, tailScale = 1.0;
-  if (t >= 5.02 && t < wordAt(1, 13)) tailA = 0.22;
-  if (t >= 17.87 && t < 32.56) tailA = 0.55;
+  if (t >= 7.36 && t < wordAt(1, 13)) tailA = 0.22;
+  if (t >= 22.41 && t < 38.08) tailA = 0.55;
   tailScale = 1 + 0.28 * smoothstep(wordAt(3, 5), wordAt(3, 8), t)
     + 0.25 * smoothstep(wordAt(4, 10), wordAt(4, 13), t)
-    - 0.18 * smoothstep(55.89, 57.79, t);
+    - 0.18 * smoothstep(61.86, 63.82, t);
   tailA *= 1 - 0.97 * smoothstep(wordAt(6, 5), wordAt(6, 7), t) * (1 - smoothstep(wordAt(6, 12), wordAt(6, 14), t));
   for (const a of [tailDown, tailDown2]) {
     a.userData.mat.opacity = tailA;
     a.scale.setScalar(tailScale * pulse);
     a.visible = tailA > 0.02;
   }
-  const blueA = 0.9 * env(t, 5.43, wordAt(1, 13), 0.6);
+  const blueA = 0.9 * env(t, 7.84, wordAt(1, 13), 0.6);
   tailUpBlue.userData.mat.opacity = blueA;
   tailUpBlue.scale.setScalar(pulse);
   tailUpBlue.visible = blueA > 0.02;
-  const liftA = 0.95 * env(t, wordAt(2, 8), 32.56, 0.6);
+  const liftA = 0.95 * env(t, wordAt(2, 8), 38.08, 0.6);
   wingLift.userData.mat.opacity = Math.min(0.95, liftA);
   wingLift.scale.setScalar(pulse);
   wingLift.visible = liftA > 0.02;
-  const cgA = 0.95 * env(t, wordAt(2, 5), 42.10, 0.6);
+  const cgA = 0.95 * env(t, wordAt(2, 5), 48.62, 0.6);
   cgMark.userData.mat.opacity = cgA;
   cgMark.scale.setScalar(1 + 0.12 * Math.sin(t * 5.0));
   cgMark.visible = cgA > 0.02;
-  const flowA = 0.75 * env(t, wordAt(3, 4), 65.39, 0.7);
+  const flowA = 0.75 * env(t, wordAt(3, 4), 71.65, 0.7);
   flowLines.mat.opacity = flowA;
   for (const line of flowLines) {
     const u = ((t * 0.55 + line.userData.ph) % 1 + 1) % 1;
@@ -827,19 +827,19 @@ function ctaIcons(t0, t1, t, cy = 220) {
 // Satu jalur terus-menerus mengikuti pesawat berputar, tanpa hard cut.
 const CAM_KEYS = [
   [0.00, 13.5, 3.4, -15.5, 0, -0.1, -1.2, 52],
-  [5.02, 16, 3.0, -13, 0, -0.1, -1.0, 52],
-  [9.95, 25, 2.4, -3, 0, 0, -0.6, 50],
-  [17.87, 25.5, 2.2, 1.5, 0, 0, -0.4, 50],
-  [25.02, 24, 2.6, 3.5, 0, 0, -0.4, 50],
-  [32.56, 19, 3.2, -8, 0, 0.1, -2.2, 50],
-  [37.39, 12.5, 3.0, -14.5, 0, 0.2, -3.6, 50],
-  [42.10, 11, 2.8, -15, 0, 0.2, -3.8, 50],
-  [47.00, 8.5, 2.2, -12.5, 0, 0.2, -4.8, 50],
-  [55.89, 9.5, 2.6, -13.5, 0, 0.2, -4.4, 50],
-  [60.43, 10.5, 3.0, -14.5, 0, 0.2, -4.0, 50],
-  [65.39, 13, 3.0, -13, 0, 0.1, -2.5, 52],
-  [70.29, 20, 2.6, -4, 0, 0, -0.8, 52],
-  [76.10, 17.5, 3.0, 17.5, 0, -0.1, 0, 52],
+  [7.36, 16, 3.0, -13, 0, -0.1, -1.0, 52],
+  [13.13, 25, 2.4, -3, 0, 0, -0.6, 50],
+  [22.41, 25.5, 2.2, 1.5, 0, 0, -0.4, 50],
+  [30.04, 24, 2.6, 3.5, 0, 0, -0.4, 50],
+  [38.08, 19, 3.2, -8, 0, 0.1, -2.2, 50],
+  [43.42, 12.5, 3.0, -14.5, 0, 0.2, -3.6, 50],
+  [48.62, 11, 2.8, -15, 0, 0.2, -3.8, 50],
+  [53.32, 8.5, 2.2, -12.5, 0, 0.2, -4.8, 50],
+  [61.86, 9.5, 2.6, -13.5, 0, 0.2, -4.4, 50],
+  [66.54, 10.5, 3.0, -14.5, 0, 0.2, -4.0, 50],
+  [71.65, 13, 3.0, -13, 0, 0.1, -2.5, 52],
+  [76.48, 20, 2.6, -4, 0, 0, -0.8, 52],
+  [82.20, 17.5, 3.0, 17.5, 0, -0.1, 0, 52],
 ];
 function keysAt(keys, t) {
   if (t <= keys[0][0]) return keys[0].slice(1);
@@ -897,34 +897,34 @@ function renderFrame(t) {
   const cgAnchor = localToWorldAt(new THREE.Vector3(0, 0.1, 1.35), t);
   const elevAnchor = localToWorldAt(new THREE.Vector3(2.3, 0.45, -6.55), t);
   if (si === 0) {
-    bigCard('EKOR MENEKAN', 'KE BAWAH — KOK BISA?', 0.35, 4.5, t, '#FF5A3C', 92, 500, 112, 46, 20);
-    label(tailAnchor, 'STABILIZER EKOR', 'menekan ke bawah', wordAt(0, 5), 5.02, t, 1, 0, { pin: { x: 390, y: 800 } });
+    bigCard('EKOR MENEKAN', 'KE BAWAH — KOK BISA?', 0.35, 6.76, t, '#FF5A3C', 92, 500, 112, 46, 20);
+    label(tailAnchor, 'STABILIZER EKOR', 'menekan ke bawah', wordAt(0, 5), 7.36, t, 1, 0, { pin: { x: 390, y: 800 } });
   }
   if (si === 1) {
-    bigCard('BUKAN MENGANGKAT', 'JUSTRU MENEKAN TURUN', wordAt(1, 10), 17.87 - wordAt(1, 10) + 0.3, t, '#FF5A3C', 92, 520, 112, 42, 19);
-    label(tailAnchor, 'SAYAP KECIL DI EKOR', 'tugasnya menekan turun', wordAt(1, 14), 17.87, t, 1, 0, { pin: { x: 360, y: 800 } });
+    bigCard('BUKAN MENGANGKAT', 'JUSTRU MENEKAN TURUN', wordAt(1, 10), 22.41 - wordAt(1, 10) + 0.3, t, '#FF5A3C', 92, 520, 112, 42, 19);
+    label(tailAnchor, 'SAYAP KECIL DI EKOR', 'tugasnya menekan turun', wordAt(1, 14), 22.41, t, 1, 0, { pin: { x: 360, y: 800 } });
   }
   if (si === 2) {
-    bigCard('HIDUNG MENUNDUK', 'PUSAT BERAT DI DEPAN', wordAt(2, 11), 32.56 - wordAt(2, 11) + 0.3, t, '#F4B63F', 92, 520, 112, 44, 19);
+    bigCard('HIDUNG MENUNDUK', 'PUSAT BERAT DI DEPAN', wordAt(2, 11), 38.08 - wordAt(2, 11) + 0.3, t, '#F4B63F', 92, 520, 112, 44, 19);
     label(cgAnchor, 'PUSAT BERAT', 'di depan gaya angkat sayap', wordAt(2, 5), wordAt(2, 19), t, 1, 0, { pin: { x: 330, y: 800 } });
-    label(wingAnchor, 'GAYA ANGKAT SAYAP', 'mengangkat dari belakang', wordAt(2, 19), 32.56, t, 1, 0, { pin: { x: 340, y: 800 } });
+    label(wingAnchor, 'GAYA ANGKAT SAYAP', 'mengangkat dari belakang', wordAt(2, 19), 38.08, t, 1, 0, { pin: { x: 340, y: 800 } });
   }
   if (si === 3) {
-    bigCard('EKOR MENAHAN', 'HIDUNG TETAP SEIMBANG', wordAt(3, 5), 42.10 - wordAt(3, 5) + 0.3, t, '#3ddc5a', 92, 520, 112, 46, 19);
-    label(tailAnchor, 'UDARA MENEKAN EKOR', 'stabilizer horizontal', wordAt(3, 5), 42.10, t, 1, 0, { pin: { x: 350, y: 800 } });
+    bigCard('EKOR MENAHAN', 'HIDUNG TETAP SEIMBANG', wordAt(3, 5), 48.62 - wordAt(3, 5) + 0.3, t, '#3ddc5a', 92, 520, 112, 46, 19);
+    label(tailAnchor, 'UDARA MENEKAN EKOR', 'stabilizer horizontal', wordAt(3, 5), 48.62, t, 1, 0, { pin: { x: 350, y: 800 } });
   }
   if (si === 4) {
     bigCard('ELEVATOR NAIK', 'EKOR TURUN, HIDUNG NAIK', wordAt(4, 6), wordAt(4, 19) - wordAt(4, 6) + 0.4, t, '#F4B63F', 92, 520, 112, 46, 19);
     label(elevAnchor, 'ELEVATOR DIANGKAT', 'tekanan turun bertambah', wordAt(4, 6), wordAt(4, 19), t, 1, 0, { pin: { x: 350, y: 800 } });
-    ctaIcons(wordAt(4, 25), 55.89, t, 800);
+    ctaIcons(wordAt(4, 25), 61.86, t, 800);
   }
   if (si === 5) {
-    bigCard('TRIM STABILIZER', 'SEIMBANG TANPA DITAHAN', wordAt(5, 4), 65.39 - wordAt(5, 4) + 0.3, t, '#4db2ff', 92, 520, 112, 44, 19);
-    label(tailAnchor, 'AKTUATOR SEKRUP LISTRIK', 'memiringkan stabilizer perlahan', wordAt(5, 7), 65.39, t, 1, 0, { pin: { x: 300, y: 800 } });
+    bigCard('TRIM STABILIZER', 'SEIMBANG TANPA DITAHAN', wordAt(5, 4), 71.65 - wordAt(5, 4) + 0.3, t, '#4db2ff', 92, 520, 112, 44, 19);
+    label(tailAnchor, 'AKTUATOR SEKRUP LISTRIK', 'memiringkan stabilizer perlahan', wordAt(5, 7), 71.65, t, 1, 0, { pin: { x: 300, y: 800 } });
   }
   if (si === 6) {
     bigCard('TANPA TEKANAN EKOR', 'HIDUNG LANGSUNG MENUKIK', wordAt(6, 5), wordAt(6, 14) - wordAt(6, 5) + 0.3, t, '#FF5A3C', 92, 540, 112, 42, 19);
-    closingText('VIDEO APA SELANJUTNYA?', 'Tulis di komentar', wordAt(6, 14), 76.1, t);
+    closingText('VIDEO APA SELANJUTNYA?', 'Tulis di komentar', wordAt(6, 14), 82.2, t);
   }
   captions(t);
 }
@@ -949,12 +949,12 @@ window.DUR = DUR;
       audio=document.getElementById('nar'),
       glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
       recC=document.getElementById('rec'), rctx=recC.getContext('2d');
-  var DUR=76.1, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  var DUR=82.2, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
   try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
     var s=parseInt(q.get('scene'),10); if(s>=1&&s<=7) PARAM_SCENE=s-1;
     var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
-  var SCENE_END=[5.02,17.87,32.56,42.10,55.89,65.39,76.1];
-  var SCENE_START=[0,5.02,17.87,32.56,42.10,55.89,65.39];
+  var SCENE_END=[7.36,22.41,38.08,48.62,61.86,71.65,82.2];
+  var SCENE_START=[0,7.36,22.41,38.08,48.62,61.86,71.65];
   var SCENES=[
     {title:'Hook — ekor menekan ke bawah', sent:'Pesawat ini bisa terbang karena ekornya menekan ke bawah. Kok bisa?'},
     {title:'Bukan mengangkat', sent:'Kita mengira sayap kecil di ekor ikut mengangkat pesawat. Ternyata tugasnya justru kebalikannya, menekan ekor ke bawah terus menerus. Padahal tanpa tekanan itu, pesawat tidak akan terbang lurus.'},
@@ -1059,7 +1059,7 @@ window.DUR = DUR;
   function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
 
   // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
-  // Narasi Kore 76,08 dtk: setelah audio habis, t jalan dari jam dinding.
+  // Narasi Kore 82,19 dtk: setelah audio habis, t jalan dari jam dinding.
   // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
   // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
   // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
