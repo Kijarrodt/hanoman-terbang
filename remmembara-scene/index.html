@@ -467,9 +467,13 @@ const scroll = { runwayTex: null, grassTex: null, lights: [], cones: [], signs: 
 }
 function updateScroll(t) {
   const travel = travelAt(t);
-  // Satu segmen tekstur landasan = 340/26 unit; marka tengah mengalir -Z.
-  scroll.runwayTex.offset.y = (travel / (340 / 26)) % 1;
-  scroll.grassTex.offset.y = (travel / (420 / 24)) % 1;
+  // Satu segmen tekstur landasan = 340/26 unit. Hidung pesawat +Z, jadi
+  // dunia harus mengalir ke -Z (ke ekor). Bidang tanah rotation.x=-PI/2:
+  // v tekstur naik ke arah -Z, maka offset.y harus BERKURANG agar marka
+  // bergerak -Z. (Tanda positif = marka mengalir searah hidung, pesawat
+  // terlihat mundur — keluhan Kartika 13 Des.)
+  scroll.runwayTex.offset.y = -(travel / (340 / 26)) % 1;
+  scroll.grassTex.offset.y = -(travel / (420 / 24)) % 1;
   const wrap = (z, span) => ((z + span / 2) % span + span) % span - span / 2;
   for (const l of scroll.lights) l.obj.position.z = wrap(l.baseZ - travel, 176);
   for (const cn of scroll.cones) cn.obj.position.z = wrap(cn.baseZ - travel, 128);
