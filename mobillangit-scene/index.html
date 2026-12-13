@@ -1,0 +1,1315 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Mobil Menempel di Langit-Langit — Penonton Adegan</title>
+<script src="./tools/vendor/addons/libs/meshopt_decoder.js"></script>
+<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js","three/addons/":"./tools/vendor/addons/"}}</script>
+<style>
+/* --- PENONTON ADEGAN (8 Des 2026) --- */
+html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
+#info{padding:12px 14px;background:#141a22;border-bottom:1px solid #2a3340}
+#infoScene{font-size:20px;font-weight:800;color:#ffd60a}
+#infoSentence{font-size:15px;line-height:1.5;margin-top:6px;min-height:44px}
+#infoTime{font-size:14px;color:#9fb0c3;margin-top:4px}
+#stage{position:relative;width:min(100vw,56.25vh);max-width:480px;aspect-ratio:9/16;margin:8px auto;background:#000}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+#panel{max-width:720px;margin:0 auto;padding:10px 12px 28px}
+#sceneGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sceneBtn{text-align:left;background:#1a222d;color:#fff;border:2px solid #2a3340;border-radius:12px;padding:10px 12px;font:14px/1.45 monospace;cursor:pointer}
+.sceneBtn b{display:block;font-size:15px;color:#ffd60a}
+.sceneBtn .tm{color:#9fb0c3;font-size:12px}
+.sceneBtn .sent{display:block;margin-top:4px;font-size:12px;color:#dbe4ee;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sceneBtn.active{border-color:#f26b1d;background:#2a2118}
+#controls{display:flex;gap:10px;margin-top:12px}
+#playAllBtn{flex:1;font-size:18px;font-weight:800;padding:16px 10px;background:#1e8e3e;color:#fff;border:0;border-radius:12px}
+#recBtn{font-size:20px;font-weight:800;padding:16px 22px;background:#d21f1f;color:#fff;border:0;border-radius:12px}
+#recBtn:disabled{opacity:.5}
+#status{font-size:14px;margin-top:12px;min-height:20px}
+#dlBtn{display:inline-block;margin-top:10px;font-size:18px;font-weight:700;padding:14px 26px;background:#1e8e3e;color:#fff;border-radius:12px;text-decoration:none}
+body.recording #info,body.recording #panel{display:none}
+body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
+</style>
+</head><body>
+<div id="info"><div id="infoScene">Mobil Menempel di Langit-Langit — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 62 dtk</div></div>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
+<div id="panel">
+<div id="sceneGrid"></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (62 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="status"></div>
+<a id="dlBtn" style="display:none" download="mobillangit-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ===== KITA BEDAH — MOBIL MENEMPEL DI LANGIT-LANGIT =====
+// Slot MALAM Selasa 15 Des 2026 pk 19.30 WIB, profil Kiki Rizki.
+// Dipilih Kartika 13 Des sesudah views menurun: pola keanehan TERLIHAT
+// di frame pertama. Padat 129 kata, 6 adegan, DUR estimasi 55,5 dtk.
+// Hook: "Mobil ini menempel di langit-langit. Yang menahannya cuma udara."
+// FAKTA (cek 13 Des): downforce F1 = berat mobil di ~200 km/jam
+// (estimasi 180-220), >2x berat di 300 km/jam, berat +-800 kg;
+// F1 belum pernah benar-benar terbalik. McMurtry Speirling 11 Apr 2025
+// berkendara terbalik +-5 dtk, kipas 2.000 kg downforce dari diam.
+// F1 = model 3D ASLI Mint (f1-mint.glb, dipilih Kartika 13 Des 18.28,
+// kandidat nomor 1; satu mesh, roda tidak bisa berputar terpisah —
+// gerak dibaca dari scroll terowongan). Mobil kipas = GLB endurance
+// vinish.dev CC BY 4.0 + kipas belakang (diganti 13 Des 18.33).
+// TIMING KATA TAHAP 1 = ESTIMASI; dikunci Whisper di tahap 2.
+// Kuning subtitle TEPAT SATU kata yang diucapkan (Kartika 12 Des).
+// Batas adegan: S1 [0-4,2]; S2 [4,2-11]; S3 [11-20]; S4 [20-30];
+// S5 [30-45,5]; S6 [45,5-55,5].
+
+const SCENE_WORDS = [
+  { t0: 0, t1: 5.24, words: 'Mobil ini menempel di langit-langit. Yang menahannya cuma udara.'.split(' ') },
+  { t0: 5.24, t1: 13.44, words: 'Ini mobil Formula 1. Sayapnya kebalikan sayap pesawat: bukan mengangkat, tapi menekan mobil ke bawah.'.split(' ') },
+  { t0: 13.44, t1: 23.28, words: 'Makin kencang, tekanannya makin besar. Di dua ratus kilometer per jam, tekanan udara menyamai berat mobilnya sendiri, sekitar delapan ratus kilo.'.split(' ') },
+  { t0: 23.28, t1: 35.12, words: 'Balik mobilnya di langit-langit terowongan, udara tetap menahannya di atas. Tapi melambat sedikit saja, mobil langsung jatuh. Makanya F1 belum pernah benar-benar melakukannya.'.split(' ') },
+  { t0: 35.12, t1: 52.48, words: 'Yang sudah membuktikan justru mobil kipas listrik ini. Kipasnya menyedot udara dari bawah mobil, menghasilkan tekanan dua ton bahkan saat diam. Tahun lalu ia berkendara terbalik sungguhan. Kalau fakta ini bikin kamu takjub, like, share, dan follow dulu ya.'.split(' ') },
+  { t0: 52.48, t1: 62.4, words: 'Jadi yang menempelkan mobil ke langit-langit bukan lem, tapi udara yang ditekan. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'.split(' ') },
+];
+const SCENE_END = SCENE_WORDS.map(s => s.t1);
+const WORD_TIMES = [
+  [0.000,0.540], [0.540,1.020], [1.020,2.020], [2.020,2.200], [2.200,2.920], [3.120,3.520], [3.520,4.160], [4.160,4.780], [4.780,5.240], // S1
+  [5.900,6.280], [6.280,6.840], [6.840,7.380], [7.380,7.660], [8.180,8.800], [8.800,9.360], [9.360,9.740], [9.740,10.140], [10.400,10.760], [10.760,11.360], [11.680,12.080], [12.080,12.540], [12.540,12.860], [12.860,13.080], [13.080,13.440], // S2
+  [14.060,14.460], [14.460,14.980], [15.340,15.740], [15.740,16.060], [16.060,16.280], [16.880,17.060], [17.060,17.400], [17.060,17.400], [17.400,17.840], [17.840,18.260], [18.260,18.520], [18.960,19.280], [19.280,19.660], [19.660,20.180], [20.180,20.520], [20.520,20.980], [20.980,21.320], [21.780,22.240], [22.240,22.760], [22.240,22.760], [22.760,23.280], // S3
+  [24.020,24.560], [24.560,25.060], [25.060,25.180], [25.180,25.700], [25.700,26.260], [26.560,26.920], [26.920,27.260], [27.260,27.620], [27.620,27.780], [27.780,28.160], [28.160,29.080], [29.080,29.800], [29.800,30.100], [30.100,30.500], [30.820,31.240], [31.240,31.620], [31.620,32.060], [32.340,32.980], [32.980,33.540], [33.540,33.740], [33.740,34.040], [34.040,34.560], [34.560,35.120], // S4
+  [35.660,36.100], [36.100,36.360], [36.360,37.020], [37.020,37.840], [37.840,38.200], [38.200,38.600], [38.600,38.980], [38.980,39.200], [39.740,40.300], [40.300,40.640], [40.640,41.040], [41.040,41.260], [41.260,41.500], [41.500,41.860], [42.240,42.820], [42.820,43.240], [43.240,43.480], [43.480,43.740], [43.740,44.520], [44.520,44.720], [44.720,45.020], [45.640,45.960], [45.960,46.320], [46.320,46.600], [46.600,47.060], [47.060,47.480], [47.480,48.000], [48.560,48.880], [48.880,49.160], [49.160,49.360], [49.360,49.660], [49.660,49.840], [49.840,50.280], [50.620,50.940], [51.320,51.440], [51.760,51.820], [51.820,52.000], [52.000,52.240], [52.240,52.480], // S5
+  [53.100,53.700], [53.700,53.900], [53.900,54.440], [54.440,54.800], [54.800,55.020], [55.020,55.660], [55.860,56.080], [56.080,56.400], [56.740,57.100], [57.100,57.500], [57.500,57.660], [57.660,58.100], [58.620,58.920], [58.920,59.220], [59.220,59.400], [59.400,59.560], [59.560,59.740], [59.740,60.020], [60.020,60.700], [61.100,61.380], [61.380,61.500], [61.500,61.900], // S6
+];
+const WORDS = [];
+{
+  let gi = 0;
+  SCENE_WORDS.forEach((s, si) => {
+    s.words.forEach((w, wi) => {
+      const [t0, t1] = WORD_TIMES[gi];
+      WORDS.push({ w, t0, t1, si, wi, gi: gi++ });
+    });
+  });
+}
+function wordAt(si, wi) { const f = WORDS.find(w => w.si === si && w.wi === wi); return f ? f.t0 : SCENE_WORDS[si].t0; }
+const CUE_SPLITS = [
+  [[0, 4], [5, 8]],
+  [[0, 3], [4, 7], [8, 14]],
+  [[0, 4], [5, 10], [11, 16], [17, 20]],
+  [[0, 4], [5, 9], [10, 16], [17, 22]],
+  [[0, 7], [8, 13], [14, 20], [21, 26], [27, 32], [33, 38]],
+  [[0, 7], [8, 11], [12, 18], [19, 21]],
+];
+const CUES = [];
+SCENE_WORDS.forEach((s, si) => {
+  CUE_SPLITS[si].forEach(([a, b]) => {
+    const ws = WORDS.filter(w => w.si === si && w.wi >= a && w.wi <= b);
+    CUES.push({ si, a, b, text: ws.map(w => w.w).join(' '), t0: ws[0].t0, t1: ws[ws.length - 1].t1 });
+  });
+});
+function cueAt(t) {
+  for (let i = 0; i < CUES.length; i++) {
+    const c = CUES[i], next = CUES[i + 1];
+    const end = next ? next.t0 : SCENE_WORDS[c.si].t1 + 0.5; // cue terakhir ditahan sampai akhir
+    if (t >= c.t0 && t < end) return c;
+  }
+  return null;
+}
+window.CUES = CUES; window.cueAt = cueAt;
+function captionStateAt(t) {
+  const c = cueAt(t);
+  if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  let current = cueWords[0];
+  for (const w of cueWords) {
+    if (t >= w.t0) current = w;
+    else break;
+  }
+  return { cue: c, cueWords, current, yellowWords: [current] };
+}
+window.captionStateAt = function (t) {
+  const s = captionStateAt(t);
+  if (!s) return null;
+  return { cueText: s.cue.text, currentWord: s.current.w, currentGi: s.current.gi, yellowWords: s.yellowWords.map(w => w.w), yellowCount: s.yellowWords.length };
+};
+window.cueRenderInfo = function (t) {
+  const c = cueAt(t);
+  if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  ov.save(); ov.font = 'bold 26px ' + FONT;
+  const maxW = W - 96;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  const out = { text: c.text, t0: c.t0, t1: c.t1, lines: lines.map(l => l.map(x => x.w).join(' ')), widths: lines.map(l => ov.measureText(l.map(x => x.w).join(' ')).width) };
+  ov.restore();
+  return out;
+};
+const SUBS = [
+  { t0: 0, t1: 5.24, headline: ['MENEMPEL DI LANGIT-LANGIT'] },
+  { t0: 5.24, t1: 13.44, headline: ['SAYAP KEBALIKAN PESAWAT'] },
+  { t0: 13.44, t1: 23.28, headline: ['TEKANAN UDARA'] },
+  { t0: 23.28, t1: 35.12, headline: ['MELAMBAT = JATUH'] },
+  { t0: 35.12, t1: 52.48, headline: ['MOBIL KIPAS LISTRIK'] },
+  { t0: 52.48, t1: 62.4, headline: null },
+];
+
+// ---- Renderer / scene ----
+const W = 720, H = 1280, DUR = 62.4;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false); // JANGAN inline style (cacat label 9 Des)
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101317);
+scene.fog = new THREE.Fog(0x101317, 26, 88);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.28;
+const camera = new THREE.PerspectiveCamera(54, W / H, 0.05, 300);
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x2a2f38, 0.45));
+const key = new THREE.DirectionalLight(0xffffff, 1.7); key.position.set(6, 10, 8); scene.add(key);
+const fill = new THREE.DirectionalLight(0xbcd4ff, 0.5); fill.position.set(-8, -4, 6); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffe2b0, 0.8); rim.position.set(0, 4, -12); scene.add(rim);
+const under = new THREE.DirectionalLight(0xcfe0ff, 0.7); under.position.set(3, -10, 9); scene.add(under);
+
+// ================= HELPERS =================
+function lerp(a, b, u) { return a + (b - a) * u; }
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function smooth(x) { return x * x * (3 - 2 * x); }
+function smoothstep(a, b, x) { return smooth(clamp((x - a) / (b - a), 0, 1)); }
+function valAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) return lerp(a[1], b[1], smooth((t - a[0]) / Math.max(1e-9, b[0] - a[0])));
+  }
+  return keys[keys.length - 1][1];
+}
+const M = (c, r = 0.85, m = 0.0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
+function env(t, t0, t1, fade = 0.45) { return smoothstep(t0, t0 + fade, t) * (1 - smoothstep(t1 - fade, t1, t)); }
+
+// ================= TEROWONGAN =================
+// Sumbu Z, hidung mobil +Z (maju). Tabung beton segmen seperti
+// terowongan jalan sungguhan: aspal + marka aus di lantai, dinding
+// beton panel bernoda, trotoar + reflektor, langit-langit berjelaga
+// dengan lampu berderet, kipas ventilasi, rambu. Pemetaan U tekstur:
+// 0 = tengah lantai, 0,25 = dinding kanan, 0,5 = tengah langit-langit,
+// 0,75 = dinding kiri. Satu pengulangan tekstur = 10 m panjang.
+const R_TUN = 7.0;
+let tunTex;
+const rings = []; // semua objek terowongan yang mengalir ke belakang
+{
+  const TW = 2048, TH = 1024;
+  const c = document.createElement('canvas'); c.width = TW; c.height = TH;
+  const g = c.getContext('2d');
+  const r = rng(1234);
+  const px = (m) => m * (TW / (2 * Math.PI * R_TUN)); // meter busur -> px
+  // --- beton dasar: dinding terang, langit-langit lebih gelap ---
+  const grad = g.createLinearGradient(0, 0, TW, 0);
+  grad.addColorStop(0.00, '#454a50'); grad.addColorStop(0.14, '#5f646b');
+  grad.addColorStop(0.25, '#686e75'); grad.addColorStop(0.38, '#54595f');
+  grad.addColorStop(0.50, '#41464c'); grad.addColorStop(0.62, '#54595f');
+  grad.addColorStop(0.75, '#686e75'); grad.addColorStop(0.86, '#5f646b');
+  grad.addColorStop(1.00, '#454a50');
+  g.fillStyle = grad; g.fillRect(0, 0, TW, TH);
+  // bercak warna panel beton (petak besar tidak rata)
+  for (let i = 0; i < 260; i++) {
+    const x = r() * TW, y = r() * TH, w = 60 + r() * 260, h = 40 + r() * 200;
+    g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.045)';
+    g.fillRect(x, y, w, h);
+  }
+  // --- aspal lantai (membungkus tepi kiri-kanan kanvas) ---
+  const roadHalf = px(5.35);
+  const roadRect = (x0, w) => { g.fillStyle = '#2b2c2e'; g.fillRect(x0, 0, w, TH); };
+  roadRect(0, roadHalf); roadRect(TW - roadHalf, roadHalf);
+  // jalur roda terpoles lebih gelap (dua lajur)
+  g.fillStyle = 'rgba(0,0,0,0.28)';
+  for (const off of [-2.55, -1.05, 1.05, 2.55]) {
+    const cx = px(off);
+    g.fillRect(cx - 15, 0, 30, TH);
+    g.fillRect(TW + cx - 15, 0, 30, TH);
+  }
+  // tambalan aspal + retak memanjang
+  for (let i = 0; i < 26; i++) {
+    const side = r() > 0.5 ? 0 : TW;
+    const x = side + (r() - 0.5) * roadHalf * 1.7, y = r() * TH;
+    g.fillStyle = 'rgba(0,0,0,0.22)';
+    g.fillRect(x - 30 - r() * 60, y, 60 + r() * 120, 40 + r() * 130);
+  }
+  g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 2;
+  for (let i = 0; i < 22; i++) {
+    const side = r() > 0.5 ? 0 : TW;
+    let x = side + (r() - 0.5) * roadHalf * 1.6, y = r() * TH;
+    g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 26; y += 30 + r() * 50; g.lineTo(x, y); }
+    g.stroke();
+  }
+  // --- trotoar / bahu beton di sisi jalan ---
+  for (const sgn of [1, -1]) {
+    const x0 = sgn > 0 ? roadHalf : TW - roadHalf - px(1.7);
+    g.fillStyle = '#71767c'; g.fillRect(x0, 0, px(1.7), TH);
+    g.fillStyle = 'rgba(255,255,255,0.20)'; g.fillRect(sgn > 0 ? x0 : x0 + px(1.7) - 4, 0, 4, TH);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(sgn > 0 ? x0 + px(1.7) - 6 : x0, 0, 6, TH);
+    // reflektor oranye di trotoar tiap 2,5 m
+    g.fillStyle = '#c96a12';
+    for (let y = 64; y < TH; y += 256) g.fillRect(x0 + px(0.78), y, 12, 20);
+  }
+  // pita gelap kaki dinding (kotoran cipratan)
+  for (const sgn of [1, -1]) {
+    const x0 = sgn > 0 ? roadHalf + px(1.7) : TW - roadHalf - px(2.9);
+    const gg = g.createLinearGradient(x0, 0, x0 + px(1.2), 0);
+    gg.addColorStop(sgn > 0 ? 0 : 1, 'rgba(20,20,22,0.55)');
+    gg.addColorStop(sgn > 0 ? 1 : 0, 'rgba(20,20,22,0)');
+    g.fillStyle = gg; g.fillRect(x0, 0, px(1.2), TH);
+  }
+  // --- langit-langit: jelaga tengah + bekas jalur roda mobil ---
+  const ceilC = TW / 2;
+  const cg = g.createLinearGradient(ceilC - px(4.6), 0, ceilC + px(4.6), 0);
+  cg.addColorStop(0, 'rgba(0,0,0,0)'); cg.addColorStop(0.5, 'rgba(12,12,14,0.42)');
+  cg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = cg; g.fillRect(ceilC - px(4.6), 0, px(9.2), TH);
+  g.fillStyle = 'rgba(0,0,0,0.20)';
+  for (const off of [-0.8, 0.8]) g.fillRect(ceilC + px(off) - 16, 0, 32, TH);
+  // baki kabel di bahu langit-langit
+  for (const sgn of [1, -1]) {
+    const x0 = ceilC + sgn * px(5.6) - 20;
+    g.fillStyle = '#3a3e44'; g.fillRect(x0, 0, 40, TH);
+    g.fillStyle = 'rgba(255,255,255,0.13)';
+    for (let y = 0; y < TH; y += 42) g.fillRect(x0 + 3, y, 34, 4);
+  }
+  // --- sambungan panel: garis keliling + memanjang ---
+  g.fillStyle = 'rgba(0,0,0,0.42)';
+  for (let x = 0; x <= TW; x += 128) g.fillRect(x - 2, 0, 4, TH);
+  g.fillStyle = 'rgba(255,255,255,0.10)';
+  for (let x = 0; x <= TW; x += 128) g.fillRect(x + 2, 0, 2, TH);
+  g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, 0, TW, 7); g.fillRect(0, TH - 4, TW, 4);
+  g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, TH / 2 - 3, TW, 6);
+  // lubang tie-formwork di dinding + langit-langit
+  g.fillStyle = 'rgba(0,0,0,0.35)';
+  for (let x = 64; x < TW; x += 128) {
+    if (x < roadHalf + px(1.7) || x > TW - roadHalf - px(1.7)) continue;
+    for (let y = 64; y < TH; y += 128) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); }
+  }
+  // noda rembesan: coretan menurun di dinding (arah keliling)
+  for (let i = 0; i < 42; i++) {
+    const onRight = r() > 0.5;
+    const xTop = onRight ? TW * (0.30 + r() * 0.16) : TW * (0.54 + r() * 0.16);
+    const len = 60 + r() * 260, y = r() * TH, w = 5 + r() * 22;
+    const sg = g.createLinearGradient(xTop, 0, xTop + (onRight ? -len : len), 0);
+    sg.addColorStop(0, 'rgba(25,24,22,0.17)'); sg.addColorStop(1, 'rgba(25,24,22,0)');
+    g.fillStyle = sg;
+    g.fillRect(onRight ? xTop - len : xTop, y, len, w);
+  }
+  // --- marka jalan: garis tepi solid + putus-putus tengah, aus ---
+  g.fillStyle = 'rgba(238,238,232,0.92)';
+  for (const sgn of [1, -1]) {
+    const x = sgn > 0 ? px(4.35) : TW - px(4.35) - 9;
+    g.fillRect(x, 0, 9, TH); // garis tepi
+  }
+  for (let y = 40; y < TH; y += 512) { // putus-putus tengah 2,5 m / jeda 2,5 m
+    g.fillRect(-5, y, 10, 256); g.fillRect(TW - 5, y, 10, 256);
+  }
+  // stud reflektor di garis tepi
+  g.fillStyle = '#ffd98a';
+  for (let y = 128; y < TH; y += 256) {
+    g.fillRect(px(4.35) - 3, y, 15, 12); g.fillRect(TW - px(4.35) - 12, y, 15, 12);
+  }
+  // butiran agregat + aus marka (bintik gelap di atas semua)
+  for (let i = 0; i < 26000; i++) {
+    const x = r() * TW, y = r() * TH;
+    const onRoad = x < roadHalf || x > TW - roadHalf;
+    g.fillStyle = r() > 0.5
+      ? 'rgba(255,255,255,' + (onRoad ? 0.10 : 0.05) + ')'
+      : 'rgba(0,0,0,' + (onRoad ? 0.22 : 0.10) + ')';
+    g.fillRect(x, y, 2, 2);
+  }
+  tunTex = new THREE.CanvasTexture(c);
+  tunTex.wrapS = tunTex.wrapT = THREE.RepeatWrapping;
+  tunTex.repeat.set(1, 17);
+  tunTex.colorSpace = THREE.SRGBColorSpace;
+  tunTex.anisotropy = 8;
+  // peta kekasaran: aspal lebih licin (pantulan lampu), beton kasar
+  const rc = document.createElement('canvas'); rc.width = 512; rc.height = 256;
+  const rg = rc.getContext('2d');
+  rg.fillStyle = '#dcdcdc'; rg.fillRect(0, 0, 512, 256);
+  rg.fillStyle = '#6e6e6e';
+  rg.fillRect(0, 0, roadHalf / 4, 256); rg.fillRect(512 - roadHalf / 4, 0, roadHalf / 4, 256);
+  rg.fillStyle = '#9a9a9a'; rg.fillRect(256 - 46, 0, 92, 256); // langit-langit tengah
+  const roughTex = new THREE.CanvasTexture(rc);
+  roughTex.wrapS = roughTex.wrapT = THREE.RepeatWrapping;
+  roughTex.repeat.set(1, 17);
+  const tun = new THREE.Mesh(
+    new THREE.CylinderGeometry(R_TUN, R_TUN, 170, 64, 1, true),
+    new THREE.MeshStandardMaterial({
+      map: tunTex, roughnessMap: roughTex, roughness: 1.0, metalness: 0.0,
+      bumpMap: tunTex, bumpScale: 0.15, side: THREE.BackSide,
+      envMapIntensity: 0.35,
+    })
+  );
+  tun.rotation.x = Math.PI / 2;
+  scene.add(tun);
+  // ujung terowongan jauh: gelap berkabut, bukan lubang hitam datar
+  const ec = document.createElement('canvas'); ec.width = ec.height = 256;
+  const eg = ec.getContext('2d');
+  const egr = eg.createRadialGradient(128, 128, 10, 128, 128, 128);
+  egr.addColorStop(0, '#39414a'); egr.addColorStop(0.55, '#1d2229'); egr.addColorStop(1, '#101317');
+  eg.fillStyle = egr; eg.fillRect(0, 0, 256, 256);
+  const endDisc = new THREE.Mesh(new THREE.CircleGeometry(R_TUN, 48),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ec) }));
+  endDisc.position.z = -84;
+  scene.add(endDisc);
+}
+// --- Sambungan segmen, lampu, reflektor, kipas, rambu (mengalir) ---
+{
+  const WRAP = 140;
+  const addFlow = (obj, z0) => { obj.userData.z0 = z0; obj.userData.wrap = WRAP; scene.add(obj); rings.push(obj); };
+  // cincin sambungan segmen beton (gelap, bukan garis neon)
+  const jointMat = M(0x494e55, 0.9, 0.05);
+  const jointGeo = new THREE.TorusGeometry(R_TUN - 0.02, 0.028, 8, 64);
+  for (let i = 0; i < 14; i++) addFlow(new THREE.Mesh(jointGeo, jointMat), -65 + i * 10);
+  // lampu langit-langit dua baris: rumah + diffuser menyala
+  const housingMat = M(0x2e3238, 0.55, 0.55);
+  const diffuserMat = new THREE.MeshBasicMaterial({ color: 0xfff0d2 });
+  for (const sgn of [1, -1]) {
+    const dir = new THREE.Vector2(sgn * 2.7, 6.46).normalize();
+    for (let i = 0; i < 28; i++) {
+      const lamp = new THREE.Group();
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 2.2), housingMat);
+      const diffuser = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 2.0), diffuserMat);
+      diffuser.position.y = -0.09;
+      lamp.add(housing, diffuser);
+      lamp.position.set(dir.x * (R_TUN - 0.16), dir.y * (R_TUN - 0.16), 0);
+      lamp.rotation.z = -Math.atan2(dir.x, dir.y);
+      addFlow(lamp, -67.5 + i * 5 + (sgn > 0 ? 0 : 2.5));
+    }
+  }
+  // cahaya sungguhan dari deretan lampu (mengalir bersama lampu)
+  for (let i = 0; i < 7; i++) {
+    const pl = new THREE.PointLight(0xffe2b8, 27, 32, 1.8);
+    pl.position.set(0, 5.3, 0);
+    pl.userData.z0 = -63 + i * 14; pl.userData.wrap = 98;
+    scene.add(pl); rings.push(pl);
+  }
+  // reflektor dinding bawah amber
+  const reflMat = new THREE.MeshBasicMaterial({ color: 0xffa02e });
+  for (const sgn of [1, -1]) {
+    for (let i = 0; i < 14; i++) {
+      const rf = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.34), reflMat);
+      rf.position.set(sgn * 6.52, -2.45, 0);
+      rf.rotation.z = sgn * -1.18;
+      addFlow(rf, -60 + i * 10 + (sgn > 0 ? 0 : 5));
+    }
+  }
+  // kipas ventilasi jet di bahu langit-langit, bergantian sisi
+  const fanMetal = M(0x4a5058, 0.45, 0.7), fanDark = M(0x17191d, 0.8, 0.2);
+  for (let i = 0; i < 7; i++) {
+    const sgn = i % 2 ? 1 : -1;
+    const fan = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 2.5, 24, 1, true),
+      M(0x4a5058, 0.45, 0.7, { side: THREE.DoubleSide }));
+    body.rotation.x = Math.PI / 2; fan.add(body);
+    for (const ez of [1.25, -1.25]) {
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.05, 8, 24), fanMetal);
+      lip.position.z = ez; fan.add(lip);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(0.52, 24), fanDark);
+      disc.position.z = ez * 0.82; if (ez < 0) disc.rotation.y = Math.PI; fan.add(disc);
+      const hub = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), fanMetal);
+      hub.position.z = ez * 0.9; fan.add(hub);
+      for (let b = 0; b < 6; b++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 0.03), fanMetal);
+        const holder = new THREE.Group();
+        blade.position.y = 0.27; blade.rotation.x = 0.6;
+        holder.rotation.z = b * Math.PI / 3; holder.add(blade);
+        holder.position.z = ez * 0.88; fan.add(holder);
+      }
+    }
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.7, 0.12), fanMetal);
+    strut.position.y = 0.8; fan.add(strut);
+    fan.position.set(sgn * 4.05, 5.35, 0);
+    addFlow(fan, -60 + i * 20);
+  }
+  // rambu keluar hijau + batas kecepatan
+  const signTex = (draw) => {
+    const sc = document.createElement('canvas'); sc.width = 512; sc.height = 176;
+    draw(sc.getContext('2d'));
+    const tx = new THREE.CanvasTexture(sc); tx.colorSpace = THREE.SRGBColorSpace;
+    return tx;
+  };
+  const exitTex = signTex((g) => {
+    g.fillStyle = '#0a7a3d'; g.fillRect(0, 0, 512, 176);
+    g.strokeStyle = '#fff'; g.lineWidth = 8; g.strokeRect(8, 8, 496, 160);
+    g.fillStyle = '#fff'; g.font = 'bold 84px sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('KELUAR →', 256, 92);
+  });
+  const speedTex = signTex((g) => {
+    g.fillStyle = '#20242a'; g.fillRect(0, 0, 512, 176);
+    g.beginPath(); g.arc(256, 88, 78, 0, Math.PI * 2);
+    g.fillStyle = '#f4f4f4'; g.fill();
+    g.lineWidth = 22; g.strokeStyle = '#d42a1e'; g.stroke();
+    g.fillStyle = '#111'; g.font = 'bold 92px sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('80', 256, 92);
+  });
+  for (let i = 0; i < 2; i++) {
+    const exit = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.69),
+      new THREE.MeshBasicMaterial({ map: exitTex }));
+    exit.position.set(6.78, 1.9, 0); exit.rotation.y = -Math.PI / 2;
+    addFlow(exit, -50 + i * 70);
+    const spd = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.52),
+      new THREE.MeshBasicMaterial({ map: speedTex }));
+    spd.position.set(-6.78, 1.7, 0); spd.rotation.y = Math.PI / 2;
+    addFlow(spd, -15 + i * 70);
+  }
+}
+
+// ================= MOBIL F1 (GLB asli Mint) =================
+// Lokal: hidung +Z, atas +Y, bidang kontak roda y=0, panjang 5,6.
+function box(w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+  return m;
+}
+const f1 = new THREE.Group();
+f1.userData.wheels = []; // satu mesh: roda tidak berputar terpisah
+new GLTFLoader().load('./f1-mint.glb', (gltf) => {
+  const car = gltf.scene;
+  const bb = new THREE.Box3().setFromObject(car);
+  const size = bb.getSize(new THREE.Vector3());
+  const center = bb.getCenter(new THREE.Vector3());
+  const s = 5.6 / size.z; // hidung GLB sudah +Z (cek pratinjau tegak)
+  car.position.set(-center.x, -bb.min.y, -center.z);
+  const wrap = new THREE.Group();
+  wrap.add(car);
+  wrap.scale.setScalar(s);
+  car.traverse((o) => {
+    if (o.isMesh) {
+      o.frustumCulled = false;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) if ('envMapIntensity' in m) m.envMapIntensity = 1.5;
+    }
+  });
+  f1.add(wrap);
+  window.__f1Size = [size.x * s, size.y * s, size.z * s];
+  window.__planeLoaded = true;
+  renderFrame(window.__lastT || 0);
+}, undefined, (e) => { console.error('GLB F1 GAGAL', e); window.__planeLoaded = true; });
+
+// ================= MOBIL KIPAS (GLB asli + kipas) =================
+// "Endurance Prototype" by vinish.dev (https://vinish.dev/free-3d-models/),
+// CC BY 4.0. Model McMurtry asli di Sketchfab butuh login untuk unduh,
+// jadi pakai endurance tertutup ber-sayap besar ini + dua kipas penyedot
+// bundar di belakang (ciri McMurtry). Hidung +Z, kontak roda y=0.
+function buildFanCar() {
+  const car = new THREE.Group();
+  const orange = M(0xff6a00, 0.35, 0.25), carbon = M(0x14161a, 0.5, 0.3);
+  new GLTFLoader().load('./fan-endurance.glb', (gltf) => {
+    const body = gltf.scene;
+    const bb = new THREE.Box3().setFromObject(body);
+    const size = bb.getSize(new THREE.Vector3());
+    const center = bb.getCenter(new THREE.Vector3());
+    const s = 5.2 / size.z;
+    body.position.set(-center.x, -bb.min.y, -center.z);
+    const wrap = new THREE.Group();
+    wrap.add(body);
+    wrap.scale.setScalar(s);
+    body.traverse((o) => {
+      if (o.isMesh) {
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) if ('envMapIntensity' in m) m.envMapIntensity = 1.2;
+      }
+    });
+    car.add(wrap);
+    window.__fanSize = [size.x * s, size.y * s, size.z * s];
+    window.__fanLoaded = true;
+    renderFrame(window.__lastT || 0);
+  }, undefined, (e) => { console.error('GLB KIPAS GAGAL', e); window.__fanLoaded = true; });
+  // dua kipas penyedot bundar terbuka menempel di belakang bodi
+  const fans = [];
+  for (const sg of [1, -1]) {
+    const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.40, 28, 1, true),
+      M(0x1d2129, 0.4, 0.3, { side: THREE.DoubleSide }));
+    housing.rotation.x = Math.PI / 2; housing.position.set(sg * 0.50, 0.58, -2.70); car.add(housing);
+    const backDisc = new THREE.Mesh(new THREE.CircleGeometry(0.48, 28), M(0x0a0b0d, 0.9, 0));
+    backDisc.position.set(sg * 0.50, 0.58, -2.52); backDisc.rotation.y = Math.PI; car.add(backDisc);
+    const fan = new THREE.Group();
+    for (let i = 0; i < 9; i++) {
+      const blade = box(0.16, 0.40, 0.03, M(0xb8c2cc, 0.3, 0.85), 0, 0.23, 0, 0.55);
+      const holder = new THREE.Group(); holder.rotation.z = i * Math.PI * 2 / 9;
+      holder.add(blade); fan.add(holder);
+    }
+    fan.add(new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), orange));
+    fan.position.set(sg * 0.50, 0.58, -2.86);
+    car.add(fan); fans.push(fan);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.055, 10, 32), orange);
+    ring.position.set(sg * 0.50, 0.58, -2.90); car.add(ring);
+    // penyangga kipas ke bodi
+    car.add(box(0.10, 0.10, 0.35, carbon, sg * 0.47, 0.95, -2.55));
+  }
+  car.userData.wheels = []; // roda GLB tidak diputar terpisah
+  car.userData.fans = fans;
+  return car;
+}
+
+scene.add(f1);
+const fanCar = buildFanCar(); scene.add(fanCar);
+
+// Panah tekanan (menempel di sayap mobil, menunjuk ke permukaan jalan)
+function makeArrow(color) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0 });
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.85, 12), mat);
+  shaft.position.y = 0.72; g.add(shaft);
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.5, 16), mat);
+  head.rotation.x = Math.PI; head.position.y = 0.05; g.add(head);
+  g.userData.mat = mat;
+  return g;
+}
+const arrowsF1 = [];
+for (const [x, y, z] of [[0.55, 0.45, 2.55], [-0.55, 0.45, 2.55], [0.35, 1.65, -2.55], [-0.35, 1.65, -2.55], [0, 0.9, -0.2]]) {
+  const a = makeArrow(0xff3b30); a.position.set(x, y, z); f1.add(a); arrowsF1.push(a);
+}
+const arrowsFan = [];
+for (const [x, y, z] of [[0.47, 1.8, -2.45], [-0.47, 1.8, -2.45], [0, 1.65, 0.4]]) {
+  const a = makeArrow(0xff9500); a.position.set(x, y, z); fanCar.add(a); arrowsFan.push(a);
+}
+// Aliran udara di atas mobil F1: garis mengalir depan->belakang,
+// membelok menjauhi permukaan di sayap.
+const flowF1 = [];
+{
+  const fm = new THREE.MeshBasicMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0, depthWrite: false });
+  for (let i = 0; i < 26; i++) {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.7), fm);
+    line.userData = { x: (i % 5 - 2) * 0.42, y: 0.55 + (Math.floor(i / 5) % 3) * 0.5, ph: (i * 0.37) % 1 };
+    f1.add(line); flowF1.push(line);
+  }
+  flowF1.mat = fm;
+}
+// Semburan kipas mobil kipas (partikel ke belakang)
+const fanSpray = [];
+{
+  const sm = new THREE.MeshBasicMaterial({ color: 0xd8ecff, transparent: true, opacity: 0, depthWrite: false });
+  for (let i = 0; i < 30; i++) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.5), sm);
+    p.userData = { side: i % 2 ? 1 : -1, ph: (i * 0.31) % 1, r: 0.1 + (i % 5) * 0.07, a: i * 2.4 };
+    fanCar.add(p); fanSpray.push(p);
+  }
+  fanSpray.mat = sm;
+}
+// Garis kecepatan di terowongan
+const speedLines = [];
+{
+  const sm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+  for (let i = 0; i < 40; i++) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 1.6), sm);
+    const ang = i * 2.39996, rad = 3.4 + (i % 7) * 0.45;
+    p.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad, 0);
+    p.userData.z0 = -30 + (i * 1.73) % 60;
+    scene.add(p); speedLines.push(p);
+  }
+  speedLines.mat = sm;
+}
+
+// ================= KOREOGRAFI =================
+// theta: 0 = lantai, PI = langit-langit. Kecepatan km/jam untuk gauge.
+const F1_THETA = [
+  [0.00, Math.PI], [5.24, Math.PI], [10.55, Math.PI / 2], [13.44, 0],
+  [23.28, 0], [26.36, Math.PI / 2], [28.25, Math.PI], [31.09, Math.PI],
+];
+const F1_SPEED = [
+  [0.00, 265], [5.24, 265], [13.44, 190], [16.17, 150], [19.45, 200],
+  [22.19, 262], [28.25, 262], [29.91, 235], [31.09, 168], [31.57, 120],
+  [33.23, 40], [35.12, 0], [62.40, 0],
+];
+const FAN_THETA = [
+  [35.12, 0], [40.16, 0], [43.52, Math.PI / 2], [46.32, Math.PI], [62.40, Math.PI],
+];
+const FAN_SPEED = [
+  [35.12, 90], [38.48, 60], [41.84, 45], [46.32, 0], [52.48, 0], [54.96, 28], [62.40, 34],
+];
+// Jarak tempuh visual (untuk scroll terowongan + putaran roda):
+// integrasi numerik kecepatan visual = km/jam * 0,085 unit/dtk.
+function buildDistance(speedKeys) {
+  const pts = [];
+  let d = 0;
+  for (let t = 0; t <= DUR; t += 0.05) {
+    pts.push([t, d]);
+    d += valAt(speedKeys, t) * 0.085 * 0.05;
+  }
+  return (t) => valAt(pts, clamp(t, 0, DUR));
+}
+const distF1 = buildDistance(F1_SPEED);
+const distFan = buildDistance(FAN_SPEED);
+// Jarak scroll dunia mengikuti mobil yang sedang jadi subjek.
+function worldDist(t) {
+  if (t < 35.12) return distF1(t);
+  return distF1(35.12) + distFan(t) - distFan(35.12);
+}
+const FALL_T0 = 31.09, FALL_T1 = 32.93;
+function carPose(theta, lift = 0) {
+  // posisi di dinding tabung + basis orientasi (atas = ke pusat tabung)
+  const dir = new THREE.Vector3(Math.sin(theta), -Math.cos(theta), 0);
+  const pos = dir.clone().multiplyScalar(R_TUN - 0.02 - lift);
+  const up = dir.clone().multiplyScalar(-1);
+  const fwd = new THREE.Vector3(0, 0, 1);
+  const right = new THREE.Vector3().crossVectors(up, fwd).normalize();
+  const m = new THREE.Matrix4().makeBasis(right, up, fwd);
+  return { pos, quat: new THREE.Quaternion().setFromRotationMatrix(m) };
+}
+function f1State(t) {
+  if (t < FALL_T0) {
+    const th = valAt(F1_THETA, t);
+    const sag = t > 29.91 ? 0.16 * smoothstep(29.91, FALL_T0, t) : 0;
+    const shake = t > 29.91 && t < FALL_T0 ? 0.02 * Math.sin(t * 55) : 0;
+    const p = carPose(th, sag + shake);
+    return { ...p, theta: th };
+  }
+  if (t < FALL_T1) {
+    // jatuh dari langit-langit, berputar kembali tegak, mendarat di roda
+    const u = (t - FALL_T0) / (FALL_T1 - FALL_T0);
+    const yTop = R_TUN - 0.02, yBot = -(R_TUN - 0.02);
+    const y = lerp(yTop, yBot, u * u);
+    const roll = Math.PI + Math.PI * smooth(clamp(u * 1.15, 0, 1));
+    const p = carPose(0, 0);
+    p.pos.y = y;
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), roll);
+    return { pos: p.pos, quat: q, theta: 0 };
+  }
+  // mendarat: pantulan suspensi + meluncur berhenti, lalu parkir di kiri
+  const dt = t - FALL_T1;
+  const bounce = 0.22 * Math.exp(-dt * 3.2) * Math.abs(Math.sin(dt * 7));
+  const park = smoothstep(35.68, 39.60, t);
+  const p = carPose(0, bounce);
+  p.pos.x = lerp(0, -3.1, park);
+  p.pos.z = lerp(0, 3.5, park);
+  return { ...p, theta: 0 };
+}
+function fanState(t) {
+  const th = valAt(FAN_THETA, t);
+  const p = carPose(th, 0);
+  // masuk dari belakang terowongan di awal S5
+  const enter = smoothstep(35.12, 38.70, t);
+  p.pos.z = lerp(-16, 0, enter);
+  if (t >= 52.48) p.pos.z = 0;
+  return { ...p, theta: th };
+}
+
+// ================= OVERLAY 2D =================
+const ov = document.getElementById('ov').getContext('2d');
+const FONT = '"IBM Plex Mono", monospace';
+function project(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * W, y: (-p.y * 0.5 + 0.5) * H, behind: p.z > 1 };
+}
+function headline(lines, t0, t1, t) {
+  if (!lines || t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 22px ' + FONT;
+  ov.fillStyle = 'rgba(16,20,26,0.85)'; ov.fillRect(24, 26, 36 + ov.measureText(lines[0]).width, 40);
+  ov.fillStyle = '#F4B63F'; ov.fillRect(24, 26, 5, 40);
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.fillText(lines[0], 44, 47);
+  ov.restore();
+}
+function bigCard(main, sub, t0, dur, t, color = '#F4B63F', y = 92, w = 520, h = 112, fontMain = 46, fontSub = 19) {
+  if (t < t0 || t > t0 + dur) return;
+  const a = Math.min(1, (t - t0) * 3, (t0 + dur - t) * 1.2);
+  ov.save(); ov.globalAlpha = a;
+  ov.textAlign = 'center'; ov.textBaseline = 'middle';
+  ov.fillStyle = 'rgba(16,20,26,0.95)';
+  const x = (W - w) / 2;
+  ov.beginPath(); ov.roundRect(x, y, w, h, 18); ov.fill();
+  ov.strokeStyle = color; ov.lineWidth = 3; ov.stroke();
+  let fm = fontMain;
+  ov.font = 'bold ' + fm + 'px ' + FONT;
+  while (fm > 26 && ov.measureText(main).width > w - 40) { fm -= 4; ov.font = 'bold ' + fm + 'px ' + FONT; }
+  ov.fillStyle = color;
+  ov.fillText(main, W / 2, y + h * 0.42);
+  if (sub) {
+    let fs = fontSub;
+    ov.font = 'bold ' + fs + 'px ' + FONT;
+    while (fs > 14 && ov.measureText(sub).width > w - 40) { fs -= 2; ov.font = 'bold ' + fs + 'px ' + FONT; }
+    ov.fillStyle = '#FFF';
+    ov.fillText(sub, W / 2, y + h * 0.8);
+  }
+  ov.restore();
+}
+function label(anchorV, text, sub, t0, t1, t, side = 1, dy = 0, opts = {}) {
+  if (t < t0 || t > t1 || !anchorV) return;
+  const p = project(anchorV); if (p.behind) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 19px ' + FONT;
+  let tw = ov.measureText(text).width + 24;
+  if (sub) { ov.font = '15px ' + FONT; tw = Math.max(tw, ov.measureText(sub).width + 24); ov.font = 'bold 19px ' + FONT; }
+  const boxH = sub ? 60 : 38;
+  let bx, by;
+  if (opts.pin) {
+    bx = clamp(opts.pin.x, 8, W - tw - 8);
+    by = clamp(opts.pin.y, 70, H - 90);
+  } else {
+    bx = clamp(p.x + 14 * side - (side < 0 ? tw : 0), 8, W - tw - 8);
+    by = clamp(p.y - 46 + dy, 70, H - 90);
+  }
+  if (opts.pin) {
+    const ex = clamp(p.x, 8, W - 8), ey = clamp(p.y, 90, 1040);
+    const sx = clamp(bx + tw / 2, 8, W - 8), sy = by + boxH;
+    ov.lineCap = 'round';
+    for (const [col, w] of [['rgba(16,20,26,0.9)', 5], ['rgba(255,255,255,0.9)', 2]]) {
+      ov.strokeStyle = col; ov.lineWidth = w;
+      ov.beginPath(); ov.moveTo(sx, sy); ov.lineTo(ex, ey); ov.stroke();
+    }
+  }
+  ov.fillStyle = '#FFC400';
+  ov.beginPath(); ov.arc(p.x, p.y, 7, 0, Math.PI * 2); ov.fill();
+  ov.strokeStyle = 'rgba(255,255,255,0.9)'; ov.lineWidth = 2; ov.stroke();
+  ov.fillStyle = 'rgba(16,20,26,0.88)';
+  ov.beginPath(); ov.roundRect(bx, by, tw, boxH, 8); ov.fill();
+  ov.strokeStyle = 'rgba(244,182,63,0.9)'; ov.lineWidth = 1.5; ov.stroke();
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.font = 'bold 19px ' + FONT;
+  ov.fillText(text, bx + 12, by + 20);
+  if (sub) { ov.fillStyle = '#FFC400'; ov.font = '15px ' + FONT; ov.fillText(sub, bx + 12, by + 46); }
+  ov.restore();
+}
+function captions(t) {
+  const state = captionStateAt(t);
+  if (!state) return;
+  const cur = state.current;
+  const cueWords = state.cueWords;
+  ov.save();
+  ov.textAlign = 'left'; ov.textBaseline = 'alphabetic';
+  const baseY = H - 190, textX = 48, maxW = W - 2 * textX;
+  ov.font = 'bold 26px ' + FONT;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  ov.fillStyle = 'rgba(0,0,0,0.55)';
+  ov.beginPath(); ov.roundRect(20, baseY - 42, W - 40, lines.length * 40 + 26, 12); ov.fill();
+  lines.forEach((l, li) => {
+    let x = textX;
+    l.forEach((w) => {
+      const isCur = w.gi === cur.gi;
+      ov.fillStyle = isCur ? '#FFC400' : '#FFFFFF';
+      ov.fillText(w.w, x, baseY + li * 40);
+      x += ov.measureText(w.w + ' ').width;
+    });
+  });
+  ov.restore();
+}
+function closingText(main, sub, t0, t1, t) {
+  if (t < t0 || t > t1) return;
+  const a = clamp((t - t0) * 8, 0, 1);
+  ov.save(); ov.globalAlpha = a; ov.textAlign = 'center';
+  ov.fillStyle = 'rgba(16,20,26,0.95)';
+  ov.beginPath(); ov.roundRect(30, 96, W - 60, 170, 18); ov.fill();
+  ov.strokeStyle = '#F4B63F'; ov.lineWidth = 3; ov.stroke();
+  ov.fillStyle = '#F4B63F'; ov.font = 'bold 46px ' + FONT;
+  ov.fillText(main, W / 2, 172);
+  ov.fillStyle = '#FFF'; ov.font = 'bold 24px ' + FONT;
+  ov.fillText(sub, W / 2, 232);
+  ov.restore();
+}
+function ctaIcons(t0, t1, t, cy = 800) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 2, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a * 0.9; ov.translate(W - 66, cy);
+  ov.fillStyle = 'rgba(16,20,26,0.75)';
+  ov.beginPath(); ov.roundRect(-26, -26, 52, 132, 14); ov.fill();
+  const drawHeart = (y) => { ov.fillStyle = '#FF5A5A'; ov.beginPath();
+    ov.moveTo(0, y + 8); ov.bezierCurveTo(-14, y - 4, -6, y - 16, 0, y - 6);
+    ov.bezierCurveTo(6, y - 16, 14, y - 4, 0, y + 8); ov.fill(); };
+  const drawShare = (y) => { ov.strokeStyle = '#FFF'; ov.lineWidth = 3; ov.beginPath();
+    ov.arc(-4, y, 4, 0, Math.PI * 2); ov.arc(8, y - 10, 4, 0, Math.PI * 2); ov.arc(8, y + 10, 4, 0, Math.PI * 2);
+    ov.moveTo(0, y - 2); ov.lineTo(5, y - 8); ov.moveTo(0, y + 2); ov.lineTo(5, y + 8); ov.stroke(); };
+  const drawPlus = (y) => { ov.fillStyle = '#FFF'; ov.fillRect(-2, y - 10, 4, 20); ov.fillRect(-10, y - 2, 20, 4); };
+  drawHeart(0); drawShare(44); drawPlus(84);
+  ov.restore();
+}
+// Pengukur kecepatan + tekanan vs berat (bawah frame, di atas subtitle)
+function gauge(t, speedKmh, downKg, weightKg, t0, t1) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 3, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  const x = 70, y = 872, w = W - 140, h = 128;
+  ov.fillStyle = 'rgba(16,20,26,0.92)';
+  ov.beginPath(); ov.roundRect(x, y, w, h, 14); ov.fill();
+  ov.strokeStyle = 'rgba(244,182,63,0.9)'; ov.lineWidth = 2; ov.stroke();
+  ov.textBaseline = 'middle';
+  ov.textAlign = 'left'; ov.fillStyle = '#FFF'; ov.font = 'bold 19px ' + FONT;
+  ov.fillText('KECEPATAN', x + 18, y + 26);
+  ov.textAlign = 'right'; ov.fillStyle = '#FF5A3C'; ov.font = 'bold 34px ' + FONT;
+  ov.fillText(Math.round(speedKmh) + ' KM/JAM', x + w - 18, y + 26);
+  const bar = (yy, labelTxt, kg, maxKg, color) => {
+    ov.textAlign = 'left'; ov.fillStyle = '#FFF'; ov.font = 'bold 16px ' + FONT;
+    ov.fillText(labelTxt, x + 18, yy);
+    ov.fillStyle = 'rgba(255,255,255,0.16)';
+    ov.beginPath(); ov.roundRect(x + 18, yy + 12, w - 150, 14, 7); ov.fill();
+    ov.fillStyle = color;
+    ov.beginPath(); ov.roundRect(x + 18, yy + 12, Math.max(8, (w - 150) * clamp(kg / maxKg, 0, 1)), 14, 7); ov.fill();
+    ov.textAlign = 'right'; ov.font = 'bold 18px ' + FONT;
+    ov.fillText(Math.round(kg) + ' KG', x + w - 18, yy + 12);
+  };
+  bar(y + 52, 'TEKANAN UDARA', downKg, 2200, downKg >= weightKg ? '#3ddc5a' : '#FF5A3C');
+  bar(y + 92, 'BERAT MOBIL', weightKg, 2200, '#4db2ff');
+  ov.restore();
+}
+
+// ---- Jalur kamera dunia (satu jalur menerus, tanpa hard cut) ----
+// [t, camX, camY, camZ, lookX, lookY, lookZ, fov]
+const CAM_KEYS = [
+  [0.00, 4.6, 1.2, 10.5, 0, 5.4, 0, 54],
+  [5.24, 5.2, 0.6, 10.0, 0, 5.2, 0, 54],
+  [8.01, -2.0, -0.5, 11.0, 2.5, 2.5, 0, 54],
+  [10.55, -5.6, -1.4, 10.6, 4.2, 0.3, 0, 54],
+  [13.44, -5.6, -2.2, 9.6, 0, -5.6, 0, 54],
+  [17.27, -6.0, -3.2, 8.8, 0, -5.8, 0.4, 54],
+  [23.28, -5.4, -2.6, 12.6, 2.4, -5.0, 0, 54],
+  [26.60, -6.2, 0.2, 10.8, 3.2, 1.8, 0, 54],
+  [28.73, -4.8, 1.4, 10.6, 0, 5.4, 0, 54],
+  [31.09, -4.8, 1.2, 10.6, 0, 5.2, 0, 56],
+  [32.99, -5.4, -1.6, 10.4, 0, -3.4, 0, 56],
+  [35.12, -5.8, -2.4, 10.0, -0.6, -5.6, 0, 54],
+  [38.70, -5.2, -2.8, 9.4, 0, -5.6, 0, 54],
+  [43.52, -6.2, -0.4, 10.8, 3.2, 1.8, 0, 54],
+  [46.88, -4.6, 1.0, 10.6, 0, 5.4, 0, 54],
+  [52.48, -5.0, 0.8, 10.8, 0, 5.4, 0, 54],
+  [56.94, 5.0, 0.6, 11.4, 0, 5.2, 0, 56],
+  [62.40, 4.2, 1.0, 12.4, 0, 5.2, 0, 56],
+];
+function keysAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0].slice(1);
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) {
+      if (b[0] - a[0] < 1e-9) return b.slice(1);
+      const u = smooth((t - a[0]) / (b[0] - a[0]));
+      return a.slice(1).map((v, k) => lerp(v, b[k + 1], u));
+    }
+  }
+  return keys[keys.length - 1].slice(1);
+}
+window.__keysOk = CAM_KEYS.every(k => k.length === 8);
+if (!window.__keysOk) console.error('KEYS BAD: CAM key length mismatch');
+
+function localAnchor(car, x, y, z) {
+  return car.localToWorld(new THREE.Vector3(x, y, z));
+}
+
+// ---- renderFrame ----
+function renderFrame(t) {
+  t = clamp(t, 0, DUR - 0.01);
+  window.__lastT = t;
+  const si = SCENE_WORDS.findIndex((s, i) => t >= s.t0 && t < SCENE_END[i]);
+  const wd = worldDist(t);
+  // scroll terowongan: marka bergerak dari depan ke belakang.
+  // Silinder diputar x=PI/2; offset.y positif menggeser tekstur ke -Z
+  // (diverifikasi frame berurutan, pelajaran rem membara).
+  tunTex.offset.y = wd / 10;
+  for (const r of rings) {
+    const wrap = r.userData.wrap || 140;
+    let z = r.userData.z0 - (wd % wrap);
+    if (z < -wrap / 2) z += wrap;
+    r.position.z = z;
+  }
+  const speedNow = t < 30 ? valAt(F1_SPEED, t) : valAt(FAN_SPEED, t);
+  speedLines.mat.opacity = 0.35 * clamp((speedNow - 120) / 160, 0, 1);
+  for (const p of speedLines) {
+    let z = p.userData.z0 - ((wd * 1.6) % 60);
+    if (z < -30) z += 60;
+    p.position.z = z;
+    p.visible = speedLines.mat.opacity > 0.02;
+  }
+  // --- F1 ---
+  const fs = f1State(t);
+  f1.position.copy(fs.pos); f1.quaternion.copy(fs.quat);
+  f1.visible = t < 40 || true;
+  const dF1 = distF1(t);
+  for (const w of f1.userData.wheels) w.rotation.x = dF1 / w.userData.r;
+  const vF1 = valAt(F1_SPEED, t);
+  const downF1 = 800 * Math.pow(vF1 / 200, 2);
+  const arrowA = 0.95 * env(t, 6.45, 31.09, 0.6) * clamp(downF1 / 900, 0.25, 1);
+  const pulse = 1 + 0.08 * Math.sin(t * 6);
+  for (const a of arrowsF1) {
+    a.userData.mat.opacity = arrowA;
+    const s = (0.55 + 0.75 * clamp(downF1 / 1400, 0, 1)) * pulse;
+    a.scale.set(1, s, 1);
+    a.visible = arrowA > 0.02;
+  }
+  flowF1.mat.opacity = 0.8 * env(t, 6.45, 31.09, 0.7) * clamp(vF1 / 240, 0, 1);
+  for (const line of flowF1) {
+    const u = ((t * (0.25 + vF1 / 300) + line.userData.ph) % 1 + 1) % 1;
+    const z = lerp(4.4, -4.2, u);
+    const deflect = 0.55 * Math.exp(-Math.pow((z - 2.55) / 0.8, 2)) + 0.8 * Math.exp(-Math.pow((z + 2.55) / 0.9, 2));
+    line.position.set(line.userData.x, line.userData.y + deflect, z);
+    line.visible = flowF1.mat.opacity > 0.02;
+  }
+  // --- Mobil kipas ---
+  const ns = fanState(t);
+  fanCar.position.copy(ns.pos); fanCar.quaternion.copy(ns.quat);
+  fanCar.visible = t >= 29.6;
+  const dFan = distFan(t);
+  for (const w of fanCar.userData.wheels) w.rotation.x = dFan / w.userData.r;
+  const fanSpin = smoothstep(37.92, 40.72, t);
+  for (const f of fanCar.userData.fans) f.rotation.z = -t * 42 * fanSpin;
+  const arrowFanA = 0.95 * env(t, wordAt(4, 14), 62.4, 0.6);
+  for (const a of arrowsFan) {
+    a.userData.mat.opacity = arrowFanA;
+    a.scale.set(1, 1.25 * pulse, 1);
+    a.visible = arrowFanA > 0.02;
+  }
+  fanSpray.mat.opacity = 0.75 * fanSpin * env(t, 37.92, 62.4, 0.8);
+  for (const p of fanSpray) {
+    const u = ((t * 1.4 + p.userData.ph) % 1 + 1) % 1;
+    p.position.set(p.userData.side * 0.47 + Math.cos(p.userData.a) * p.userData.r * (1 + u),
+      0.66 + Math.sin(p.userData.a) * p.userData.r * (1 + u), -2.6 - u * 3.2);
+    p.visible = fanSpray.mat.opacity > 0.02;
+  }
+  // --- kamera ---
+  const [cx, cy, cz, lx, ly, lz, fov] = keysAt(CAM_KEYS, t);
+  camera.position.set(cx, cy, cz);
+  camera.lookAt(lx, ly, lz);
+  camera.fov = fov; camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  // ---- overlay ----
+  ov.clearRect(0, 0, W, H);
+  const s = SUBS[si];
+  if (s) headline(s.headline, s.t0 + 0.2, s.t1, t);
+  if (si === 0) {
+    bigCard('MENEMPEL DI LANGIT-LANGIT', 'YANG MENAHANNYA CUMA UDARA', 0.3, 3.7, t, '#FF5A3C', 92, 600, 112, 40, 19);
+    label(localAnchor(f1, 0, 0.1, 0.6), 'LANGIT-LANGIT TEROWONGAN', 'mobil terbalik menempel', wordAt(0, 2), 5.24, t, 1, 0, { pin: { x: 330, y: 800 } });
+  }
+  if (si === 1) {
+    bigCard('SAYAP TERBALIK', 'MENEKAN, BUKAN MENGANGKAT', wordAt(1, 4), 13.44 - wordAt(1, 4) + 0.3, t, '#F4B63F', 92, 560, 112, 46, 19);
+    label(localAnchor(f1, 0.7, 0.35, 2.6), 'SAYAP DEPAN', 'menekan ke bawah', wordAt(1, 8), 13.44, t, 1, 0, { pin: { x: 400, y: 800 } });
+    label(localAnchor(f1, 0.4, 1.3, -2.55), 'SAYAP BELAKANG', 'kebalikan sayap pesawat', wordAt(1, 4), wordAt(1, 8), t, 1, 0, { pin: { x: 340, y: 800 } });
+  }
+  if (si === 2) {
+    bigCard('200 KM/JAM', 'TEKANAN = BERAT MOBIL', wordAt(2, 5), 23.28 - wordAt(2, 5) + 0.3, t, '#FF5A3C', 92, 520, 112, 54, 20);
+    gauge(t, vF1, downF1, 800, wordAt(2, 0), 23.28);
+  }
+  if (si === 3) {
+    bigCard('MELAMBAT = JATUH', 'F1 BELUM PERNAH MELAKUKANNYA', wordAt(3, 10), 35.12 - wordAt(3, 10) + 0.3, t, '#FF5A3C', 92, 580, 112, 46, 18);
+    gauge(t, vF1, downF1, 800, 23.28, 32.28);
+  }
+  if (si === 4) {
+    bigCard('2 TON SAAT DIAM', 'KIPAS MENYEDOT UDARA', wordAt(4, 14), wordAt(4, 21) - wordAt(4, 14) + 0.4, t, '#ff9500', 92, 540, 112, 50, 19);
+    label(localAnchor(fanCar, 0.47, 0.66, -2.48), 'KIPAS PENYEDOT', 'menyedot udara dari bawah', wordAt(4, 8), wordAt(4, 21), t, 1, 0, { pin: { x: 330, y: 800 } });
+    gauge(t, valAt(FAN_SPEED, t), 2000 * fanSpin, 1350, wordAt(4, 14), wordAt(4, 27));
+    ctaIcons(wordAt(4, 33), 52.48, t, 800);
+  }
+  if (si === 5) {
+    bigCard('BUKAN LEM', 'UDARA YANG DITEKAN', wordAt(5, 0), wordAt(5, 12) - wordAt(5, 0) + 0.3, t, '#3ddc5a', 92, 480, 112, 52, 20);
+    closingText('VIDEO APA SELANJUTNYA?', 'Tulis di komentar', wordAt(5, 12), 62.4, t);
+  }
+  captions(t);
+}
+window.renderFrame = renderFrame;
+window.__ready = true;
+window.WORDS = WORDS;
+window.SCENE_END = SCENE_END;
+window.DUR = DUR;
+renderFrame(0);
+</script>
+<audio id="nar" src="narasi-mobillangit.mp3" preload="auto"></audio>
+<canvas id="rec" width="720" height="1280" style="display:none"></canvas>
+<script>
+(function(){
+  var infoScene=document.getElementById('infoScene'),
+      infoSentence=document.getElementById('infoSentence'),
+      infoTime=document.getElementById('infoTime'),
+      stage=document.getElementById('stage'),
+      grid=document.getElementById('sceneGrid'),
+      playAllBtn=document.getElementById('playAllBtn'),
+      btn=document.getElementById('recBtn'),
+      statusEl=document.getElementById('status'), dl=document.getElementById('dlBtn'),
+      audio=document.getElementById('nar'),
+      glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
+      recC=document.getElementById('rec'), rctx=recC.getContext('2d');
+  var DUR=62.4, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
+    var s=parseInt(q.get('scene'),10); if(s>=1&&s<=7) PARAM_SCENE=s-1;
+    var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
+  var SCENE_END=[5.24,13.44,23.28,35.12,52.48,62.4];
+  var SCENE_START=[0,5.24,13.44,23.28,35.12,52.48];
+  var SCENES=[
+    {title:'Hook — menempel di langit-langit', sent:'Mobil ini menempel di langit-langit. Yang menahannya cuma udara.'},
+    {title:'Sayap terbalik', sent:'Ini mobil Formula 1. Sayapnya kebalikan sayap pesawat: bukan mengangkat, tapi menekan mobil ke bawah.'},
+    {title:'200 km/jam = berat mobil', sent:'Makin kencang, tekanannya makin besar. Di dua ratus kilometer per jam, tekanan udara menyamai berat mobilnya sendiri, sekitar delapan ratus kilo.'},
+    {title:'Melambat = jatuh', sent:'Balik mobilnya di langit-langit terowongan, udara tetap menahannya di atas. Tapi melambat sedikit saja, mobil langsung jatuh. Makanya F1 belum pernah benar-benar melakukannya.'},
+    {title:'Mobil kipas listrik + CTA', sent:'Yang sudah membuktikan justru mobil kipas listrik ini. Kipasnya menyedot udara dari bawah mobil, menghasilkan tekanan dua ton bahkan saat diam. Tahun lalu ia berkendara terbalik sungguhan. Kalau fakta ini bikin kamu takjub, like, share, dan follow dulu ya.'},
+    {title:'Penutup — bukan lem', sent:'Jadi yang menempelkan mobil ke langit-langit bukan lem, tapi udara yang ditekan. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'}
+  ];
+  // Kalimat per kalimat dari WORDS (timing Whisper asli) — untuk bar info.
+  // Dibangun LAZY di warmup(): IIFE ini jalan SEBELUM module script, jadi
+  // window.WORDS belum ada saat file ini di-parse.
+  var SENTENCES=[];
+  function buildSentences(){
+    if(SENTENCES.length) return;
+    try{
+      var cur=null;
+      (window.WORDS||[]).forEach(function(w){
+        if(!cur) cur={t0:w.t0,t1:w.t1,text:w.w};
+        else { cur.t1=w.t1; cur.text+=' '+w.w; }
+        if(/[.!?]$/.test(w.w)){ SENTENCES.push(cur); cur=null; }
+      });
+      if(cur) SENTENCES.push(cur);
+    }catch(e){}
+  }
+  function sentenceAt(t){
+    buildSentences();
+    for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
+    return '';
+  }
+  function fmt(t){ var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+  SCENES.forEach(function(sc,i){
+    var b=document.createElement('button');
+    b.className='sceneBtn'; b.id='sceneBtn'+i;
+    b.innerHTML='<b>Adegan '+(i+1)+' · '+sc.title+'</b><span class="tm">'+fmt(SCENE_START[i])+'–'+fmt(SCENE_END[i])+' · '+(SCENE_END[i]-SCENE_START[i]).toFixed(1)+' dtk</span><span class="sent">'+sc.sent+'</span>';
+    b.onclick=function(){ if(recording) return; playScene(i); };
+    grid.appendChild(b);
+  });
+  // Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan — VP9
+  // software di HP hanya sanggup ~14,5 fps), lalu VP8, terakhir VP9.
+  // ?codec=vp8 / ?codec=vp9 memaksa codec tertentu (untuk tes).
+  function pickMime(){
+    var prefs = CODEC==='vp9'
+      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+      : CODEC==='vp8'
+      ? ['video/webm;codecs=vp8,opus','video/webm']
+      : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+         'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+    for(var i=0;i<prefs.length;i++){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+    }
+    return '';
+  }
+  function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
+  var actx=null, mediaDest=null, wakeLock=null, rec=null, chunks=[], recording=false,
+      endWall=0, lastRender=0, lastInfo=0, lastT=0, framesDrawn=0,
+      mode='idle', playEnd=DUR, playStartWall=0, playT0=0, rafRunning=false, lastMime='', lastScene=-1, warmed=false;
+
+  function rendererInfo(){
+    try{
+      var gl=glC.getContext('webgl2')||glC.getContext('webgl');
+      var ext=gl.getExtension('WEBGL_debug_renderer_info');
+      return ext? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    }catch(e){ return 'n/a'; }
+  }
+  var iv=setInterval(function(){
+    if(window.__ready){
+      clearInterval(iv);
+      warmup();
+    }
+  },200);
+
+  // Pemanasan: render 3 frame representatif (awal / interior / rumble) supaya
+  // shader terkompilasi SEBELUM REC ditekan — di HP ~instan, di SwiftShader
+  // beberapa detik. Preview akhir di t=0.
+  async function warmup(){
+    statusEl.textContent='Memuat scene Mobil Langit…';
+    for (const wt of [0, 30, 60]) {
+      window.renderFrame(wt);
+      rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+    window.renderFrame(0);
+    rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+    warmed=true;
+    buildSentences();
+    statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
+    btn.disabled=false;
+    if(PARAM_SCENE>=0){ seekPreview(SCENE_START[PARAM_SCENE]); }
+    else if(PARAM_T>=0){ seekPreview(PARAM_T); }
+    else { updateInfo(0); }
+  }
+
+  function updateInfo(t){
+    var si=SCENE_END.findIndex(function(e){return t<e;}); if(si<0) si=5;
+    if(mode!=='idle') lastScene=si;
+    infoScene.textContent='Adegan '+(si+1)+' · '+SCENES[si].title;
+    var s=sentenceAt(t); if(s) infoSentence.textContent='“'+s+'”';
+    infoTime.textContent='t = '+t.toFixed(1)+' / '+DUR+' dtk';
+    for(var i=0;i<7;i++){ var b=document.getElementById('sceneBtn'+i); if(b) b.classList.toggle('active', i===lastScene); }
+  }
+  function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
+
+  // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
+  // Narasi Kore 62,17 dtk: setelah audio habis, t jalan dari jam dinding.
+  // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
+  // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
+  // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
+  // Chrome (tanpa output audio) jam audio bisa lari ~6x lebih cepat dari waktu
+  // nyata — tanpa pengaman ini rekaman berhenti prematur. Di HP asli jam audio
+  // = jam hardware (real-time) sehingga pengaman ini tidak pernah aktif.
+  function wallT(now){ return (now-playStartWall)/1000; }
+  audio.addEventListener('ended', function(){ if(!endWall) endWall=performance.now(); });
+
+  // FASE 1 (tanpa narasi): bila audio gagal dimuat, t didorong jam dinding.
+  var NO_AUDIO=false;
+  audio.addEventListener('error', function(){ NO_AUDIO=true; });
+  setTimeout(function(){ if(audio.readyState===0) NO_AUDIO=true; }, 4000);
+  function audioTime(now){
+    if(NO_AUDIO) return Math.min(playT0 + wallT(now), DUR);
+    if(audio.ended && endWall) return Math.min(audio.duration + (now-endWall)/1000, DUR);
+    return Math.min(audio.currentTime, DUR);
+  }
+  // Seek yang tahan banting: currentTime yang dipasang SEBELUM metadata
+  // termuat diabaikan diam-diam oleh browser — tunggu metadata dulu, lalu
+  // pasang, lalu verifikasi; bila meleset, pasang ulang sekali.
+  async function seekAudio(t0){
+    if(NO_AUDIO) return;
+    if(audio.readyState<1){
+      await new Promise(function(res){
+        var done=false;
+        function fin(){ if(!done){ done=true; res(); } }
+        try{ audio.addEventListener('loadedmetadata', fin, {once:true}); }catch(e){}
+        setTimeout(fin, 3000);
+      });
+    }
+    try{ audio.currentTime=t0; }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 120); });
+    try{ if(Math.abs(audio.currentTime-t0)>0.5) audio.currentTime=t0; }catch(e){}
+  }
+  async function lockWake(){
+    try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='visible' && recording && !wakeLock) lockWake();
+  });
+
+  function stopPlayback(){ mode='idle'; try{ audio.pause(); }catch(e){} }
+  async function playFrom(t0, end, newMode){
+    if(recording) return;
+    stopPlayback();
+    endWall=0;
+    await seekAudio(t0);
+    mode=newMode; playEnd=end; playT0=t0; playStartWall=performance.now();
+    lastRender=0; lastInfo=0;
+    var p=audio.play();
+    if(p && p.catch) p.catch(function(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; mode='idle'; } });
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+    updateInfo(t0);
+    try{ stage.scrollIntoView({block:'start'}); }catch(e){}
+  }
+  function playScene(i){ playFrom(SCENE_START[i], SCENE_END[i], 'scene'); }
+  function playAll(){ playFrom(0, DUR, 'all'); }
+  playAllBtn.onclick=function(){ playAll(); };
+
+  function tick(now){
+    if(mode==='idle' && !recording){ rafRunning=false; return; }
+    var t=Math.min(audioTime(now), playT0 + wallT(now)+0.5);
+    lastT=t;
+    var endT=recording?DUR:playEnd;
+    if(t>=endT){
+      if(recording){ recording=false; mode='idle'; audio.pause(); try{ rec.stop(); }catch(e){} }
+      else { window.renderFrame(Math.min(endT,DUR)); updateInfo(Math.min(endT,DUR)); mode='idle'; audio.pause(); }
+      rafRunning=false; return;
+    }
+    if(now-lastRender>=33){ // render ~30 fps cukup untuk capture 24 fps
+      lastRender=now;
+      window.renderFrame(t);
+      if(recording){ rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0); framesDrawn++; }
+    }
+    if(now-lastInfo>150){
+      lastInfo=now; updateInfo(t);
+      if(recording){ statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(lastMime); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  btn.onclick=async function(){
+    if(recording) return;
+    stopPlayback();
+    btn.disabled=true; btn.style.display='none';
+    dl.style.display='none';
+    statusEl.textContent='Menyiapkan perekam…';
+    try{ await lockWake(); }catch(e){}
+    try{ await document.documentElement.requestFullscreen(); }catch(e){}
+    try{
+      if(!actx){
+        actx=new (window.AudioContext||window.webkitAudioContext)();
+        var src=actx.createMediaElementSource(audio);
+        mediaDest=actx.createMediaStreamDestination();
+        src.connect(mediaDest);
+        src.connect(actx.destination);
+      }
+      await actx.resume();
+    }catch(e){ statusEl.textContent='Audio gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    var vStream=recC.captureStream(24);
+    var stream=new MediaStream(vStream.getVideoTracks().concat(mediaDest.stream.getAudioTracks()));
+    var mime=pickMime();
+    if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
+    chunks=[];
+    try{
+      var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
+    }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    lastMime=mime;
+    window.__recDebug={mime:mime,actxState:function(){return actx?actx.state:'none';},
+      tracks:function(){return stream.getTracks().map(function(t){return t.kind+':'+t.readyState+(t.muted?':muted':'');});},
+      chunks:function(){return chunks.length;}, recState:function(){return rec?rec.state:'none';},
+      audioT:function(){return audio.currentTime;}, sceneT:function(){return lastT;},
+      frames:function(){return framesDrawn;}, warmed:function(){return warmed;}, errors:[],
+      grab: async function(){
+        try{
+          const t = stream.getVideoTracks()[0];
+          const bmp = await new ImageCapture(t).grabFrame();
+          return bmp.width+'x'+bmp.height;
+        }catch(e){ return 'ERR:'+e.message; }
+      }};
+    rec.onerror=function(ev){ window.__recDebug.errors.push(String((ev.error&&ev.error.name)||ev.error||'unknown')); };
+    rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop=function(){
+      console.log('[rekam] onstop chunks='+chunks.length);
+      var isMp4 = mime.indexOf('mp4')>=0;
+      var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
+      var url=URL.createObjectURL(blob);
+      dl.href=url; dl.download='ekormenekan-rekam-hp.'+(isMp4?'mp4':'webm');
+      dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+      dl.style.display='inline-block';
+      statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
+      infoScene.textContent='Rekaman selesai.';
+      btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
+      document.body.classList.remove('recording');
+      if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+      if(document.fullscreenElement){ try{document.exitFullscreen();}catch(e){} }
+    };
+    document.body.classList.add('recording');
+    audio.currentTime=0; endWall=0;
+    try{ await audio.play(); }catch(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; } }
+    recording=true;
+    mode='rec';
+    playT0=0;
+    playStartWall=performance.now();
+    rec.start(1000);
+    console.log('[rekam] mulai mime='+mime);
+    infoScene.textContent='● MEREKAM — jangan keluar dari halaman ini';
+    infoSentence.textContent='Codec: '+codecLabel(mime);
+    infoTime.textContent='t = 0,0 / '+DUR+' dtk';
+    lastRender=0; lastInfo=0;
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+  };
+
+  window.__sceneDebug={
+    scene:function(){ var si=SCENE_END.findIndex(function(e){return lastT<e;}); return si<0?6:si; },
+    t:function(){ return lastT; },
+    mode:function(){ return mode; },
+    playScene:playScene, playAll:playAll,
+    info:function(){ return infoScene.textContent+' | '+infoSentence.textContent+' | '+infoTime.textContent; },
+    audioT:function(){ return audio.currentTime; },
+    warmed:function(){ return warmed; },
+    sentences:function(){ return SENTENCES.length; }
+  };
+})();
+</script>
+</body></html>
