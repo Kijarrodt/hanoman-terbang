@@ -1,0 +1,1193 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Kereta Pilatus — Penonton Adegan</title>
+<script src="./tools/vendor/addons/libs/meshopt_decoder.js"></script>
+<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js","three/addons/":"./tools/vendor/addons/"}}</script>
+<style>
+/* --- PENONTON ADEGAN (8 Des 2026) --- */
+html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
+#info{padding:12px 14px;background:#141a22;border-bottom:1px solid #2a3340}
+#infoScene{font-size:20px;font-weight:800;color:#ffd60a}
+#infoSentence{font-size:15px;line-height:1.5;margin-top:6px;min-height:44px}
+#infoTime{font-size:14px;color:#9fb0c3;margin-top:4px}
+#stage{position:relative;width:min(100vw,56.25vh);max-width:480px;aspect-ratio:9/16;margin:8px auto;background:#000}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+#panel{max-width:720px;margin:0 auto;padding:10px 12px 28px}
+#sceneGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sceneBtn{text-align:left;background:#1a222d;color:#fff;border:2px solid #2a3340;border-radius:12px;padding:10px 12px;font:14px/1.45 monospace;cursor:pointer}
+.sceneBtn b{display:block;font-size:15px;color:#ffd60a}
+.sceneBtn .tm{color:#9fb0c3;font-size:12px}
+.sceneBtn .sent{display:block;margin-top:4px;font-size:12px;color:#dbe4ee;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sceneBtn.active{border-color:#f26b1d;background:#2a2118}
+#controls{display:flex;gap:10px;margin-top:12px}
+#playAllBtn{flex:1;font-size:18px;font-weight:800;padding:16px 10px;background:#1e8e3e;color:#fff;border:0;border-radius:12px}
+#recBtn{font-size:20px;font-weight:800;padding:16px 22px;background:#d21f1f;color:#fff;border:0;border-radius:12px}
+#recBtn:disabled{opacity:.5}
+#status{font-size:14px;margin-top:12px;min-height:20px}
+#dlBtn{display:inline-block;margin-top:10px;font-size:18px;font-weight:700;padding:14px 26px;background:#1e8e3e;color:#fff;border-radius:12px;text-decoration:none}
+body.recording #info,body.recording #panel{display:none}
+body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
+</style>
+</head><body>
+<div id="info"><div id="infoScene">Kereta Pilatus — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 58 dtk</div></div>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
+<div id="panel">
+<div id="sceneGrid"></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (58 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="status"></div>
+<a id="dlBtn" style="display:none" download="pilatus-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+// ===== KITA BEDAH — KERETA PILATUS MEMANJAT DINDING =====
+// Slot SIANG Selasa 15 Des 2026 pk 12.00 WIB, profil Kiki Rizki.
+// Pola baru sesudah views menurun: bahaya/keanehan TERLIHAT frame pertama
+// (kereta besar miring ekstrem di tebing, langsung bergerak naik).
+// 133 kata, 7 adegan, target padat 50-60 dtk. Timing tahap 1 estimasi
+// per kata; tahap 2: timestamp Whisper narasi Kore (57,76 dtk, tempo per adegan <=148 kata/mnt sesudah atempo).
+// FAKTA dicek ulang 13 Des 2026: Pilatus Railway Swiss = rel gigi
+// (rack railway) paling curam di dunia, tanjakan maksimum 48%, rata-rata
+// 35%, Alpnachstad -> Pilatus Kulm 2.073 m, dibuka 4 Juni 1889,
+// sistem Locher: rel gigi horizontal menyamping di tengah jalur, gigi
+// menghadap kedua sisi, dikunci dua roda gigi pada poros vertikal di
+// bawah kereta. Roda gigi konvensional dari atas bisa memanjat keluar
+// dari giginya pada tanjakan securam ini.
+// Sumber: en.wikipedia.org/wiki/Pilatus_Railway,
+// inventionandtech.com/content/pilatusbahn,
+// greatrailwayjourneys.net/journey/pilatus-railway.
+// MODEL: tidak ada model GLB gratis kereta Pilatus yang mirip dan
+// Blender tidak tersedia di VM ini; kereta dibangun prosedural three.js
+// mengikuti foto kereta Pilatus merah modern (bodi merah, pita jendela
+// gelap, atap terang, hidung miring) — dilaporkan jujur ke parent.
+// Penjelasan di objeknya: zoom roda/rel gigi/roda gigi pengunci pada
+// kereta itu sendiri, tanpa geometri tempelan.
+
+const SCENE_TEXT = [
+  'Kereta ini naik hampir seperti memanjat dinding.',
+  'Di Swiss, jalur Pilatus menanjak sampai empat puluh delapan persen. Naik empat puluh delapan meter untuk tiap seratus meter maju.',
+  'Roda biasa akan selip. Roda gigi dari atas pun bisa memanjat keluar dari giginya, lalu kehilangan cengkeraman.',
+  'Insinyur Eduard Locher membalik idenya. Rel giginya diletakkan menyamping di tengah jalur, giginya menghadap kiri dan kanan.',
+  'Dua roda gigi mendatar di bawah kereta mengunci rel itu dari kedua sisi. Kalau fakta ini bikin kamu takjub, like, share, dan follow dulu ya.',
+  'Cengkeraman menyamping itu menahan kereta tetap menempel, bahkan saat tebingnya terasa mustahil, di tanjakan rel gigi paling curam di dunia.',
+  'Sejak delapan belas delapan puluh sembilan, kereta ini naik ke Pilatus Kulm, dua ribu tujuh puluh tiga meter. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.',
+];
+const WORD_TIMES = [[[0.0, 0.492], [0.492, 0.799], [0.799, 1.168], [1.168, 1.659], [1.659, 2.212], [2.212, 2.827], [2.827, 3.38]], [[3.82, 4.035], [4.035, 4.411], [4.411, 4.786], [4.786, 5.269], [5.269, 5.806], [5.806, 6.236], [6.236, 6.612], [6.612, 6.987], [6.987, 7.471], [7.471, 7.9], [8.04, 8.366], [8.366, 8.747], [8.747, 9.127], [9.127, 9.617], [9.617, 9.997], [9.997, 10.378], [10.378, 10.704], [10.704, 11.193], [11.193, 11.574], [11.574, 11.9]], [[12.34, 12.728], [12.728, 13.18], [13.18, 13.568], [13.568, 14.02], [14.32, 14.616], [14.616, 14.912], [14.912, 15.207], [15.207, 15.503], [15.503, 15.749], [15.749, 16.045], [16.045, 16.538], [16.538, 16.933], [16.933, 17.228], [17.228, 17.672], [17.672, 17.968], [17.968, 18.559], [18.559, 19.2]], [[19.64, 20.158], [20.158, 20.573], [20.573, 20.987], [20.987, 21.505], [21.505, 21.92], [22.22, 22.45], [22.45, 22.864], [22.864, 23.415], [23.415, 23.967], [23.967, 24.151], [24.151, 24.518], [24.518, 24.84], [25.16, 25.567], [25.567, 26.065], [26.065, 26.337], [26.337, 26.563], [26.563, 26.88]], [[27.44, 27.724], [27.724, 28.064], [28.064, 28.404], [28.404, 28.971], [28.971, 29.198], [29.198, 29.595], [29.595, 30.048], [30.048, 30.616], [30.616, 30.899], [30.899, 31.183], [31.183, 31.523], [31.523, 31.92], [31.92, 32.26], [32.8, 33.189], [33.189, 33.577], [33.577, 33.855], [33.855, 34.244], [34.244, 34.577], [34.577, 35.021], [35.021, 35.354], [35.354, 35.743], [35.743, 36.021], [36.021, 36.465], [36.465, 36.798], [36.798, 37.02]], [[37.46, 38.101], [38.101, 38.694], [38.694, 38.94], [38.94, 39.384], [39.384, 39.779], [39.779, 40.125], [40.125, 40.618], [40.618, 41.013], [41.013, 41.309], [41.309, 41.852], [41.852, 42.247], [42.247, 42.74], [43.06, 43.256], [43.256, 43.746], [43.746, 43.991], [43.991, 44.285], [44.285, 44.678], [44.678, 45.021], [45.021, 45.217], [45.217, 45.56]], [[45.98, 46.361], [46.361, 46.85], [46.85, 47.231], [47.231, 47.721], [47.721, 48.102], [48.102, 48.646], [48.646, 49.081], [49.081, 49.353], [49.353, 49.679], [49.679, 49.897], [49.897, 50.386], [50.386, 50.713], [50.713, 50.985], [50.985, 51.311], [51.311, 51.692], [51.692, 52.073], [52.073, 52.399], [52.399, 52.78], [53.46, 53.824], [53.824, 54.084], [54.084, 54.396], [54.396, 54.656], [54.656, 54.968], [54.968, 55.384], [55.384, 56.06], [56.06, 56.507], [56.507, 56.762], [56.762, 57.4]]];
+const SCENE_BOUNDS = [0, 3.59, 12.129, 19.462, 26.922, 37.312, 45.847, 57.854];
+const WORDS = [], SCENE_WORDS = [];
+SCENE_TEXT.forEach((text, si) => {
+  const ws = text.split(' ');
+  ws.forEach((w, wi) => WORDS.push({ w, t0: WORD_TIMES[si][wi][0], t1: WORD_TIMES[si][wi][1], si, wi, gi: WORDS.length }));
+  SCENE_WORDS.push({ t0: SCENE_BOUNDS[si], t1: SCENE_BOUNDS[si + 1], words: ws });
+});
+const DUR = 58.3;
+const SCENE_END = SCENE_WORDS.map(s => s.t1);
+function wordAt(si, wi) { const f = WORDS.find(w => w.si === si && w.wi === wi); return f ? f.t0 : SCENE_WORDS[si].t0; }
+const CUE_SPLITS = [
+  [[0, 6]],
+  [[0, 5], [6, 9], [10, 14], [15, 19]],
+  [[0, 3], [4, 8], [9, 13], [14, 16]],
+  [[0, 4], [5, 9], [10, 12], [13, 16]],
+  [[0, 6], [7, 12], [13, 18], [19, 24]],
+  [[0, 6], [7, 11], [12, 15], [16, 19]],
+  [[0, 5], [6, 11], [12, 17], [18, 24], [25, 27]],
+];
+const CUES = [];
+SCENE_WORDS.forEach((s, si) => {
+  CUE_SPLITS[si].forEach(([a, b]) => {
+    const ws = WORDS.filter(w => w.si === si && w.wi >= a && w.wi <= b);
+    CUES.push({ si, a, b, text: ws.map(w => w.w).join(' '), t0: ws[0].t0, t1: ws[ws.length - 1].t1 });
+  });
+});
+function cueAt(t) {
+  if (t < CUES[0].t0) return CUES[0];
+  if (t >= SCENE_WORDS[6].t1) return CUES[CUES.length - 1];
+  for (let i = 0; i < CUES.length; i++) {
+    const c = CUES[i], next = CUES[i + 1];
+    const end = next ? next.t0 : SCENE_WORDS[c.si].t1;
+    if (t >= c.t0 && t < end) return c;
+  }
+  return null;
+}
+window.CUES = CUES; window.cueAt = cueAt;
+function captionStateAt(t) {
+  const c = cueAt(t); if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  let current = cueWords[0];
+  for (const w of cueWords) { if (t >= w.t0) current = w; else break; }
+  return { cue: c, cueWords, current, yellowWords: [current] };
+}
+window.captionStateAt = function (t) {
+  const s = captionStateAt(t); if (!s) return null;
+  return { cueText: s.cue.text, currentWord: s.current.w, currentGi: s.current.gi,
+    yellowWords: s.yellowWords.map(w => w.w), yellowCount: s.yellowWords.length };
+};
+const ov = document.getElementById('ov').getContext('2d');
+const FONT = '"IBM Plex Mono", monospace';
+window.cueRenderInfo = function (t) {
+  const c = cueAt(t); if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  ov.save(); ov.font = 'bold 26px ' + FONT;
+  const maxW = 720 - 96;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  const out = { text: c.text, t0: c.t0, t1: c.t1, lines: lines.map(l => l.map(x => x.w).join(' ')), widths: lines.map(l => ov.measureText(l.map(x => x.w).join(' ')).width) };
+  ov.restore(); return out;
+};
+const HEADLINES = ['MEMANJAT DINDING', 'TANJAKAN 48 PERSEN', 'RODA BIASA SELIP',
+  'IDE LOCHER DIBALIK', 'DIKUNCI DARI SAMPING', 'PALING CURAM DI DUNIA', 'SEJAK 1889'];
+
+// ---- util ----
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function lerp(a, b, u) { return a + (b - a) * u; }
+function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+function smoothstep(a, b, x) { return smooth((x - a) / (b - a)); }
+function valAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) return lerp(a[1], b[1], smooth((t - a[0]) / Math.max(1e-9, b[0] - a[0])));
+  }
+  return keys[keys.length - 1][1];
+}
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+// ---- renderer / scene ----
+const W = 720, H = 1280;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false); // JANGAN inline style — cacat label 9 Des
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ec7ee);
+scene.fog = new THREE.Fog(0xdcebf5, 55, 170);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.3;
+const camera = new THREE.PerspectiveCamera(52, W / H, 0.05, 500);
+{ // langit gradasi
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#2b78c2'); gr.addColorStop(0.5, '#7db9ea'); gr.addColorStop(0.8, '#e3f0f8'); gr.addColorStop(1, '#f5efdc');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(230, 24, 16),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })));
+}
+scene.add(new THREE.HemisphereLight(0xfff6e0, 0x5d7263, 0.85));
+const sun = new THREE.DirectionalLight(0xFFF3D6, 2.8);
+sun.position.set(24, 40, 26);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
+sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
+sun.shadow.camera.far = 120;
+scene.add(sun); scene.add(sun.target);
+
+const MAT = {
+  rock: new THREE.MeshStandardMaterial({ color: 0x8a7f72, roughness: 0.95, flatShading: true }),
+  rockDark: new THREE.MeshStandardMaterial({ color: 0x655c52, roughness: 1, flatShading: true }),
+  grass: new THREE.MeshStandardMaterial({ color: 0x5d8f4e, roughness: 1, flatShading: true }),
+  pine: new THREE.MeshStandardMaterial({ color: 0x2e5d3a, roughness: 1, flatShading: true }),
+  pine2: new THREE.MeshStandardMaterial({ color: 0x3c7347, roughness: 1, flatShading: true }),
+  trunk: new THREE.MeshStandardMaterial({ color: 0x5a4230, roughness: 1 }),
+  snow: new THREE.MeshStandardMaterial({ color: 0xf4f8fb, roughness: 0.65, flatShading: true }),
+  steel: new THREE.MeshStandardMaterial({ color: 0xb9c2c9, roughness: 0.32, metalness: 0.9 }),
+  steelDark: new THREE.MeshStandardMaterial({ color: 0x3a4148, roughness: 0.45, metalness: 0.85 }),
+  brass: new THREE.MeshStandardMaterial({ color: 0xc9a24d, roughness: 0.35, metalness: 0.9 }),
+  concrete: new THREE.MeshStandardMaterial({ color: 0xb5aa9c, roughness: 0.95 }),
+  sleeper: new THREE.MeshStandardMaterial({ color: 0x4c3b2c, roughness: 1 }),
+  red: new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.32, metalness: 0.15 }),
+  redDark: new THREE.MeshStandardMaterial({ color: 0x8f0b21, roughness: 0.4, metalness: 0.1 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: 0.35, metalness: 0.1 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x1d3d52, roughness: 0.1, metalness: 0.55 }),
+  black: new THREE.MeshStandardMaterial({ color: 0x171a1e, roughness: 0.6, metalness: 0.4 }),
+  lake: new THREE.MeshStandardMaterial({ color: 0x3d8fc4, roughness: 0.18, metalness: 0.35 }),
+};
+function box(w, h, d, mat, x = 0, y = 0, z = 0, parent = scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+function cyl(rt, rb, h, mat, x = 0, y = 0, z = 0, parent = scene, seg = 20) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+
+// ---- geometri tanjakan: 48% ----
+const GRADE = 0.48;
+const ANG = Math.atan(GRADE);              // 25,6 derajat
+const DIR = new THREE.Vector2(Math.cos(ANG), Math.sin(ANG)); // arah naik (+x,+y)
+function trackPoint(s, lift = 0, z = 0) {
+  // titik di jalur pada jarak s sepanjang tanjakan dari origin
+  return new THREE.Vector3(DIR.x * s - Math.sin(ANG) * lift, DIR.y * s + Math.cos(ANG) * lift, z);
+}
+
+// ---- diorama gunung ----
+const world = new THREE.Group(); scene.add(world);
+{ // wajah tebing besar di belakang jalur (z negatif)
+  const geo = new THREE.PlaneGeometry(150, 78, 72, 36);
+  const pos = geo.attributes.position;
+  const R = rng(4242);
+  const bumps = [];
+  for (let i = 0; i < 90; i++) bumps.push([R() * 150 - 75, R() * 78 - 39, 2 + R() * 6, 0.8 + R() * 2.4]);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i);
+    let z = 0;
+    for (const [bx, by, br, bh] of bumps) {
+      const d = Math.hypot(x - bx, y - by);
+      if (d < br) z += bh * (1 - d / br);
+    }
+    // ratakan koridor jalur supaya rel menempel di tebing
+    const lineY = GRADE * x;
+    const corridor = smoothstep(2.2, 6.5, Math.abs(y - lineY));
+    pos.setZ(i, z * corridor - (1 - corridor) * 0.4);
+  }
+  geo.computeVertexNormals();
+  const cliff = new THREE.Mesh(geo, MAT.rock);
+  cliff.position.set(0, 2, -4.2);
+  cliff.receiveShadow = true;
+  world.add(cliff);
+  // strata batuan diagonal
+  for (let i = 0; i < 9; i++) {
+    const strip = box(120, 0.28, 0.18, MAT.rockDark, 0, -16 + i * 5.2, -3.8, world);
+    strip.rotation.z = ANG * 0.55;
+    strip.castShadow = false;
+  }
+  // padang rumput bawah + danau jauh
+  const meadow = new THREE.Mesh(new THREE.PlaneGeometry(190, 60, 24, 8), MAT.grass);
+  meadow.rotation.x = -Math.PI / 2.35; meadow.rotation.z = 0.12;
+  meadow.position.set(-8, -24, 6); meadow.receiveShadow = true; world.add(meadow);
+  const lake = new THREE.Mesh(new THREE.CircleGeometry(17, 40), MAT.lake);
+  lake.rotation.x = -Math.PI / 2; lake.position.set(-34, -25.5, 16); world.add(lake);
+  // puncak jauh bersalju
+  const R2 = rng(777);
+  for (let i = 0; i < 7; i++) {
+    const px = -58 + i * 19 + R2() * 7, ph = 22 + R2() * 17;
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(11 + R2() * 6, ph, 7), MAT.rockDark);
+    peak.position.set(px, ph / 2 - 13, -42 - R2() * 16);
+    peak.rotation.y = R2() * 3; world.add(peak);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry((11) * 0.34, ph * 0.34, 7), MAT.snow);
+    cap.position.set(px, ph - 13 - ph * 0.17 + 0.4, peak.position.z);
+    cap.rotation.y = peak.rotation.y; world.add(cap);
+  }
+  // tambalan salju di tebing atas
+  for (let i = 0; i < 14; i++) {
+    const sx = 6 + R2() * 42, sy = GRADE * sx + 3 + R2() * 13;
+    const patch = new THREE.Mesh(new THREE.CircleGeometry(0.45 + R2() * 0.85, 9), MAT.snow);
+    patch.position.set(sx, sy, -3.85); patch.rotation.z = R2() * 3; patch.scale.set(1.7, 0.62, 1);
+    world.add(patch);
+  }
+}
+// pohon pinus (instanced) di lereng, menjauhi koridor jalur
+const treeTops = [];
+{
+  const R = rng(1313);
+  const trunkGeo = new THREE.CylinderGeometry(0.07, 0.1, 0.7, 6);
+  const coneGeo = new THREE.ConeGeometry(0.62, 2.1, 8);
+  const N = 260;
+  const trunks = new THREE.InstancedMesh(trunkGeo, MAT.trunk, N);
+  const cones = new THREE.InstancedMesh(coneGeo, MAT.pine, N);
+  const cones2 = new THREE.InstancedMesh(new THREE.ConeGeometry(0.44, 1.5, 8), MAT.pine2, N);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  let placed = 0, guard = 0;
+  while (placed < N && guard++ < 4000) {
+    const x = -46 + R() * 92;
+    const side = R() < 0.82 ? -1 : 1;
+    const off = side < 0 ? 3.6 + R() * 15 : 10 + R() * 9;
+    const y = GRADE * x + side * off * 0.72 - 1.2;
+    if (y < -25 || y > 34) continue;
+    const z = side < 0 ? -2.7 - R() * 2.4 : 4.6 + R() * 3.2;
+    const s = side < 0 ? 0.7 + R() * 1.0 : 0.5 + R() * 0.55;
+    e.set((R() - 0.5) * 0.09, R() * 3, (R() - 0.5) * 0.09); q.setFromEuler(e);
+    sc.set(s, s, s);
+    v.set(x, y + 0.3 * s, z); m4.compose(v, q, sc); trunks.setMatrixAt(placed, m4);
+    v.set(x, y + 1.55 * s, z); m4.compose(v, q, sc); cones.setMatrixAt(placed, m4);
+    v.set(x, y + 2.45 * s, z); m4.compose(v, q, sc); cones2.setMatrixAt(placed, m4);
+    placed++;
+  }
+  trunks.count = cones.count = cones2.count = placed;
+  cones.castShadow = true;
+  world.add(trunks, cones, cones2);
+  // batu-batu lepas
+  for (let i = 0; i < 46; i++) {
+    const x = -40 + R() * 84, side = R() < 0.8 ? -1 : 1;
+    const y = GRADE * x + side * (side < 0 ? 3.2 + R() * 9 : 10 + R() * 7) * 0.72 - 0.8;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + R() * 0.95, 0), R() < 0.5 ? MAT.rock : MAT.rockDark);
+    rock.position.set(x, y, side < 0 ? -3.0 : 4.4 + R() * 2);
+    rock.rotation.set(R() * 3, R() * 3, R() * 3);
+    rock.castShadow = rock.receiveShadow = true;
+    world.add(rock);
+  }
+}
+// awan bergerak + burung
+const clouds = [];
+{
+  const R = rng(99);
+  for (let i = 0; i < 11; i++) {
+    const g = new THREE.Group();
+    const n = 4 + Math.floor(R() * 4);
+    for (let j = 0; j < n; j++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(1 + R() * 1.7, 14, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92 }));
+      s.position.set(j * 1.5 - n * 0.7, R() * 0.7, R() * 1.2 - 0.6);
+      s.scale.y = 0.52; g.add(s);
+    }
+    g.position.set(-46 + R() * 92, 13 + R() * 22, -16 - R() * 14);
+    g.userData = { bx: g.position.x, ph: R() * 9, sp: 0.25 + R() * 0.4 };
+    world.add(g); clouds.push(g);
+  }
+}
+const birds = [];
+for (let i = 0; i < 5; i++) {
+  const b = new THREE.Group();
+  const wingMat = new THREE.MeshBasicMaterial({ color: 0x24313d, side: THREE.DoubleSide });
+  const w1 = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.2), wingMat);
+  const w2 = w1.clone();
+  w1.position.x = -0.42; w2.position.x = 0.42;
+  b.add(w1, w2); b.userData = { w1, w2, ph: i * 1.7, off: i * 2.3 };
+  world.add(b); birds.push(b);
+}
+
+// ---- jalur rel di tanjakan ----
+const track = new THREE.Group();
+track.rotation.z = ANG;
+world.add(track);
+{
+  box(86, 0.42, 3.3, MAT.concrete, 0, -0.32, 0, track);            // bed rel
+  box(86, 0.16, 3.7, MAT.rockDark, 0, -0.58, 0, track);            // fondasi
+  // bantalan
+  const slGeo = new THREE.BoxGeometry(0.34, 0.13, 2.15);
+  const sleepers = new THREE.InstancedMesh(slGeo, MAT.sleeper, 150);
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < 150; i++) {
+    m4.makeTranslation(-42 + i * 0.565, -0.045, 0);
+    sleepers.setMatrixAt(i, m4);
+  }
+  sleepers.receiveShadow = true; track.add(sleepers);
+  // dua rel baja
+  for (const z of [-0.42, 0.42]) {
+    box(86, 0.15, 0.11, MAT.steel, 0, 0.1, z, track);
+    box(86, 0.05, 0.2, MAT.steelDark, 0, 0.015, z, track);
+  }
+  // REL GIGI LOCHER: batang mendatar di tengah, gigi menghadap samping
+  box(86, 0.2, 0.3, MAT.steelDark, 0, 0.16, 0, track);
+  const toothGeo = new THREE.BoxGeometry(0.17, 0.17, 0.15);
+  const teeth = new THREE.InstancedMesh(toothGeo, MAT.steel, 2 * 210);
+  let ti = 0;
+  for (let i = 0; i < 210; i++) {
+    const x = -42 + i * 0.405;
+    m4.makeTranslation(x, 0.16, 0.225); teeth.setMatrixAt(ti++, m4);
+    m4.makeTranslation(x + 0.2, 0.16, -0.225); teeth.setMatrixAt(ti++, m4);
+  }
+  teeth.count = ti; track.add(teeth);
+  // tiang kabel + kabel atas
+  for (let i = 0; i < 12; i++) {
+    const x = -38 + i * 7;
+    cyl(0.05, 0.06, 3.6, MAT.steelDark, x, 1.8, -1.55, track, 8);
+    box(0.07, 0.07, 1.7, MAT.steelDark, x, 3.45, -0.75, track);
+  }
+  const wire = box(86, 0.025, 0.025, MAT.black, 0, 3.42, 0, track);
+  wire.castShadow = false;
+  // viaduk batu di segmen bawah
+  for (let i = 0; i < 5; i++) {
+    const x = -24 + i * 4.6;
+    const pillar = box(1.1, 7.5, 2.6, MAT.concrete, x, -4.2, 0, track);
+    pillar.rotation.z = -ANG; // tegak terhadap gravitasi
+  }
+  // portal terowongan di atas
+  const portal = new THREE.Group(); portal.position.set(23.5, 0, -0.6); portal.rotation.z = -ANG; portal.scale.setScalar(0.82); track.add(portal);
+  box(1.2, 5.4, 1.1, MAT.rockDark, 0, 2.2, -2.1, portal);
+  box(1.2, 5.4, 1.1, MAT.rockDark, 0, 2.2, 2.1, portal);
+  box(1.2, 1.5, 5.3, MAT.rockDark, 0, 5.1, 0, portal);
+  const mouth = box(0.4, 4.4, 3.2, new THREE.MeshBasicMaterial({ color: 0x0b0e12 }), 0.45, 2.0, 0, portal);
+  mouth.castShadow = false;
+  // stasiun puncak Pilatus Kulm
+  const st = new THREE.Group(); st.position.set(30.5, 0, -4.6); st.rotation.z = -ANG; track.add(st);
+  box(7.5, 2.6, 3.4, MAT.white, 0, 1.3, 0, st);
+  const roof = box(8.3, 0.28, 4.1, MAT.redDark, 0, 2.85, 0, st); roof.rotation.z = 0.06;
+  for (let i = 0; i < 5; i++) box(0.95, 1.15, 0.06, MAT.glass, -2.8 + i * 1.4, 1.55, 1.73, st);
+  box(7.5, 0.5, 0.08, MAT.red, 0, 0.55, 1.73, st);
+  cyl(0.05, 0.05, 3.4, MAT.steelDark, 3.2, 4.4, 0, st, 8);
+  const flag = box(1.15, 0.75, 0.03, MAT.red, 3.82, 5.65, 0, st);
+  flag.name = 'flag';
+  box(0.24, 0.75, 0.035, MAT.white, 3.82, 5.65, 0.005, st);
+  box(1.15, 0.24, 0.035, MAT.white, 3.82, 5.65, 0.005, st);
+  world.userData.flag = flag;
+}
+
+// ---- kereta Pilatus (prosedural mengikuti foto) ----
+const train = new THREE.Group();
+train.rotation.z = ANG;
+scene.add(train);
+const roadWheels = [], cogWheels = [];
+let skirtMat, beaconMat;
+{
+  // bodi: profil samping diekstrusi
+  const shape = new THREE.Shape();
+  shape.moveTo(-3.85, 0.72);
+  shape.lineTo(3.55, 0.72);
+  shape.quadraticCurveTo(3.95, 0.78, 3.92, 1.35);   // hidung bawah
+  shape.lineTo(3.28, 2.52);                          // hidung miring
+  shape.quadraticCurveTo(3.18, 2.72, 2.85, 2.74);
+  shape.lineTo(-3.45, 2.74);
+  shape.quadraticCurveTo(-3.85, 2.72, -3.85, 2.3);
+  shape.closePath();
+  const bodyGeo = new THREE.ExtrudeGeometry(shape, { depth: 1.72, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2 });
+  bodyGeo.translate(0, 0, -0.86);
+  const body = new THREE.Mesh(bodyGeo, MAT.red);
+  body.castShadow = body.receiveShadow = true;
+  train.add(body);
+  // atap terang + AC + pantograf
+  box(6.9, 0.2, 1.55, MAT.white, -0.25, 2.83, 0, train);
+  box(1.7, 0.24, 1.05, MAT.steelDark, -1.7, 3.02, 0, train);
+  box(1.25, 0.22, 0.95, MAT.steelDark, 1.15, 3.0, 0, train);
+  const panto = new THREE.Group(); panto.position.set(-0.2, 3.12, 0); train.add(panto);
+  for (const s of [-1, 1]) {
+    const arm = cyl(0.028, 0.028, 1.05, MAT.steelDark, s * 0.26, 0.26, 0, panto, 6);
+    arm.rotation.z = s * 0.52;
+  }
+  box(0.85, 0.05, 0.34, MAT.black, 0, 0.56, 0, panto);
+  // pita putih + garis gelap bawah jendela (sisi kamera)
+  box(7.45, 0.34, 0.04, MAT.white, -0.12, 1.28, 0.925, train);
+  box(7.45, 0.1, 0.04, MAT.black, -0.12, 1.52, 0.925, train);
+  // jendela penumpang (gelap bersih — siluet dihapus 13 Des atas koreksi Kartika:
+  // bayangan penumpang terlihat di luar kereta)
+  for (let i = 0; i < 6; i++) {
+    const x = -3.05 + i * 1.12;
+    box(0.92, 0.86, 0.05, MAT.white, x, 2.08, 0.915, train);
+    box(0.8, 0.74, 0.06, MAT.glass, x, 2.08, 0.925, train);
+  }
+  // pintu + pegangan
+  for (const x of [-3.62, 2.62]) {
+    box(0.72, 1.72, 0.045, MAT.redDark, x, 1.62, 0.92, train);
+    box(0.52, 0.72, 0.055, MAT.glass, x, 2.06, 0.93, train);
+    box(0.045, 0.62, 0.05, MAT.steel, x + 0.26, 1.45, 0.95, train);
+  }
+  // tulisan PILATUS di sisi bodi (canvas)
+  {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 1024, 128);
+    g.font = 'bold 84px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffffff';
+    g.fillText('P I L A T U S', 512, 66);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.42),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    sign.position.set(-0.35, 0.98, 0.955); train.add(sign);
+  }
+  // kaca depan hidung miring + lampu
+  const shield = box(0.06, 0.95, 1.34, MAT.glass, 3.62, 2.02, 0, train);
+  shield.rotation.z = -0.5;
+  beaconMat = new THREE.MeshStandardMaterial({ color: 0xff3322, emissive: 0xff2211, emissiveIntensity: 0.4 });
+  for (const z of [-0.52, 0.52]) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfff2c4, emissive: 0xffdf8a, emissiveIntensity: 1.6 }));
+    lamp.position.set(3.94, 1.12, z); train.add(lamp);
+  }
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), beaconMat);
+  beacon.position.set(2.7, 3.02, 0); train.add(beacon);
+  train.userData.beacon = beacon;
+  // rangka bawah + skirt samping (transparan saat bedah)
+  box(7.5, 0.34, 1.5, MAT.black, -0.1, 0.55, 0, train);
+  skirtMat = new THREE.MeshStandardMaterial({ color: 0x8f0b21, roughness: 0.45, transparent: true, opacity: 1 });
+  const skirt = box(6.4, 0.5, 0.05, skirtMat, -0.1, 0.42, 0.8, train);
+  skirt.castShadow = false;
+  box(6.4, 0.5, 0.05, MAT.redDark, -0.1, 0.42, -0.8, train);
+  // bogie + roda jalan
+  for (const bx of [-2.55, 2.35]) {
+    box(1.7, 0.3, 1.25, MAT.steelDark, bx, 0.34, 0, train);
+    for (const dx of [-0.52, 0.52]) for (const z of [-0.42, 0.42]) {
+      const wheel = new THREE.Group(); wheel.position.set(bx + dx, 0.34, z); train.add(wheel);
+      const tyre = cyl(0.34, 0.34, 0.13, MAT.black, 0, 0, 0, wheel, 26);
+      tyre.rotation.x = Math.PI / 2;
+      const hub = cyl(0.13, 0.13, 0.16, MAT.steel, 0, 0, 0, wheel, 16);
+      hub.rotation.x = Math.PI / 2;
+      for (let k = 0; k < 5; k++) {
+        const spoke = box(0.07, 0.56, 0.145, MAT.steelDark, 0, 0, 0, wheel);
+        spoke.rotation.z = k * Math.PI / 5;
+      }
+      roadWheels.push(wheel);
+    }
+  }
+  // RODA GIGI LOCHER: cakram mendatar poros vertikal, mengapit rel tengah
+  for (const cx of [-1.55, 1.45]) {
+    cyl(0.09, 0.09, 0.62, MAT.steelDark, cx, 0.48, 0, train, 12); // rumah poros tengah
+    for (const side of [-1, 1]) {
+      const cog = new THREE.Group();
+      cog.position.set(cx, 0.17, side * 0.66);
+      train.add(cog);
+      const disc = cyl(0.46, 0.46, 0.17, MAT.brass, 0, 0, 0, cog, 28);
+      const rim = cyl(0.5, 0.5, 0.06, MAT.steelDark, 0, -0.11, 0, cog, 28); // flens penahan angkat
+      cyl(0.13, 0.13, 0.34, MAT.steelDark, 0, 0.12, 0, cog, 14);
+      for (let k = 0; k < 16; k++) {
+        const a = k / 16 * Math.PI * 2;
+        const tooth = box(0.15, 0.16, 0.13, MAT.brass, Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5, cog);
+        tooth.rotation.y = -a;
+      }
+      cog.userData.side = side;
+      cogWheels.push(cog);
+    }
+  }
+  // panah cengkeraman menyamping (muncul S5-S6)
+  train.userData.gripArrows = [];
+  for (const side of [-1, 1]) {
+    const arrow = new THREE.Group();
+    arrow.position.set(1.45, 0.17, side * 1.55);
+    const shaft = cyl(0.055, 0.055, 0.62, new THREE.MeshBasicMaterial({ color: 0xffc400 }), 0, 0, 0, arrow, 10);
+    shaft.rotation.x = Math.PI / 2;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.4, 14), new THREE.MeshBasicMaterial({ color: 0xffc400 }));
+    head.rotation.x = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    head.position.z = -side * 0.48;
+    arrow.add(head);
+    arrow.visible = false;
+    train.add(arrow);
+    train.userData.gripArrows.push(arrow);
+  }
+}
+
+// partikel: debu salju beterbangan + percik selip roda S3
+function makeParticles(count, color, baseAlpha, sizeMul = 1) {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3), size = new Float32Array(count), alpha = new Float32Array(count);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uColor: { value: new THREE.Color(color) } },
+    vertexShader: `attribute float aSize; attribute float aAlpha; varying float vA;
+      void main(){ vA=aAlpha; vec4 mv=modelViewMatrix*vec4(position,1.0);
+        gl_PointSize=aSize*(320.0/max(0.6,-mv.z)); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `varying float vA; uniform vec3 uColor;
+      void main(){ vec2 d=gl_PointCoord-0.5; float r2=dot(d,d)*4.0;
+        float a=smoothstep(1.0,0.12,r2)*vA; if(a<0.003) discard;
+        gl_FragColor=vec4(uColor,a); }`,
+  });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false; points.renderOrder = 4;
+  scene.add(points);
+  const R = rng(count * 11 + 5), seeds = [];
+  for (let i = 0; i < count; i++) seeds.push({ ph: R(), x: R() * 2 - 1, y: R(), z: R() * 2 - 1, sp: 0.6 + R() * 0.8 });
+  return { geo, pos, size, alpha, seeds, count, baseAlpha, sizeMul };
+}
+const snowDust = makeParticles(650, 0xffffff, 0.5, 0.55);
+const sparks = makeParticles(260, 0xffb03a, 0.95, 0.5);
+
+// gerak kereta sepanjang tanjakan (s naik = maju ke atas)
+const TRAVEL_KEYS = [
+  [0, -8.5],
+  [SCENE_WORDS[0].t1, -5.6],
+  [SCENE_WORDS[1].t1, -1.8],
+  [wordAt(2, 4), 0.6],
+  [SCENE_WORDS[2].t1, 1.5],          // melambat/selip di S3
+  [SCENE_WORDS[3].t1, 4.6],
+  [SCENE_WORDS[4].t1, 8.2],
+  [SCENE_WORDS[5].t1, 11.6],
+  [DUR, 15.4],
+];
+function travelAt(t) { return valAt(TRAVEL_KEYS, t); }
+function trainPosAt(t) { return trackPoint(travelAt(t), 0.18, 0); }
+window.__trainPosAt = (t) => { const p = trainPosAt(t); return [p.x, p.y, p.z, travelAt(t)]; };
+
+// ---- overlay ----
+function project(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * W, y: (-p.y * 0.5 + 0.5) * H, behind: p.z > 1 };
+}
+function headline(text, t0, t1, t) {
+  if (!text || t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 22px ' + FONT;
+  ov.fillStyle = 'rgba(16,20,26,0.85)'; ov.fillRect(24, 26, 36 + ov.measureText(text).width, 40);
+  ov.fillStyle = '#F4B63F'; ov.fillRect(24, 26, 5, 40);
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.fillText(text, 44, 47);
+  ov.restore();
+}
+function bigCard(main, sub, t0, dur, t, color = '#F4B63F', y = 92, w = 520, h = 112, fontMain = 56, fontSub = 19) {
+  if (t < t0 || t > t0 + dur) return;
+  const a = Math.min(1, (t - t0) * 3, (t0 + dur - t) * 1.2);
+  ov.save(); ov.globalAlpha = a;
+  ov.textAlign = 'center'; ov.textBaseline = 'middle';
+  ov.fillStyle = 'rgba(16,20,26,0.95)';
+  const x = (W - w) / 2;
+  ov.beginPath(); ov.roundRect(x, y, w, h, 18); ov.fill();
+  ov.strokeStyle = color; ov.lineWidth = 3; ov.stroke();
+  let fm = fontMain;
+  ov.font = 'bold ' + fm + 'px ' + FONT;
+  while (fm > 28 && ov.measureText(main).width > w - 40) { fm -= 4; ov.font = 'bold ' + fm + 'px ' + FONT; }
+  ov.fillStyle = color;
+  ov.fillText(main, W / 2, y + h * 0.42);
+  if (sub) {
+    let fs = fontSub;
+    ov.font = 'bold ' + fs + 'px ' + FONT;
+    while (fs > 14 && ov.measureText(sub).width > w - 40) { fs -= 2; ov.font = 'bold ' + fs + 'px ' + FONT; }
+    ov.fillStyle = '#FFF';
+    ov.fillText(sub, W / 2, y + h * 0.8);
+  }
+  ov.restore();
+}
+function label(anchorV, text, sub, t0, t1, t, pin) {
+  if (t < t0 || t > t1 || !anchorV) return;
+  const p = project(anchorV); if (p.behind) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 19px ' + FONT;
+  let tw = ov.measureText(text).width + 24;
+  if (sub) { ov.font = '15px ' + FONT; tw = Math.max(tw, ov.measureText(sub).width + 24); ov.font = 'bold 19px ' + FONT; }
+  const boxH = sub ? 60 : 38;
+  const bx = clamp(pin.x, 8, W - tw - 8);
+  const by = clamp(pin.y, 225, 965);
+  const ex = clamp(p.x, 8, W - 8), ey = Math.min(p.y, 1010);
+  const sx = clamp(bx + tw / 2, 8, W - 8), sy = by + boxH / 2;
+  ov.lineCap = 'round';
+  for (const [col, w] of [['rgba(16,20,26,0.9)', 5], ['rgba(255,255,255,0.9)', 2]]) {
+    ov.strokeStyle = col; ov.lineWidth = w;
+    ov.beginPath(); ov.moveTo(sx, sy); ov.lineTo(ex, ey); ov.stroke();
+  }
+  const pulse = 7 + 2.2 * Math.sin(t * 5.0);
+  ov.fillStyle = '#FFC400';
+  ov.beginPath(); ov.arc(p.x, p.y, pulse, 0, Math.PI * 2); ov.fill();
+  ov.strokeStyle = 'rgba(255,255,255,0.9)'; ov.lineWidth = 2; ov.stroke();
+  ov.fillStyle = 'rgba(16,20,26,0.9)';
+  ov.beginPath(); ov.roundRect(bx, by, tw, boxH, 8); ov.fill();
+  ov.strokeStyle = 'rgba(244,182,63,0.9)'; ov.lineWidth = 1.5; ov.stroke();
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.font = 'bold 19px ' + FONT;
+  ov.fillText(text, bx + 12, by + 20);
+  if (sub) { ov.fillStyle = '#FFC400'; ov.font = '15px ' + FONT; ov.fillText(sub, bx + 12, by + 46); }
+  ov.restore();
+}
+function captions(t) {
+  const state = captionStateAt(t); if (!state) return;
+  const cur = state.current, cueWords = state.cueWords;
+  ov.save();
+  ov.textAlign = 'left'; ov.textBaseline = 'alphabetic';
+  const baseY = H - 190, textX = 48, maxW = W - 2 * textX;
+  ov.font = 'bold 26px ' + FONT;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  ov.fillStyle = 'rgba(0,0,0,0.55)';
+  ov.beginPath(); ov.roundRect(20, baseY - 42, W - 40, lines.length * 40 + 26, 12); ov.fill();
+  lines.forEach((l, li) => {
+    let x = textX;
+    l.forEach((w) => {
+      ov.fillStyle = w.gi === cur.gi ? '#FFC400' : '#FFFFFF';
+      ov.fillText(w.w, x, baseY + li * 40);
+      x += ov.measureText(w.w + ' ').width;
+    });
+  });
+  ov.restore();
+}
+function ctaIcons(t0, t1, t, cy = 740) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 2, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a * 0.92; ov.translate(W - 64, cy);
+  ov.fillStyle = 'rgba(16,20,26,0.75)';
+  ov.beginPath(); ov.roundRect(-26, -26, 52, 132, 14); ov.fill();
+  ov.fillStyle = '#FF5A5A'; ov.beginPath();
+  ov.moveTo(0, 8); ov.bezierCurveTo(-14, -4, -6, -16, 0, -6);
+  ov.bezierCurveTo(6, -16, 14, -4, 0, 8); ov.fill();
+  ov.strokeStyle = '#FFF'; ov.lineWidth = 3; ov.beginPath();
+  ov.arc(-4, 44, 4, 0, Math.PI * 2); ov.arc(8, 34, 4, 0, Math.PI * 2); ov.arc(8, 54, 4, 0, Math.PI * 2);
+  ov.moveTo(0, 42); ov.lineTo(5, 36); ov.moveTo(0, 46); ov.lineTo(5, 52); ov.stroke();
+  ov.fillStyle = '#FFF'; ov.fillRect(-2, 74, 4, 20); ov.fillRect(-10, 82, 20, 4);
+  ov.restore();
+}
+// panel tanjakan 48% di bawah frame (tidak menutupi kereta)
+function gradePanel(t0, t1, t) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 3, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a;
+  const w = 540, h = 148, x = (W - w) / 2, y = 856;
+  ov.fillStyle = 'rgba(16,20,26,0.93)';
+  ov.beginPath(); ov.roundRect(x, y, w, h, 14); ov.fill();
+  ov.strokeStyle = '#F4B63F'; ov.lineWidth = 2; ov.stroke();
+  // segitiga tanjakan: maju 100, naik 48
+  const bx = x + 42, by = y + 116, run = 255, rise = run * GRADE;
+  ov.strokeStyle = '#FFF'; ov.lineWidth = 3; ov.lineCap = 'round';
+  ov.beginPath(); ov.moveTo(bx, by); ov.lineTo(bx + run, by); ov.lineTo(bx + run, by - rise); ov.closePath(); ov.stroke();
+  ov.strokeStyle = '#FFC400'; ov.lineWidth = 5;
+  ov.beginPath(); ov.moveTo(bx, by); ov.lineTo(bx + run, by - rise); ov.stroke();
+  ov.fillStyle = '#FFF'; ov.font = 'bold 19px ' + FONT; ov.textAlign = 'center'; ov.textBaseline = 'middle';
+  ov.fillText('MAJU 100 m', bx + run / 2, by + 17);
+  ov.save(); ov.translate(bx + run + 34, by - rise / 2); ov.rotate(-Math.PI / 2);
+  ov.fillStyle = '#FFC400'; ov.fillText('NAIK 48 m', 0, 0); ov.restore();
+  ov.fillStyle = '#F4B63F'; ov.font = 'bold 44px ' + FONT; ov.textAlign = 'right';
+  ov.fillText('48%', x + w - 24, y + 52);
+  ov.restore();
+}
+
+// kamera relatif posisi kereta: [t, offX,offY,offZ, tgtX,tgtY,tgtZ, fov]
+const CAM_KEYS = [
+  [0, -3.2, 2.6, 12.5, 0.4, 1.5, 0, 54],
+  [SCENE_WORDS[0].t1, -2.4, 2.3, 11.5, 0.5, 1.5, 0, 54],
+  [wordAt(1, 6), -6.5, 4.6, 17.5, 0.8, 1.2, 0, 54],
+  [SCENE_WORDS[1].t1, -5.5, 4.0, 16.5, 0.8, 1.2, 0, 54],
+  [wordAt(2, 4), 4.8, 1.5, 9.0, 1.9, 0.45, 0, 52],
+  [SCENE_WORDS[2].t1, 4.4, 1.3, 8.4, 1.7, 0.4, 0, 52],
+  [wordAt(3, 5), 3.2, 6.2, 7.6, 0.2, 0.1, 0, 52],
+  [SCENE_WORDS[3].t1, 2.8, 5.6, 7.0, 0.2, 0.1, 0, 52],
+  [wordAt(4, 6), 5.4, 0.9, 9.6, 0.8, 0.25, 0, 52],
+  [SCENE_WORDS[4].t1, 5.0, 1.0, 9.0, 0.8, 0.3, 0, 52],
+  [wordAt(5, 7), -7.6, 3.4, 16.5, 0.6, 1.3, 0, 54],
+  [SCENE_WORDS[5].t1, -7.0, 3.1, 15.5, 0.6, 1.3, 0, 54],
+  [wordAt(6, 12), -8.6, 5.2, 20.5, 1.6, 1.6, 0, 54],
+  [DUR, -8.0, 4.8, 19.5, 1.8, 1.6, 0, 54],
+];
+function keysAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0].slice(1);
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) {
+      const u = smooth((t - a[0]) / Math.max(1e-9, b[0] - a[0]));
+      return a.slice(1).map((v, k) => lerp(v, b[k + 1], u));
+    }
+  }
+  return keys[keys.length - 1].slice(1);
+}
+window.__keysOk = CAM_KEYS.every(k => k.length === 8);
+
+function renderFrame(t) {
+  t = clamp(t, 0, DUR - 0.01);
+  const si = SCENE_WORDS.findIndex((s, i) => t >= s.t0 && t < SCENE_END[i]);
+  const s = travelAt(t);
+  const pos = trainPosAt(t);
+  train.position.copy(pos);
+  // goyangan halus + selip bergetar di S3
+  const slip = (si === 2) ? smoothstep(wordAt(2, 0), wordAt(2, 4), t) * (1 - smoothstep(SCENE_WORDS[2].t1 - 0.8, SCENE_WORDS[2].t1, t)) : 0;
+  train.position.y += 0.018 * Math.sin(t * 9.0) + slip * 0.02 * Math.sin(t * 31);
+  train.rotation.z = ANG + 0.004 * Math.sin(t * 2.2);
+  train.updateMatrixWorld(true);
+  // roda jalan berputar maju; saat selip berputar jauh lebih cepat
+  const wheelAng = -(s / 0.34) - slip * t * 6.0;
+  for (const w of roadWheels) w.rotation.z = wheelAng;
+  // roda gigi mendatar berputar mengunci rel (arah berlawanan per sisi)
+  for (const cog of cogWheels) cog.rotation.y = cog.userData.side * (s / 0.5);
+  // skirt transparan saat bedah S4-S5
+  const ghost = smoothstep(wordAt(3, 5), wordAt(3, 8), t) * (1 - smoothstep(SCENE_WORDS[4].t1 - 0.7, SCENE_WORDS[4].t1 + 0.4, t));
+  skirtMat.opacity = 1 - ghost * 0.82;
+  // panah cengkeraman S5-S6
+  const grip = smoothstep(wordAt(4, 6), wordAt(4, 9), t) * (1 - smoothstep(wordAt(5, 12), wordAt(5, 16), t));
+  for (const arrow of train.userData.gripArrows) {
+    arrow.visible = grip > 0.03;
+    const side = Math.sign(arrow.position.z);
+    arrow.position.z = side * (1.55 - grip * 0.22 + 0.05 * Math.sin(t * 5));
+    arrow.scale.setScalar(0.7 + grip * 0.45);
+  }
+  // beacon berkedip
+  const bl = Math.pow(Math.max(0, Math.sin(t * 2.8)), 6);
+  beaconMat.emissiveIntensity = 0.3 + 3.4 * bl;
+  train.userData.beacon.scale.setScalar(1 + 1.5 * bl);
+  // awan, burung, bendera
+  for (const c of clouds) c.position.x = c.userData.bx + ((t * c.userData.sp + c.userData.ph) % 14);
+  birds.forEach((b, i) => {
+    const bt = (t * 0.055 + b.userData.off * 0.05) % 1;
+    b.position.set(-30 + bt * 62, 15 + i * 1.6 + Math.sin(t * 0.7 + i) * 0.8, -13 - i * 1.5);
+    const flap = Math.sin(t * 9 + b.userData.ph) * 0.65;
+    b.userData.w1.rotation.z = flap; b.userData.w2.rotation.z = -flap;
+  });
+  if (world.userData.flag) world.userData.flag.rotation.y = 0.22 * Math.sin(t * 3.1);
+  sun.position.set(pos.x + 24, pos.y + 38, 26);
+  sun.target.position.copy(pos);
+  // debu salju di sekitar kereta
+  {
+    for (let i = 0; i < snowDust.count; i++) {
+      const sd = snowDust.seeds[i];
+      const age = ((t * 0.14 * sd.sp + sd.ph) % 1);
+      snowDust.pos[i * 3] = pos.x + sd.x * 15 - age * 5;
+      snowDust.pos[i * 3 + 1] = pos.y + 7 - age * 13 + sd.y * 3;
+      snowDust.pos[i * 3 + 2] = sd.z * 6 + 1;
+      snowDust.size[i] = (0.05 + sd.y * 0.09) * snowDust.sizeMul * 2.2;
+      snowDust.alpha[i] = snowDust.baseAlpha * (1 - age) * 0.8;
+    }
+    snowDust.geo.attributes.position.needsUpdate = true;
+    snowDust.geo.attributes.aSize.needsUpdate = true;
+    snowDust.geo.attributes.aAlpha.needsUpdate = true;
+  }
+  // percik selip di roda depan S3
+  {
+    const wheelW = train.localToWorld(new THREE.Vector3(2.87, 0.05, 0.5));
+    for (let i = 0; i < sparks.count; i++) {
+      const sd = sparks.seeds[i];
+      const age = ((t * 2.4 * sd.sp + sd.ph) % 1) * 0.42;
+      if (slip <= 0.03) { sparks.alpha[i] = 0; sparks.pos[i * 3 + 1] = -999; continue; }
+      sparks.pos[i * 3] = wheelW.x - age * (2.4 + sd.sp * 2) + sd.x * 0.12;
+      sparks.pos[i * 3 + 1] = wheelW.y + age * 1.5 * sd.y - age * age * 4.5;
+      sparks.pos[i * 3 + 2] = wheelW.z + sd.z * 0.2;
+      sparks.size[i] = 0.05 * sparks.sizeMul * 2.2;
+      sparks.alpha[i] = sparks.baseAlpha * slip * (1 - age / 0.42);
+    }
+    sparks.geo.attributes.position.needsUpdate = true;
+    sparks.geo.attributes.aSize.needsUpdate = true;
+    sparks.geo.attributes.aAlpha.needsUpdate = true;
+  }
+  // kamera satu jalur menerus mengikuti kereta
+  const [ox, oy, oz, tx, ty, tz, fov] = keysAt(CAM_KEYS, t);
+  camera.position.set(pos.x + ox, pos.y + oy, oz);
+  camera.lookAt(pos.x + tx, pos.y + ty, tz);
+  camera.fov = fov; camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  // overlay
+  ov.clearRect(0, 0, W, H);
+  const sc = SCENE_WORDS[si];
+  if (sc) headline(HEADLINES[si], sc.t0 + 0.15, sc.t1, t);
+  const noseW = train.localToWorld(new THREE.Vector3(3.7, 1.7, 0.6));
+  const wheelW = train.localToWorld(new THREE.Vector3(2.87, 0.34, 0.55));
+  const rackW = trackPoint(s + 2.0, 0.3, 0.3);
+  const cogW = train.localToWorld(new THREE.Vector3(1.45, 0.17, 0.66));
+  if (si === 0) {
+    bigCard('MEMANJAT DINDING', 'KERETA PILATUS — SWISS', 0.25, SCENE_WORDS[0].t1 - 0.25, t, '#FF5A3C', 92, 540, 112, 46, 20);
+  }
+  if (si === 1) {
+    bigCard('48%', 'TANJAKAN MAKSIMUM', wordAt(1, 6), wordAt(1, 10) - wordAt(1, 6) + 0.5, t, '#FFC400', 92, 440, 112, 66, 20);
+    gradePanel(wordAt(1, 10), SCENE_WORDS[1].t1, t);
+  }
+  if (si === 2) {
+    label(wheelW, 'RODA BIASA', 'kehilangan cengkeraman', wordAt(2, 0), wordAt(2, 9), t, { x: 330, y: 838 });
+    bigCard('BISA LEPAS', 'RODA GIGI DARI ATAS', wordAt(2, 10), SCENE_WORDS[2].t1 - wordAt(2, 10), t, '#FF5A3C', 92, 500, 112, 52, 19);
+  }
+  if (si === 3) {
+    label(rackW, 'REL GIGI MENYAMPING', 'gigi menghadap kiri-kanan', wordAt(3, 8), SCENE_WORDS[3].t1, t, { x: 300, y: 852 });
+    bigCard('SISTEM LOCHER', 'IDENYA DIBALIK', wordAt(3, 0), wordAt(3, 5) - wordAt(3, 0) + 0.4, t, '#4db2ff', 92, 520, 112, 48, 19);
+  }
+  if (si === 4) {
+    label(cogW, 'RODA GIGI MENDATAR', 'mengunci dari kedua sisi', wordAt(4, 3), wordAt(4, 13), t, { x: 296, y: 846 });
+    ctaIcons(wordAt(4, 19), SCENE_WORDS[4].t1, t, 720);
+  }
+  if (si === 5) {
+    bigCard('PALING CURAM', 'REL GIGI DI DUNIA', wordAt(5, 14), SCENE_WORDS[5].t1 - wordAt(5, 14), t, '#FFC400', 92, 520, 112, 52, 20);
+  }
+  if (si === 6) {
+    bigCard('1889', 'SUDAH NAIK SEJAK ITU', wordAt(6, 1), wordAt(6, 6) - wordAt(6, 1) + 0.5, t, '#4db2ff', 92, 500, 112, 64, 19);
+    bigCard('2.073 m', 'PILATUS KULM', wordAt(6, 12), wordAt(6, 18) - wordAt(6, 12) - 0.15, t, '#FFC400', 92, 500, 112, 60, 20);
+    if (t >= wordAt(6, 18)) {
+      ov.save(); ov.globalAlpha = clamp((t - wordAt(6, 18)) * 3, 0, 1);
+      ov.textAlign = 'center'; ov.fillStyle = 'rgba(16,20,26,0.95)';
+      ov.beginPath(); ov.roundRect(60, 96, W - 120, 150, 18); ov.fill();
+      ov.strokeStyle = '#F4B63F'; ov.lineWidth = 3; ov.stroke();
+      ov.fillStyle = '#F4B63F'; ov.font = 'bold 42px ' + FONT;
+      ov.fillText('VIDEO APA', W / 2, 158);
+      ov.fillText('SELANJUTNYA?', W / 2, 208);
+      ov.restore();
+    }
+  }
+  captions(t);
+}
+window.renderFrame = renderFrame;
+window.WORDS = WORDS;
+window.SCENE_END = SCENE_END;
+window.DUR = DUR;
+window.__trainReady = true;
+window.__ready = true;
+renderFrame(0);
+</script>
+<audio id="nar" src="narasi-pilatus.mp3" preload="auto"></audio>
+<canvas id="rec" width="720" height="1280" style="display:none"></canvas>
+<script>
+(function(){
+  var infoScene=document.getElementById('infoScene'),
+      infoSentence=document.getElementById('infoSentence'),
+      infoTime=document.getElementById('infoTime'),
+      stage=document.getElementById('stage'),
+      grid=document.getElementById('sceneGrid'),
+      playAllBtn=document.getElementById('playAllBtn'),
+      btn=document.getElementById('recBtn'),
+      statusEl=document.getElementById('status'), dl=document.getElementById('dlBtn'),
+      audio=document.getElementById('nar'),
+      glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
+      recC=document.getElementById('rec'), rctx=recC.getContext('2d');
+  var DUR=58.3, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
+    var s=parseInt(q.get('scene'),10); if(s>=1&&s<=7) PARAM_SCENE=s-1;
+    var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
+  var SCENE_END=[3.59,12.129,19.462,26.922,37.312,45.847,57.854];
+  var SCENE_START=[0,3.59,12.129,19.462,26.922,37.312,45.847];
+  var SCENES=[
+    {title:'Hook — memanjat dinding', sent:'Kereta ini naik hampir seperti memanjat dinding.'},
+    {title:'Tanjakan 48 persen', sent:'Di Swiss, jalur Pilatus menanjak sampai empat puluh delapan persen. Naik empat puluh delapan meter untuk tiap seratus meter maju.'},
+    {title:'Roda biasa selip', sent:'Roda biasa akan selip. Roda gigi dari atas pun bisa memanjat keluar dari giginya, lalu kehilangan cengkeraman.'},
+    {title:'Ide Locher dibalik', sent:'Insinyur Eduard Locher membalik idenya. Rel giginya diletakkan menyamping di tengah jalur, giginya menghadap kiri dan kanan.'},
+    {title:'Dikunci dari samping + CTA', sent:'Dua roda gigi mendatar di bawah kereta mengunci rel itu dari kedua sisi. Kalau fakta ini bikin kamu takjub, like, share, dan follow dulu ya.'},
+    {title:'Paling curam di dunia', sent:'Cengkeraman menyamping itu menahan kereta tetap menempel, bahkan saat tebingnya terasa mustahil, di tanjakan rel gigi paling curam di dunia.'},
+    {title:'Sejak 1889 + penutup', sent:'Sejak delapan belas delapan puluh sembilan, kereta ini naik ke Pilatus Kulm, dua ribu tujuh puluh tiga meter. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'}
+  ];
+  // Kalimat per kalimat dari WORDS (timing Whisper asli) — untuk bar info.
+  // Dibangun LAZY di warmup(): IIFE ini jalan SEBELUM module script, jadi
+  // window.WORDS belum ada saat file ini di-parse.
+  var SENTENCES=[];
+  function buildSentences(){
+    if(SENTENCES.length) return;
+    try{
+      var cur=null;
+      (window.WORDS||[]).forEach(function(w){
+        if(!cur) cur={t0:w.t0,t1:w.t1,text:w.w};
+        else { cur.t1=w.t1; cur.text+=' '+w.w; }
+        if(/[.!?]$/.test(w.w)){ SENTENCES.push(cur); cur=null; }
+      });
+      if(cur) SENTENCES.push(cur);
+    }catch(e){}
+  }
+  function sentenceAt(t){
+    buildSentences();
+    for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
+    return '';
+  }
+  function fmt(t){ var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+  SCENES.forEach(function(sc,i){
+    var b=document.createElement('button');
+    b.className='sceneBtn'; b.id='sceneBtn'+i;
+    b.innerHTML='<b>Adegan '+(i+1)+' · '+sc.title+'</b><span class="tm">'+fmt(SCENE_START[i])+'–'+fmt(SCENE_END[i])+' · '+(SCENE_END[i]-SCENE_START[i]).toFixed(1)+' dtk</span><span class="sent">'+sc.sent+'</span>';
+    b.onclick=function(){ if(recording) return; playScene(i); };
+    grid.appendChild(b);
+  });
+  // Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan — VP9
+  // software di HP hanya sanggup ~14,5 fps), lalu VP8, terakhir VP9.
+  // ?codec=vp8 / ?codec=vp9 memaksa codec tertentu (untuk tes).
+  function pickMime(){
+    var prefs = CODEC==='vp9'
+      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+      : CODEC==='vp8'
+      ? ['video/webm;codecs=vp8,opus','video/webm']
+      : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+         'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+    for(var i=0;i<prefs.length;i++){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+    }
+    return '';
+  }
+  function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
+  var actx=null, mediaDest=null, wakeLock=null, rec=null, chunks=[], recording=false,
+      endWall=0, lastRender=0, lastInfo=0, lastT=0, framesDrawn=0,
+      mode='idle', playEnd=DUR, playStartWall=0, playT0=0, rafRunning=false, lastMime='', lastScene=-1, warmed=false;
+
+  function rendererInfo(){
+    try{
+      var gl=glC.getContext('webgl2')||glC.getContext('webgl');
+      var ext=gl.getExtension('WEBGL_debug_renderer_info');
+      return ext? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    }catch(e){ return 'n/a'; }
+  }
+  var iv=setInterval(function(){
+    if(window.__ready){
+      clearInterval(iv);
+      warmup();
+    }
+  },200);
+
+  // Pemanasan: render 3 frame representatif (awal / interior / rumble) supaya
+  // shader terkompilasi SEBELUM REC ditekan — di HP ~instan, di SwiftShader
+  // beberapa detik. Preview akhir di t=0.
+  async function warmup(){
+    statusEl.textContent='Memuat scene Kereta Pilatus…';
+    for (const wt of [0, 30, 60]) {
+      window.renderFrame(wt);
+      rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+    window.renderFrame(0);
+    rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+    warmed=true;
+    buildSentences();
+    statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
+    btn.disabled=false;
+    if(PARAM_SCENE>=0){ seekPreview(SCENE_START[PARAM_SCENE]); }
+    else if(PARAM_T>=0){ seekPreview(PARAM_T); }
+    else { updateInfo(0); }
+  }
+
+  function updateInfo(t){
+    var si=SCENE_END.findIndex(function(e){return t<e;}); if(si<0) si=6;
+    if(mode!=='idle') lastScene=si;
+    infoScene.textContent='Adegan '+(si+1)+' · '+SCENES[si].title;
+    var s=sentenceAt(t); if(s) infoSentence.textContent='“'+s+'”';
+    infoTime.textContent='t = '+t.toFixed(1)+' / '+DUR+' dtk';
+    for(var i=0;i<7;i++){ var b=document.getElementById('sceneBtn'+i); if(b) b.classList.toggle('active', i===lastScene); }
+  }
+  function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
+
+  // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
+  // Narasi 57,76 dtk: setelah audio habis, t jalan dari jam dinding.
+  // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
+  // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
+  // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
+  // Chrome (tanpa output audio) jam audio bisa lari ~6x lebih cepat dari waktu
+  // nyata — tanpa pengaman ini rekaman berhenti prematur. Di HP asli jam audio
+  // = jam hardware (real-time) sehingga pengaman ini tidak pernah aktif.
+  function wallT(now){ return (now-playStartWall)/1000; }
+  audio.addEventListener('ended', function(){ if(!endWall) endWall=performance.now(); });
+
+  // FASE 1 (tanpa narasi): bila audio gagal dimuat, t didorong jam dinding.
+  var NO_AUDIO=false;
+  audio.addEventListener('error', function(){ NO_AUDIO=true; });
+  setTimeout(function(){ if(audio.readyState===0) NO_AUDIO=true; }, 4000);
+  function audioTime(now){
+    if(NO_AUDIO) return Math.min(playT0 + wallT(now), DUR);
+    if(audio.ended && endWall) return Math.min(audio.duration + (now-endWall)/1000, DUR);
+    return Math.min(audio.currentTime, DUR);
+  }
+  // Seek yang tahan banting: currentTime yang dipasang SEBELUM metadata
+  // termuat diabaikan diam-diam oleh browser — tunggu metadata dulu, lalu
+  // pasang, lalu verifikasi; bila meleset, pasang ulang sekali.
+  async function seekAudio(t0){
+    if(NO_AUDIO) return;
+    if(audio.readyState<1){
+      await new Promise(function(res){
+        var done=false;
+        function fin(){ if(!done){ done=true; res(); } }
+        try{ audio.addEventListener('loadedmetadata', fin, {once:true}); }catch(e){}
+        setTimeout(fin, 3000);
+      });
+    }
+    try{ audio.currentTime=t0; }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 120); });
+    try{ if(Math.abs(audio.currentTime-t0)>0.5) audio.currentTime=t0; }catch(e){}
+  }
+  async function lockWake(){
+    try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='visible' && recording && !wakeLock) lockWake();
+  });
+
+  function stopPlayback(){ mode='idle'; try{ audio.pause(); }catch(e){} }
+  async function playFrom(t0, end, newMode){
+    if(recording) return;
+    stopPlayback();
+    endWall=0;
+    await seekAudio(t0);
+    mode=newMode; playEnd=end; playT0=t0; playStartWall=performance.now();
+    lastRender=0; lastInfo=0;
+    var p=audio.play();
+    if(p && p.catch) p.catch(function(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; mode='idle'; } });
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+    updateInfo(t0);
+    try{ stage.scrollIntoView({block:'start'}); }catch(e){}
+  }
+  function playScene(i){ playFrom(SCENE_START[i], SCENE_END[i], 'scene'); }
+  function playAll(){ playFrom(0, DUR, 'all'); }
+  playAllBtn.onclick=function(){ playAll(); };
+
+  function tick(now){
+    if(mode==='idle' && !recording){ rafRunning=false; return; }
+    var t=Math.min(audioTime(now), playT0 + wallT(now)+0.5);
+    lastT=t;
+    var endT=recording?DUR:playEnd;
+    if(t>=endT){
+      if(recording){ recording=false; mode='idle'; audio.pause(); try{ rec.stop(); }catch(e){} }
+      else { window.renderFrame(Math.min(endT,DUR)); updateInfo(Math.min(endT,DUR)); mode='idle'; audio.pause(); }
+      rafRunning=false; return;
+    }
+    if(now-lastRender>=33){ // render ~30 fps cukup untuk capture 24 fps
+      lastRender=now;
+      window.renderFrame(t);
+      if(recording){ rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0); framesDrawn++; }
+    }
+    if(now-lastInfo>150){
+      lastInfo=now; updateInfo(t);
+      if(recording){ statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(lastMime); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  btn.onclick=async function(){
+    if(recording) return;
+    stopPlayback();
+    btn.disabled=true; btn.style.display='none';
+    dl.style.display='none';
+    statusEl.textContent='Menyiapkan perekam…';
+    try{ await lockWake(); }catch(e){}
+    try{ await document.documentElement.requestFullscreen(); }catch(e){}
+    try{
+      if(!actx){
+        actx=new (window.AudioContext||window.webkitAudioContext)();
+        var src=actx.createMediaElementSource(audio);
+        mediaDest=actx.createMediaStreamDestination();
+        src.connect(mediaDest);
+        src.connect(actx.destination);
+      }
+      await actx.resume();
+    }catch(e){ statusEl.textContent='Audio gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    var vStream=recC.captureStream(24);
+    var stream=new MediaStream(vStream.getVideoTracks().concat(mediaDest.stream.getAudioTracks()));
+    var mime=pickMime();
+    if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
+    chunks=[];
+    try{
+      var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
+    }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    lastMime=mime;
+    window.__recDebug={mime:mime,actxState:function(){return actx?actx.state:'none';},
+      tracks:function(){return stream.getTracks().map(function(t){return t.kind+':'+t.readyState+(t.muted?':muted':'');});},
+      chunks:function(){return chunks.length;}, recState:function(){return rec?rec.state:'none';},
+      audioT:function(){return audio.currentTime;}, sceneT:function(){return lastT;},
+      frames:function(){return framesDrawn;}, warmed:function(){return warmed;}, errors:[],
+      grab: async function(){
+        try{
+          const t = stream.getVideoTracks()[0];
+          const bmp = await new ImageCapture(t).grabFrame();
+          return bmp.width+'x'+bmp.height;
+        }catch(e){ return 'ERR:'+e.message; }
+      }};
+    rec.onerror=function(ev){ window.__recDebug.errors.push(String((ev.error&&ev.error.name)||ev.error||'unknown')); };
+    rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop=function(){
+      console.log('[rekam] onstop chunks='+chunks.length);
+      var isMp4 = mime.indexOf('mp4')>=0;
+      var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
+      var url=URL.createObjectURL(blob);
+      dl.href=url; dl.download='pilatus-rekam-hp.'+(isMp4?'mp4':'webm');
+      dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+      dl.style.display='inline-block';
+      statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
+      infoScene.textContent='Rekaman selesai.';
+      btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
+      document.body.classList.remove('recording');
+      if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+      if(document.fullscreenElement){ try{document.exitFullscreen();}catch(e){} }
+    };
+    document.body.classList.add('recording');
+    audio.currentTime=0; endWall=0;
+    try{ await audio.play(); }catch(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; } }
+    recording=true;
+    mode='rec';
+    playT0=0;
+    playStartWall=performance.now();
+    rec.start(1000);
+    console.log('[rekam] mulai mime='+mime);
+    infoScene.textContent='● MEREKAM — jangan keluar dari halaman ini';
+    infoSentence.textContent='Codec: '+codecLabel(mime);
+    infoTime.textContent='t = 0,0 / '+DUR+' dtk';
+    lastRender=0; lastInfo=0;
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+  };
+
+  window.__sceneDebug={
+    scene:function(){ var si=SCENE_END.findIndex(function(e){return lastT<e;}); return si<0?6:si; },
+    t:function(){ return lastT; },
+    mode:function(){ return mode; },
+    playScene:playScene, playAll:playAll,
+    info:function(){ return infoScene.textContent+' | '+infoSentence.textContent+' | '+infoTime.textContent; },
+    audioT:function(){ return audio.currentTime; },
+    warmed:function(){ return warmed; },
+    sentences:function(){ return SENTENCES.length; }
+  };
+})();
+</script>
+</body></html>
