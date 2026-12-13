@@ -27,11 +27,11 @@ body.recording #info,body.recording #panel{display:none}
 body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
 </style>
 </head><body>
-<div id="info"><div id="infoScene">Mobil Menempel di Langit-Langit — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 62 dtk</div></div>
+<div id="info"><div id="infoScene">Mobil Menempel di Langit-Langit — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 60 dtk</div></div>
 <div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
 <div id="panel">
 <div id="sceneGrid"></div>
-<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (62 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (60 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
 <div id="status"></div>
 <a id="dlBtn" style="display:none" download="mobillangit-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
 </div>
@@ -59,21 +59,21 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // S5 [30-45,5]; S6 [45,5-55,5].
 
 const SCENE_WORDS = [
-  { t0: 0, t1: 5.24, words: 'Mobil ini menempel di langit-langit. Yang menahannya cuma udara.'.split(' ') },
-  { t0: 5.24, t1: 13.44, words: 'Ini mobil Formula 1. Sayapnya kebalikan sayap pesawat: bukan mengangkat, tapi menekan mobil ke bawah.'.split(' ') },
-  { t0: 13.44, t1: 23.28, words: 'Makin kencang, tekanannya makin besar. Di dua ratus kilometer per jam, tekanan udara menyamai berat mobilnya sendiri, sekitar delapan ratus kilo.'.split(' ') },
-  { t0: 23.28, t1: 35.12, words: 'Balik mobilnya di langit-langit terowongan, udara tetap menahannya di atas. Tapi melambat sedikit saja, mobil langsung jatuh. Makanya F1 belum pernah benar-benar melakukannya.'.split(' ') },
-  { t0: 35.12, t1: 52.48, words: 'Yang sudah membuktikan justru mobil kipas listrik ini. Kipasnya menyedot udara dari bawah mobil, menghasilkan tekanan dua ton bahkan saat diam. Tahun lalu ia berkendara terbalik sungguhan. Kalau fakta ini bikin kamu takjub, like, share, dan follow dulu ya.'.split(' ') },
-  { t0: 52.48, t1: 62.4, words: 'Jadi yang menempelkan mobil ke langit-langit bukan lem, tapi udara yang ditekan. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'.split(' ') },
+  { t0: 0, t1: 3.9, words: 'Mobil ini menempel di langit-langit. Yang menahannya cuma udara.'.split(' ') },
+  { t0: 3.9, t1: 11.34, words: 'Ini mobil Formula 1. Sayapnya kebalikan sayap pesawat: bukan mengangkat, tapi menekan mobil ke bawah.'.split(' ') },
+  { t0: 11.34, t1: 20.98, words: 'Makin kencang, tekanannya makin besar. Di dua ratus kilometer per jam, tekanan udara menyamai berat mobilnya sendiri, sekitar delapan ratus kilo.'.split(' ') },
+  { t0: 20.98, t1: 32.06, words: 'Balik mobilnya di langit-langit terowongan, udara tetap menahannya di atas. Tapi melambat sedikit saja, mobil langsung jatuh. Makanya F1 belum pernah benar-benar melakukannya.'.split(' ') },
+  { t0: 32.06, t1: 49.08, words: 'Yang sudah membuktikan justru mobil kipas listrik ini. Kipasnya menyedot udara dari bawah mobil, menghasilkan tekanan dua ton bahkan saat diam. Tahun lalu ia berkendara terbalik sungguhan. Kalau fakta ini bikin kamu takjub, like, share, dan follow dulu ya.'.split(' ') },
+  { t0: 49.08, t1: 59.8, words: 'Jadi yang menempelkan mobil ke langit-langit bukan lem, tapi udara yang ditekan. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'.split(' ') },
 ];
 const SCENE_END = SCENE_WORDS.map(s => s.t1);
 const WORD_TIMES = [
-  [0.000,0.540], [0.540,1.020], [1.020,2.020], [2.020,2.200], [2.200,2.920], [3.120,3.520], [3.520,4.160], [4.160,4.780], [4.780,5.240], // S1
-  [5.900,6.280], [6.280,6.840], [6.840,7.380], [7.380,7.660], [8.180,8.800], [8.800,9.360], [9.360,9.740], [9.740,10.140], [10.400,10.760], [10.760,11.360], [11.680,12.080], [12.080,12.540], [12.540,12.860], [12.860,13.080], [13.080,13.440], // S2
-  [14.060,14.460], [14.460,14.980], [15.340,15.740], [15.740,16.060], [16.060,16.280], [16.880,17.060], [17.060,17.400], [17.060,17.400], [17.400,17.840], [17.840,18.260], [18.260,18.520], [18.960,19.280], [19.280,19.660], [19.660,20.180], [20.180,20.520], [20.520,20.980], [20.980,21.320], [21.780,22.240], [22.240,22.760], [22.240,22.760], [22.760,23.280], // S3
-  [24.020,24.560], [24.560,25.060], [25.060,25.180], [25.180,25.700], [25.700,26.260], [26.560,26.920], [26.920,27.260], [27.260,27.620], [27.620,27.780], [27.780,28.160], [28.160,29.080], [29.080,29.800], [29.800,30.100], [30.100,30.500], [30.820,31.240], [31.240,31.620], [31.620,32.060], [32.340,32.980], [32.980,33.540], [33.540,33.740], [33.740,34.040], [34.040,34.560], [34.560,35.120], // S4
-  [35.660,36.100], [36.100,36.360], [36.360,37.020], [37.020,37.840], [37.840,38.200], [38.200,38.600], [38.600,38.980], [38.980,39.200], [39.740,40.300], [40.300,40.640], [40.640,41.040], [41.040,41.260], [41.260,41.500], [41.500,41.860], [42.240,42.820], [42.820,43.240], [43.240,43.480], [43.480,43.740], [43.740,44.520], [44.520,44.720], [44.720,45.020], [45.640,45.960], [45.960,46.320], [46.320,46.600], [46.600,47.060], [47.060,47.480], [47.480,48.000], [48.560,48.880], [48.880,49.160], [49.160,49.360], [49.360,49.660], [49.660,49.840], [49.840,50.280], [50.620,50.940], [51.320,51.440], [51.760,51.820], [51.820,52.000], [52.000,52.240], [52.240,52.480], // S5
-  [53.100,53.700], [53.700,53.900], [53.900,54.440], [54.440,54.800], [54.800,55.020], [55.020,55.660], [55.860,56.080], [56.080,56.400], [56.740,57.100], [57.100,57.500], [57.500,57.660], [57.660,58.100], [58.620,58.920], [58.920,59.220], [59.220,59.400], [59.400,59.560], [59.560,59.740], [59.740,60.020], [60.020,60.700], [61.100,61.380], [61.380,61.500], [61.500,61.900], // S6
+  [0.000,0.360], [0.360,0.760], [0.760,1.340], [1.340,1.500], [1.500,2.200], [2.360,2.700], [2.700,3.200], [3.200,3.460], [3.460,3.900], // S1
+  [4.480,5.040], [5.040,5.340], [5.340,5.780], [5.780,6.100], [6.800,7.380], [7.380,7.780], [7.780,8.120], [8.120,8.540], [8.800,9.100], [9.100,9.640], [9.820,10.100], [10.100,10.560], [10.560,10.780], [10.780,10.940], [10.940,11.340], // S2
+  [12.120,12.640], [12.640,13.160], [13.400,13.780], [13.780,14.060], [14.060,14.320], [15.120,15.320], [15.320,15.600], [15.320,15.600], [15.600,16.000], [16.000,16.460], [16.460,16.760], [17.000,17.360], [17.360,17.680], [17.680,18.180], [18.180,18.480], [18.480,18.960], [18.960,19.280], [19.680,20.080], [20.080,20.520], [20.080,20.520], [20.520,20.980], // S3
+  [22.080,22.480], [22.480,22.940], [22.940,23.060], [23.060,23.540], [23.540,24.120], [24.340,24.580], [24.580,24.900], [24.900,25.280], [25.280,25.420], [25.420,25.840], [26.260,26.780], [26.780,27.180], [27.180,27.440], [27.440,27.800], [28.160,28.320], [28.320,28.640], [28.640,29.060], [29.700,30.100], [30.100,30.480], [30.480,30.700], [30.700,31.040], [31.040,31.500], [31.500,32.060], // S4
+  [32.640,33.220], [33.220,33.440], [33.440,34.120], [34.120,34.660], [34.660,34.960], [34.960,35.420], [35.420,35.780], [35.780,36.040], [36.560,37.180], [37.180,37.520], [37.520,37.900], [37.900,38.140], [38.140,38.400], [38.400,38.780], [39.120,39.740], [39.740,40.180], [40.180,40.380], [40.380,40.620], [40.620,41.060], [41.060,41.280], [41.280,41.640], [42.460,43.000], [43.000,43.280], [43.280,43.460], [43.460,43.920], [43.920,44.340], [44.340,44.880], [45.280,45.520], [45.520,45.820], [45.820,46.000], [46.000,46.300], [46.300,46.520], [46.520,46.960], [47.240,47.520], [47.840,48.000], [48.000,48.340], [48.340,48.560], [48.560,48.880], [48.880,49.080], // S5
+  [50.160,50.520], [50.520,50.700], [50.700,51.240], [51.240,51.520], [51.520,51.740], [51.740,52.280], [52.280,52.520], [52.520,52.900], [53.220,53.480], [53.480,53.920], [53.920,54.140], [54.140,54.620], [55.400,55.900], [55.900,56.220], [56.220,56.440], [56.440,56.560], [56.560,56.760], [56.760,57.000], [57.000,57.740], [57.740,58.840], [58.840,58.960], [58.960,59.380], // S6
 ];
 const WORDS = [];
 {
@@ -144,16 +144,16 @@ window.cueRenderInfo = function (t) {
   return out;
 };
 const SUBS = [
-  { t0: 0, t1: 5.24, headline: ['MENEMPEL DI LANGIT-LANGIT'] },
-  { t0: 5.24, t1: 13.44, headline: ['SAYAP KEBALIKAN PESAWAT'] },
-  { t0: 13.44, t1: 23.28, headline: ['TEKANAN UDARA'] },
-  { t0: 23.28, t1: 35.12, headline: ['MELAMBAT = JATUH'] },
-  { t0: 35.12, t1: 52.48, headline: ['MOBIL KIPAS LISTRIK'] },
-  { t0: 52.48, t1: 62.4, headline: null },
+  { t0: 0, t1: 3.9, headline: ['MENEMPEL DI LANGIT-LANGIT'] },
+  { t0: 3.9, t1: 11.34, headline: ['SAYAP KEBALIKAN PESAWAT'] },
+  { t0: 11.34, t1: 20.98, headline: ['TEKANAN UDARA'] },
+  { t0: 20.98, t1: 32.06, headline: ['MELAMBAT = JATUH'] },
+  { t0: 32.06, t1: 49.08, headline: ['MOBIL KIPAS LISTRIK'] },
+  { t0: 49.08, t1: 59.8, headline: null },
 ];
 
 // ---- Renderer / scene ----
-const W = 720, H = 1280, DUR = 62.4;
+const W = 720, H = 1280, DUR = 59.8;
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H, false); // JANGAN inline style (cacat label 9 Des)
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -617,19 +617,19 @@ const speedLines = [];
 // ================= KOREOGRAFI =================
 // theta: 0 = lantai, PI = langit-langit. Kecepatan km/jam untuk gauge.
 const F1_THETA = [
-  [0.00, Math.PI], [5.24, Math.PI], [10.55, Math.PI / 2], [13.44, 0],
-  [23.28, 0], [26.36, Math.PI / 2], [28.25, Math.PI], [31.09, Math.PI],
+  [0.00, Math.PI], [3.90, Math.PI], [8.72, Math.PI / 2], [11.34, 0],
+  [20.98, 0], [23.86, Math.PI / 2], [25.63, Math.PI], [28.85, Math.PI],
 ];
 const F1_SPEED = [
-  [0.00, 265], [5.24, 265], [13.44, 190], [16.17, 150], [19.45, 200],
-  [22.19, 262], [28.25, 262], [29.91, 235], [31.09, 168], [31.57, 120],
-  [33.23, 40], [35.12, 0], [62.40, 0],
+  [0.00, 265], [3.90, 265], [11.34, 190], [14.01, 150], [17.23, 200],
+  [19.91, 262], [25.63, 262], [27.18, 235], [28.29, 168], [28.74, 120],
+  [30.29, 40], [32.06, 0], [59.80, 0],
 ];
 const FAN_THETA = [
-  [35.12, 0], [40.16, 0], [43.52, Math.PI / 2], [46.32, Math.PI], [62.40, Math.PI],
+  [32.06, 0], [37.00, 0], [40.30, Math.PI / 2], [43.04, Math.PI], [59.80, Math.PI],
 ];
 const FAN_SPEED = [
-  [35.12, 90], [38.48, 60], [41.84, 45], [46.32, 0], [52.48, 0], [54.96, 28], [62.40, 34],
+  [32.06, 90], [35.35, 60], [38.65, 45], [43.04, 0], [49.08, 0], [51.76, 28], [59.80, 34],
 ];
 // Jarak tempuh visual (untuk scroll terowongan + putaran roda):
 // integrasi numerik kecepatan visual = km/jam * 0,085 unit/dtk.
@@ -646,10 +646,10 @@ const distF1 = buildDistance(F1_SPEED);
 const distFan = buildDistance(FAN_SPEED);
 // Jarak scroll dunia mengikuti mobil yang sedang jadi subjek.
 function worldDist(t) {
-  if (t < 35.12) return distF1(t);
-  return distF1(35.12) + distFan(t) - distFan(35.12);
+  if (t < 32.06) return distF1(t);
+  return distF1(32.06) + distFan(t) - distFan(32.06);
 }
-const FALL_T0 = 31.09, FALL_T1 = 32.93;
+const FALL_T0 = 28.85, FALL_T1 = 30.57;
 function carPose(theta, lift = 0) {
   // posisi di dinding tabung + basis orientasi (atas = ke pusat tabung)
   const dir = new THREE.Vector3(Math.sin(theta), -Math.cos(theta), 0);
@@ -663,8 +663,8 @@ function carPose(theta, lift = 0) {
 function f1State(t) {
   if (t < FALL_T0) {
     const th = valAt(F1_THETA, t);
-    const sag = t > 29.91 ? 0.16 * smoothstep(29.91, FALL_T0, t) : 0;
-    const shake = t > 29.91 && t < FALL_T0 ? 0.02 * Math.sin(t * 55) : 0;
+    const sag = t > 27.18 ? 0.16 * smoothstep(27.18, FALL_T0, t) : 0;
+    const shake = t > 27.18 && t < FALL_T0 ? 0.02 * Math.sin(t * 55) : 0;
     const p = carPose(th, sag + shake);
     return { ...p, theta: th };
   }
@@ -682,7 +682,7 @@ function f1State(t) {
   // mendarat: pantulan suspensi + meluncur berhenti, lalu parkir di kiri
   const dt = t - FALL_T1;
   const bounce = 0.22 * Math.exp(-dt * 3.2) * Math.abs(Math.sin(dt * 7));
-  const park = smoothstep(35.68, 39.60, t);
+  const park = smoothstep(32.61, 36.45, t);
   const p = carPose(0, bounce);
   p.pos.x = lerp(0, -3.1, park);
   p.pos.z = lerp(0, 3.5, park);
@@ -692,9 +692,9 @@ function fanState(t) {
   const th = valAt(FAN_THETA, t);
   const p = carPose(th, 0);
   // masuk dari belakang terowongan di awal S5
-  const enter = smoothstep(35.12, 38.70, t);
+  const enter = smoothstep(32.06, 35.57, t);
   p.pos.z = lerp(-16, 0, enter);
-  if (t >= 52.48) p.pos.z = 0;
+  if (t >= 49.08) p.pos.z = 0;
   return { ...p, theta: th };
 }
 
@@ -868,23 +868,23 @@ function gauge(t, speedKmh, downKg, weightKg, t0, t1) {
 // [t, camX, camY, camZ, lookX, lookY, lookZ, fov]
 const CAM_KEYS = [
   [0.00, 4.6, 1.2, 10.5, 0, 5.4, 0, 54],
-  [5.24, 5.2, 0.6, 10.0, 0, 5.2, 0, 54],
-  [8.01, -2.0, -0.5, 11.0, 2.5, 2.5, 0, 54],
-  [10.55, -5.6, -1.4, 10.6, 4.2, 0.3, 0, 54],
-  [13.44, -5.6, -2.2, 9.6, 0, -5.6, 0, 54],
-  [17.27, -6.0, -3.2, 8.8, 0, -5.8, 0.4, 54],
-  [23.28, -5.4, -2.6, 12.6, 2.4, -5.0, 0, 54],
-  [26.60, -6.2, 0.2, 10.8, 3.2, 1.8, 0, 54],
-  [28.73, -4.8, 1.4, 10.6, 0, 5.4, 0, 54],
-  [31.09, -4.8, 1.2, 10.6, 0, 5.2, 0, 56],
-  [32.99, -5.4, -1.6, 10.4, 0, -3.4, 0, 56],
-  [35.12, -5.8, -2.4, 10.0, -0.6, -5.6, 0, 54],
-  [38.70, -5.2, -2.8, 9.4, 0, -5.6, 0, 54],
-  [43.52, -6.2, -0.4, 10.8, 3.2, 1.8, 0, 54],
-  [46.88, -4.6, 1.0, 10.6, 0, 5.4, 0, 54],
-  [52.48, -5.0, 0.8, 10.8, 0, 5.4, 0, 54],
-  [56.94, 5.0, 0.6, 11.4, 0, 5.2, 0, 56],
-  [62.40, 4.2, 1.0, 12.4, 0, 5.2, 0, 56],
+  [3.90, 5.2, 0.6, 10.0, 0, 5.2, 0, 54],
+  [6.41, -2.0, -0.5, 11.0, 2.5, 2.5, 0, 54],
+  [8.72, -5.6, -1.4, 10.6, 4.2, 0.3, 0, 54],
+  [11.34, -5.6, -2.2, 9.6, 0, -5.6, 0, 54],
+  [15.09, -6.0, -3.2, 8.8, 0, -5.8, 0.4, 54],
+  [20.98, -5.4, -2.6, 12.6, 2.4, -5.0, 0, 54],
+  [24.09, -6.2, 0.2, 10.8, 3.2, 1.8, 0, 54],
+  [26.08, -4.8, 1.4, 10.6, 0, 5.4, 0, 54],
+  [28.85, -4.8, 1.2, 10.6, 0, 5.2, 0, 56],
+  [30.07, -5.4, -1.6, 10.4, 0, -3.4, 0, 56],
+  [32.06, -5.8, -2.4, 10.0, -0.6, -5.6, 0, 54],
+  [35.57, -5.2, -2.8, 9.4, 0, -5.6, 0, 54],
+  [40.30, -6.2, -0.4, 10.8, 3.2, 1.8, 0, 54],
+  [43.59, -4.6, 1.0, 10.6, 0, 5.4, 0, 54],
+  [49.08, -5.0, 0.8, 10.8, 0, 5.4, 0, 54],
+  [53.90, 5.0, 0.6, 11.4, 0, 5.2, 0, 56],
+  [59.80, 4.2, 1.0, 12.4, 0, 5.2, 0, 56],
 ];
 function keysAt(keys, t) {
   if (t <= keys[0][0]) return keys[0].slice(1);
@@ -921,7 +921,7 @@ function renderFrame(t) {
     if (z < -wrap / 2) z += wrap;
     r.position.z = z;
   }
-  const speedNow = t < 30 ? valAt(F1_SPEED, t) : valAt(FAN_SPEED, t);
+  const speedNow = t < 27.27 ? valAt(F1_SPEED, t) : valAt(FAN_SPEED, t);
   speedLines.mat.opacity = 0.35 * clamp((speedNow - 120) / 160, 0, 1);
   for (const p of speedLines) {
     let z = p.userData.z0 - ((wd * 1.6) % 60);
@@ -937,7 +937,7 @@ function renderFrame(t) {
   for (const w of f1.userData.wheels) w.rotation.x = dF1 / w.userData.r;
   const vF1 = valAt(F1_SPEED, t);
   const downF1 = 800 * Math.pow(vF1 / 200, 2);
-  const arrowA = 0.95 * env(t, 6.45, 31.09, 0.6) * clamp(downF1 / 900, 0.25, 1);
+  const arrowA = 0.95 * env(t, 5.00, 28.85, 0.6) * clamp(downF1 / 900, 0.25, 1);
   const pulse = 1 + 0.08 * Math.sin(t * 6);
   for (const a of arrowsF1) {
     a.userData.mat.opacity = arrowA;
@@ -945,7 +945,7 @@ function renderFrame(t) {
     a.scale.set(1, s, 1);
     a.visible = arrowA > 0.02;
   }
-  flowF1.mat.opacity = 0.8 * env(t, 6.45, 31.09, 0.7) * clamp(vF1 / 240, 0, 1);
+  flowF1.mat.opacity = 0.8 * env(t, 5.00, 28.85, 0.7) * clamp(vF1 / 240, 0, 1);
   for (const line of flowF1) {
     const u = ((t * (0.25 + vF1 / 300) + line.userData.ph) % 1 + 1) % 1;
     const z = lerp(4.4, -4.2, u);
@@ -956,18 +956,18 @@ function renderFrame(t) {
   // --- Mobil kipas ---
   const ns = fanState(t);
   fanCar.position.copy(ns.pos); fanCar.quaternion.copy(ns.quat);
-  fanCar.visible = t >= 29.6;
+  fanCar.visible = t >= 26.89;
   const dFan = distFan(t);
   for (const w of fanCar.userData.wheels) w.rotation.x = dFan / w.userData.r;
-  const fanSpin = smoothstep(37.92, 40.72, t);
+  const fanSpin = smoothstep(34.81, 37.55, t);
   for (const f of fanCar.userData.fans) f.rotation.z = -t * 42 * fanSpin;
-  const arrowFanA = 0.95 * env(t, wordAt(4, 14), 62.4, 0.6);
+  const arrowFanA = 0.95 * env(t, wordAt(4, 14), 59.8, 0.6);
   for (const a of arrowsFan) {
     a.userData.mat.opacity = arrowFanA;
     a.scale.set(1, 1.25 * pulse, 1);
     a.visible = arrowFanA > 0.02;
   }
-  fanSpray.mat.opacity = 0.75 * fanSpin * env(t, 37.92, 62.4, 0.8);
+  fanSpray.mat.opacity = 0.75 * fanSpin * env(t, 34.81, 59.8, 0.8);
   for (const p of fanSpray) {
     const u = ((t * 1.4 + p.userData.ph) % 1 + 1) % 1;
     p.position.set(p.userData.side * 0.47 + Math.cos(p.userData.a) * p.userData.r * (1 + u),
@@ -985,31 +985,31 @@ function renderFrame(t) {
   const s = SUBS[si];
   if (s) headline(s.headline, s.t0 + 0.2, s.t1, t);
   if (si === 0) {
-    bigCard('MENEMPEL DI LANGIT-LANGIT', 'YANG MENAHANNYA CUMA UDARA', 0.3, 3.7, t, '#FF5A3C', 92, 600, 112, 40, 19);
-    label(localAnchor(f1, 0, 0.1, 0.6), 'LANGIT-LANGIT TEROWONGAN', 'mobil terbalik menempel', wordAt(0, 2), 5.24, t, 1, 0, { pin: { x: 330, y: 800 } });
+    bigCard('MENEMPEL DI LANGIT-LANGIT', 'YANG MENAHANNYA CUMA UDARA', 0.3, 2.8, t, '#FF5A3C', 92, 600, 112, 40, 19);
+    label(localAnchor(f1, 0, 0.1, 0.6), 'LANGIT-LANGIT TEROWONGAN', 'mobil terbalik menempel', wordAt(0, 2), 3.9, t, 1, 0, { pin: { x: 330, y: 800 } });
   }
   if (si === 1) {
-    bigCard('SAYAP TERBALIK', 'MENEKAN, BUKAN MENGANGKAT', wordAt(1, 4), 13.44 - wordAt(1, 4) + 0.3, t, '#F4B63F', 92, 560, 112, 46, 19);
-    label(localAnchor(f1, 0.7, 0.35, 2.6), 'SAYAP DEPAN', 'menekan ke bawah', wordAt(1, 8), 13.44, t, 1, 0, { pin: { x: 400, y: 800 } });
+    bigCard('SAYAP TERBALIK', 'MENEKAN, BUKAN MENGANGKAT', wordAt(1, 4), 11.34 - wordAt(1, 4) + 0.3, t, '#F4B63F', 92, 560, 112, 46, 19);
+    label(localAnchor(f1, 0.7, 0.35, 2.6), 'SAYAP DEPAN', 'menekan ke bawah', wordAt(1, 8), 11.34, t, 1, 0, { pin: { x: 400, y: 800 } });
     label(localAnchor(f1, 0.4, 1.3, -2.55), 'SAYAP BELAKANG', 'kebalikan sayap pesawat', wordAt(1, 4), wordAt(1, 8), t, 1, 0, { pin: { x: 340, y: 800 } });
   }
   if (si === 2) {
-    bigCard('200 KM/JAM', 'TEKANAN = BERAT MOBIL', wordAt(2, 5), 23.28 - wordAt(2, 5) + 0.3, t, '#FF5A3C', 92, 520, 112, 54, 20);
-    gauge(t, vF1, downF1, 800, wordAt(2, 0), 23.28);
+    bigCard('200 KM/JAM', 'TEKANAN = BERAT MOBIL', wordAt(2, 5), 20.98 - wordAt(2, 5) + 0.3, t, '#FF5A3C', 92, 520, 112, 54, 20);
+    gauge(t, vF1, downF1, 800, wordAt(2, 0), 20.98);
   }
   if (si === 3) {
-    bigCard('MELAMBAT = JATUH', 'F1 BELUM PERNAH MELAKUKANNYA', wordAt(3, 10), 35.12 - wordAt(3, 10) + 0.3, t, '#FF5A3C', 92, 580, 112, 46, 18);
-    gauge(t, vF1, downF1, 800, 23.28, 32.28);
+    bigCard('MELAMBAT = JATUH', 'F1 BELUM PERNAH MELAKUKANNYA', wordAt(3, 10), 32.06 - wordAt(3, 10) + 0.3, t, '#FF5A3C', 92, 580, 112, 46, 18);
+    gauge(t, vF1, downF1, 800, 20.98, 29.40);
   }
   if (si === 4) {
     bigCard('2 TON SAAT DIAM', 'KIPAS MENYEDOT UDARA', wordAt(4, 14), wordAt(4, 21) - wordAt(4, 14) + 0.4, t, '#ff9500', 92, 540, 112, 50, 19);
     label(localAnchor(fanCar, 0.47, 0.66, -2.48), 'KIPAS PENYEDOT', 'menyedot udara dari bawah', wordAt(4, 8), wordAt(4, 21), t, 1, 0, { pin: { x: 330, y: 800 } });
     gauge(t, valAt(FAN_SPEED, t), 2000 * fanSpin, 1350, wordAt(4, 14), wordAt(4, 27));
-    ctaIcons(wordAt(4, 33), 52.48, t, 800);
+    ctaIcons(wordAt(4, 33), 49.08, t, 800);
   }
   if (si === 5) {
     bigCard('BUKAN LEM', 'UDARA YANG DITEKAN', wordAt(5, 0), wordAt(5, 12) - wordAt(5, 0) + 0.3, t, '#3ddc5a', 92, 480, 112, 52, 20);
-    closingText('VIDEO APA SELANJUTNYA?', 'Tulis di komentar', wordAt(5, 12), 62.4, t);
+    closingText('VIDEO APA SELANJUTNYA?', 'Tulis di komentar', wordAt(5, 12), 59.8, t);
   }
   captions(t);
 }
@@ -1020,7 +1020,7 @@ window.SCENE_END = SCENE_END;
 window.DUR = DUR;
 renderFrame(0);
 </script>
-<audio id="nar" src="narasi-mobillangit.mp3" preload="auto"></audio>
+<audio id="nar" src="narasi-mobillangit-bersih-v2.mp3" preload="auto"></audio>
 <canvas id="rec" width="720" height="1280" style="display:none"></canvas>
 <script>
 (function(){
@@ -1035,12 +1035,12 @@ renderFrame(0);
       audio=document.getElementById('nar'),
       glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
       recC=document.getElementById('rec'), rctx=recC.getContext('2d');
-  var DUR=62.4, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  var DUR=59.8, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
   try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
     var s=parseInt(q.get('scene'),10); if(s>=1&&s<=7) PARAM_SCENE=s-1;
     var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
-  var SCENE_END=[5.24,13.44,23.28,35.12,52.48,62.4];
-  var SCENE_START=[0,5.24,13.44,23.28,35.12,52.48];
+  var SCENE_END=[3.9,11.34,20.98,32.06,49.08,59.8];
+  var SCENE_START=[0,3.9,11.34,20.98,32.06,49.08];
   var SCENES=[
     {title:'Hook — menempel di langit-langit', sent:'Mobil ini menempel di langit-langit. Yang menahannya cuma udara.'},
     {title:'Sayap terbalik', sent:'Ini mobil Formula 1. Sayapnya kebalikan sayap pesawat: bukan mengangkat, tapi menekan mobil ke bawah.'},
@@ -1144,7 +1144,7 @@ renderFrame(0);
   function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
 
   // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
-  // Narasi Kore 62,17 dtk: setelah audio habis, t jalan dari jam dinding.
+  // Narasi Kore bersih 59,79 dtk: setelah audio habis, t jalan dari jam dinding.
   // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
   // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
   // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
