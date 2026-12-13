@@ -44,7 +44,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 // Pola baru sesudah views menurun: bahaya/keanehan TERLIHAT frame pertama
 // (kereta besar miring ekstrem di tebing, langsung bergerak naik).
 // 133 kata, 7 adegan, target padat 50-60 dtk. Timing tahap 1 estimasi
-// per kata; tahap 2: timestamp Whisper narasi Kore (57,76 dtk, tempo per adegan <=148 kata/mnt sesudah atempo).
+// per kata; tahap 2: narasi Kore BERSIH tanpa arahan emosi (satu take, 57,70 dtk, tempo per adegan <=149 kata/mnt, atempo S5/S7 saja).
 // FAKTA dicek ulang 13 Des 2026: Pilatus Railway Swiss = rel gigi
 // (rack railway) paling curam di dunia, tanjakan maksimum 48%, rata-rata
 // 35%, Alpnachstad -> Pilatus Kulm 2.073 m, dibuka 4 Juni 1889,
@@ -71,15 +71,15 @@ const SCENE_TEXT = [
   'Cengkeraman menyamping itu menahan kereta tetap menempel, bahkan saat tebingnya terasa mustahil, di tanjakan rel gigi paling curam di dunia.',
   'Sejak delapan belas delapan puluh sembilan, kereta ini naik ke Pilatus Kulm, dua ribu tujuh puluh tiga meter. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.',
 ];
-const WORD_TIMES = [[[0.0, 0.492], [0.492, 0.799], [0.799, 1.168], [1.168, 1.659], [1.659, 2.212], [2.212, 2.827], [2.827, 3.38]], [[3.82, 4.035], [4.035, 4.411], [4.411, 4.786], [4.786, 5.269], [5.269, 5.806], [5.806, 6.236], [6.236, 6.612], [6.612, 6.987], [6.987, 7.471], [7.471, 7.9], [8.04, 8.366], [8.366, 8.747], [8.747, 9.127], [9.127, 9.617], [9.617, 9.997], [9.997, 10.378], [10.378, 10.704], [10.704, 11.193], [11.193, 11.574], [11.574, 11.9]], [[12.34, 12.728], [12.728, 13.18], [13.18, 13.568], [13.568, 14.02], [14.32, 14.616], [14.616, 14.912], [14.912, 15.207], [15.207, 15.503], [15.503, 15.749], [15.749, 16.045], [16.045, 16.538], [16.538, 16.933], [16.933, 17.228], [17.228, 17.672], [17.672, 17.968], [17.968, 18.559], [18.559, 19.2]], [[19.64, 20.158], [20.158, 20.573], [20.573, 20.987], [20.987, 21.505], [21.505, 21.92], [22.22, 22.45], [22.45, 22.864], [22.864, 23.415], [23.415, 23.967], [23.967, 24.151], [24.151, 24.518], [24.518, 24.84], [25.16, 25.567], [25.567, 26.065], [26.065, 26.337], [26.337, 26.563], [26.563, 26.88]], [[27.44, 27.724], [27.724, 28.064], [28.064, 28.404], [28.404, 28.971], [28.971, 29.198], [29.198, 29.595], [29.595, 30.048], [30.048, 30.616], [30.616, 30.899], [30.899, 31.183], [31.183, 31.523], [31.523, 31.92], [31.92, 32.26], [32.8, 33.189], [33.189, 33.577], [33.577, 33.855], [33.855, 34.244], [34.244, 34.577], [34.577, 35.021], [35.021, 35.354], [35.354, 35.743], [35.743, 36.021], [36.021, 36.465], [36.465, 36.798], [36.798, 37.02]], [[37.46, 38.101], [38.101, 38.694], [38.694, 38.94], [38.94, 39.384], [39.384, 39.779], [39.779, 40.125], [40.125, 40.618], [40.618, 41.013], [41.013, 41.309], [41.309, 41.852], [41.852, 42.247], [42.247, 42.74], [43.06, 43.256], [43.256, 43.746], [43.746, 43.991], [43.991, 44.285], [44.285, 44.678], [44.678, 45.021], [45.021, 45.217], [45.217, 45.56]], [[45.98, 46.361], [46.361, 46.85], [46.85, 47.231], [47.231, 47.721], [47.721, 48.102], [48.102, 48.646], [48.646, 49.081], [49.081, 49.353], [49.353, 49.679], [49.679, 49.897], [49.897, 50.386], [50.386, 50.713], [50.713, 50.985], [50.985, 51.311], [51.311, 51.692], [51.692, 52.073], [52.073, 52.399], [52.399, 52.78], [53.46, 53.824], [53.824, 54.084], [54.084, 54.396], [54.396, 54.656], [54.656, 54.968], [54.968, 55.384], [55.384, 56.06], [56.06, 56.507], [56.507, 56.762], [56.762, 57.4]]];
-const SCENE_BOUNDS = [0, 3.59, 12.129, 19.462, 26.922, 37.312, 45.847, 57.854];
+const WORD_TIMES = [[[0.0, 0.5], [0.5, 0.82], [0.82, 1.18], [1.18, 1.78], [1.78, 2.04], [2.04, 2.58], [2.58, 2.98]], [[3.64, 3.98], [3.98, 4.36], [4.76, 4.98], [4.98, 5.4], [5.4, 5.98], [5.98, 6.34], [6.34, 6.505], [6.505, 6.67], [6.67, 6.9], [6.9, 7.54], [7.98, 8.32], [8.32, 8.455], [8.455, 8.59], [8.59, 8.78], [8.78, 9.44], [9.44, 9.84], [9.84, 10.0], [10.0, 10.28], [10.28, 10.74], [10.74, 11.08]], [[12.02, 12.22], [12.22, 12.54], [12.54, 12.84], [12.84, 13.08], [13.72, 13.92], [13.92, 14.24], [14.24, 14.42], [14.42, 14.74], [14.74, 14.96], [14.96, 15.42], [15.42, 15.88], [15.88, 16.22], [16.22, 16.52], [16.52, 16.98], [17.34, 17.56], [17.56, 17.96], [17.96, 18.6]], [[19.42, 19.92], [19.92, 20.3], [20.3, 20.54], [20.54, 21.14], [21.14, 21.5], [22.16, 22.28], [22.28, 22.76], [22.76, 23.2], [23.2, 23.82], [23.82, 23.96], [23.96, 24.22], [24.22, 24.62], [24.98, 25.36], [25.36, 25.84], [25.84, 26.06], [26.06, 26.28], [26.28, 26.64]], [[27.36, 27.8], [27.8, 28.14], [28.14, 28.48], [28.48, 28.88], [28.88, 29.14], [29.14, 29.42], [29.42, 29.86], [29.86, 30.48], [30.48, 30.74], [30.74, 31.02], [31.02, 31.3], [31.3, 31.68], [31.68, 32.18], [32.86, 33.02], [33.02, 33.34], [33.34, 33.52], [33.52, 33.86], [33.86, 34.08], [34.08, 34.56], [34.94, 35.12], [35.54, 35.66], [35.96, 36.0], [36.0, 36.26], [36.26, 36.6], [36.6, 36.86]], [[37.92, 38.34], [38.34, 38.74], [38.74, 38.98], [38.98, 39.26], [39.26, 39.7], [39.7, 39.96], [39.96, 40.4], [40.86, 41.22], [41.22, 41.44], [41.44, 41.94], [41.94, 42.24], [42.24, 42.92], [43.52, 43.616], [43.616, 44.0], [44.0, 44.22], [44.22, 44.6], [44.6, 44.8], [44.8, 45.14], [45.14, 45.26], [45.26, 45.64]], [[46.52, 46.96], [46.96, 47.275], [47.275, 47.5], [47.5, 47.815], [47.815, 48.04], [48.04, 48.4], [49.02, 49.3], [49.3, 49.6], [49.6, 49.98], [49.98, 50.056], [50.056, 50.32], [50.32, 51.12], [51.48, 51.654], [51.654, 51.886], [51.886, 52.176], [52.176, 52.466], [52.466, 52.7], [52.7, 53.04], [53.82, 54.24], [54.24, 54.52], [54.52, 54.74], [54.74, 54.88], [54.88, 55.08], [55.08, 55.4], [55.4, 56.16], [56.16, 56.9], [56.9, 56.98], [56.98, 57.44]]];
+const SCENE_BOUNDS = [0.0, 3.507, 11.584, 19.039, 27.115, 37.462, 46.125, 57.703];
 const WORDS = [], SCENE_WORDS = [];
 SCENE_TEXT.forEach((text, si) => {
   const ws = text.split(' ');
   ws.forEach((w, wi) => WORDS.push({ w, t0: WORD_TIMES[si][wi][0], t1: WORD_TIMES[si][wi][1], si, wi, gi: WORDS.length }));
   SCENE_WORDS.push({ t0: SCENE_BOUNDS[si], t1: SCENE_BOUNDS[si + 1], words: ws });
 });
-const DUR = 58.3;
+const DUR = 58.2;
 const SCENE_END = SCENE_WORDS.map(s => s.t1);
 function wordAt(si, wi) { const f = WORDS.find(w => w.si === si && w.wi === wi); return f ? f.t0 : SCENE_WORDS[si].t0; }
 const CUE_SPLITS = [
@@ -897,7 +897,7 @@ window.__trainReady = true;
 window.__ready = true;
 renderFrame(0);
 </script>
-<audio id="nar" src="narasi-pilatus.mp3" preload="auto"></audio>
+<audio id="nar" src="narasi-pilatus-kore-v2.mp3" preload="auto"></audio>
 <canvas id="rec" width="720" height="1280" style="display:none"></canvas>
 <script>
 (function(){
@@ -912,12 +912,12 @@ renderFrame(0);
       audio=document.getElementById('nar'),
       glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
       recC=document.getElementById('rec'), rctx=recC.getContext('2d');
-  var DUR=58.3, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  var DUR=58.2, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
   try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
     var s=parseInt(q.get('scene'),10); if(s>=1&&s<=7) PARAM_SCENE=s-1;
     var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
-  var SCENE_END=[3.59,12.129,19.462,26.922,37.312,45.847,57.854];
-  var SCENE_START=[0,3.59,12.129,19.462,26.922,37.312,45.847];
+  var SCENE_END=[3.507,11.584,19.039,27.115,37.462,46.125,57.703];
+  var SCENE_START=[0,3.507,11.584,19.039,27.115,37.462,46.125];
   var SCENES=[
     {title:'Hook — memanjat dinding', sent:'Kereta ini naik hampir seperti memanjat dinding.'},
     {title:'Tanjakan 48 persen', sent:'Di Swiss, jalur Pilatus menanjak sampai empat puluh delapan persen. Naik empat puluh delapan meter untuk tiap seratus meter maju.'},
@@ -1022,7 +1022,7 @@ renderFrame(0);
   function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
 
   // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
-  // Narasi 57,76 dtk: setelah audio habis, t jalan dari jam dinding.
+  // Narasi 57,70 dtk: setelah audio habis, t jalan dari jam dinding.
   // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
   // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
   // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
