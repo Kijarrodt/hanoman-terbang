@@ -1,0 +1,1467 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Rem Pesawat Membara — Penonton Adegan</title>
+<script src="./tools/vendor/addons/libs/meshopt_decoder.js"></script>
+<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js","three/addons/":"./tools/vendor/addons/"}}</script>
+<style>
+/* --- PENONTON ADEGAN (8 Des 2026) --- */
+html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
+#info{padding:12px 14px;background:#141a22;border-bottom:1px solid #2a3340}
+#infoScene{font-size:20px;font-weight:800;color:#ffd60a}
+#infoSentence{font-size:15px;line-height:1.5;margin-top:6px;min-height:44px}
+#infoTime{font-size:14px;color:#9fb0c3;margin-top:4px}
+#stage{position:relative;width:min(100vw,56.25vh);max-width:480px;aspect-ratio:9/16;margin:8px auto;background:#000}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+#panel{max-width:720px;margin:0 auto;padding:10px 12px 28px}
+#sceneGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sceneBtn{text-align:left;background:#1a222d;color:#fff;border:2px solid #2a3340;border-radius:12px;padding:10px 12px;font:14px/1.45 monospace;cursor:pointer}
+.sceneBtn b{display:block;font-size:15px;color:#ffd60a}
+.sceneBtn .tm{color:#9fb0c3;font-size:12px}
+.sceneBtn .sent{display:block;margin-top:4px;font-size:12px;color:#dbe4ee;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sceneBtn.active{border-color:#f26b1d;background:#2a2118}
+#controls{display:flex;gap:10px;margin-top:12px}
+#playAllBtn{flex:1;font-size:18px;font-weight:800;padding:16px 10px;background:#1e8e3e;color:#fff;border:0;border-radius:12px}
+#recBtn{font-size:20px;font-weight:800;padding:16px 22px;background:#d21f1f;color:#fff;border:0;border-radius:12px}
+#recBtn:disabled{opacity:.5}
+#status{font-size:14px;margin-top:12px;min-height:20px}
+#dlBtn{display:inline-block;margin-top:10px;font-size:18px;font-weight:700;padding:14px 26px;background:#1e8e3e;color:#fff;border-radius:12px;text-decoration:none}
+body.recording #info,body.recording #panel{display:none}
+body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
+</style>
+</head><body>
+<div id="info"><div id="infoScene">Rem Pesawat Membara — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 82 dtk</div></div>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
+<div id="panel">
+<div id="sceneGrid"></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (82 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="status"></div>
+<a id="dlBtn" style="display:none" download="remmembara-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ===== KITA BEDAH — REM PESAWAT MEMBARA, BAN SENGJA DIKEMPESKAN =====
+// Slot SIANG Senin 14 Des 2026 pk 12.00 WIB, profil Kiki Rizki.
+// Draf: ~/workspace/konten-fb/draf-senin-14-des-remmembara.md (171 kata,
+// 7 adegan). Hook final pilihan Kartika 13 Des (tanpa "Kok bisa?"):
+// "Yang menyelamatkan pesawat ini adalah ban kempes."
+// Model pesawat: Boeing 787-9 G-ZBKC GLB ASLI (airmuseums.co.uk, lisensi
+// tidak dinyatakan, disetujui Kartika) dimuat langsung, skala 0,22,
+// roda TERPASANG (pesawat di landasan). Hidung +Z, sisi kiri +X.
+// Roda utama model (probe GLB 13 Des): 8 roda, pusat x=+-4,165/+-5,64,
+// z=-0,64/+0,855, y=0,68, diameter 1,36, lebar 0,52 (satuan meter model).
+// Roda hero = kiri-luar-depan (5,64 / 0,68 / 0,855).
+// Bedah transparan LANGSUNG di roda model (shader wilayah bola di roda
+// hero, aturan Kartika 12 Des: tanpa cangkang/tempelan). Isi roda yang
+// memang ada di aslinya — tumpukan cakram karbon rotor/stator + fuse
+// plug di pelek — dibangun mengikuti foto/uraian komponen rem pesawat
+// (rotor berlekuk terhubung hub, stator ke torque tube, sumbat kecil
+// berulir di pelek). CATATAN JUJUR: Blender tidak tersedia di VM ini
+// (apt tidak bisa memasang 13 Des), jadi geometri cakram/plug dibangun
+// prosedural di three.js dari referensi yang sama; skrip Blender-nya
+// disiapkan di ref-model-asli/build_brake.py untuk dibangun ulang.
+// Satu diorama landasan siang, satu jalur kamera menerus, tanpa hard
+// cut. Pesawat diam di origin; dunia (marka landasan, lampu tepi, cone)
+// mengalir melewatinya sesuai kecepatan — deterministik dari t.
+// TIMING TAHAP 1 = ESTIMASI per kata (~145 kata/mnt + jeda kalimat);
+// tahap 2 diganti timestamp Whisper narasi Kore. Kuning subtitle TEPAT
+// SATU kata yang diucapkan (aturan Kartika 12 Des).
+// FAKTA: cakram karbon >1.000°C menyala oranye (Simple Flying; PlaneFYI
+// RTO energi maksimum 1.400-1.800°C); uji RTO sertifikasi berat maks,
+// rem aus, rem roda saja tanpa thrust reverser, lalu duduk 5 menit
+// tanpa api terbuka (delayed.pl); fuse plug meleleh 175-200°C suhu
+// pelek, nitrogen keluar terkendali (PlaneFYI); panas merambat ke roda
+// menit-menit setelah berhenti / heat soak.
+
+// ---- Naskah (kata per adegan, sesuai draf) ----
+const SCENE_TEXT = [
+  'Yang menyelamatkan pesawat ini adalah ban kempes.',
+  'Bayangkan uji sertifikasi brutal. Pesawat bermuatan penuh berlari di landasan sampai kecepatan keputusan, titik terakhir untuk membatalkan lepas landas.',
+  'Di titik itu pilot mengerem sekuatnya. Remnya sengaja dibuat aus, dan pesawat harus berhenti hanya dengan rem roda, tanpa bantuan dorongan balik mesin.',
+  'Semua energi gerak pesawat raksasa itu berubah jadi panas di cakram karbon dalam roda. Suhunya melewati seribu derajat Celsius dan cakramnya menyala oranye terang.',
+  'Tapi bahaya terbesar justru datang setelah pesawat berhenti. Panas dari rem merambat pelan ke pelek, membuat tekanan nitrogen di ban terus naik. Kalau fakta ini bikin kamu takjub, like, share, dan follow dulu ya.',
+  'Penyelamatnya sumbat kecil di pelek yang disebut fuse plug. Pada seratus tujuh puluh lima sampai dua ratus derajat, sumbat itu meleleh, nitrogen keluar terkendali, ban mengempes perlahan, dan ledakan pun dicegah.',
+  'Setelah itu pesawat harus duduk lima menit tanpa api terbuka sebelum pemadam boleh menyemprot. Jadi ban yang kempes itu bukan kegagalan, melainkan penyelamatnya. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.',
+];
+// Timing tahap 2: timestamp Whisper persis dari narasi final
+// narasi-remmembara-v1.mp3 (80,68 dtk; Kore take3 arahan emosi kuat +
+// atempo S1 1,25x S2 1,20x + potong kata tambahan di akhir; 171/171 kata
+// kanonis, semua adegan <=150 kata/mnt). Angka Whisper 175/200/5 dipecah
+// merata ke kata ejaannya.
+const WORD_TIMES = [
+  [0.000,0.400], [0.400,0.980], [0.980,1.280], [1.280,1.540], [1.540,2.380], [2.380,3.020], [3.020,3.760], // S1
+  [4.580,5.220], [5.220,5.940], [5.940,6.520], [6.520,6.800], [7.380,7.800], [7.800,8.200], [8.200,8.560], [8.560,9.040], [9.040,9.160], [9.160,9.540], [9.540,10.260], [10.260,10.880], [10.880,11.300], [11.300,12.080], [12.080,12.520], [12.520,12.860], [12.860,13.400], [13.400,13.600], [13.600,14.020], // S2
+  [14.600,15.040], [15.040,15.440], [15.440,15.700], [16.100,16.400], [16.400,16.880], [16.880,17.620], [17.960,18.800], [18.800,19.100], [19.100,19.480], [19.480,19.880], [19.880,20.380], [20.380,20.880], [20.880,21.260], [21.260,21.740], [21.740,22.220], [22.220,22.520], [22.520,22.720], [22.720,23.040], [23.040,23.920], [23.920,24.320], [24.320,24.740], [24.740,24.980], [24.980,25.320], // S3
+  [26.080,26.820], [26.820,27.200], [27.200,27.440], [27.440,27.820], [27.820,28.200], [28.200,28.560], [28.560,29.400], [29.400,29.620], [29.620,30.000], [30.000,30.180], [30.180,30.580], [30.580,30.960], [30.960,31.220], [31.220,31.540], [32.180,32.920], [32.920,33.420], [33.420,33.980], [33.980,34.280], [34.280,34.880], [34.880,35.580], [35.580,36.300], [36.300,37.000], [37.000,37.440], [37.440,37.760], // S4
+  [38.400,39.140], [39.140,39.500], [39.500,40.040], [40.040,40.740], [40.740,41.140], [41.140,41.600], [41.600,41.920], [41.920,42.320], [42.980,43.600], [43.600,43.840], [43.840,44.040], [44.040,44.540], [44.540,44.800], [44.800,44.920], [44.920,45.260], [45.260,46.000], [46.000,46.440], [46.440,46.780], [46.780,47.000], [47.000,47.200], [47.200,47.440], [47.440,47.860], [48.380,48.740], [48.740,49.060], [49.060,49.240], [49.240,49.540], [49.540,49.740], [49.740,50.200], [50.560,50.740], [51.060,51.200], [51.520,51.580], [51.580,51.800], [51.800,52.080], [52.080,52.300], // S5
+  [53.260,53.980], [53.980,54.320], [54.320,54.680], [54.680,54.840], [54.840,55.160], [55.160,55.320], [55.320,55.720], [55.720,56.030], [56.030,56.340], [56.720,57.080], [57.080,57.300], [57.300,57.457], [57.457,57.614], [57.614,57.740], [57.740,58.520], [58.520,58.700], [58.700,59.000], [59.000,59.540], [59.540,60.140], [60.140,60.360], [60.360,60.780], [61.120,61.560], [61.560,61.940], [61.940,62.560], [63.040,63.140], [63.140,63.620], [63.620,64.160], [64.500,64.540], [64.540,64.920], [64.920,65.160], [65.160,65.680], // S6
+  [66.240,66.740], [66.740,66.960], [67.340,67.660], [67.660,67.920], [67.920,68.260], [68.260,68.500], [68.500,68.860], [68.860,69.220], [69.220,69.480], [69.480,69.860], [69.860,70.560], [70.560,70.920], [70.920,71.140], [71.140,71.560], [72.120,72.560], [73.040,73.160], [73.160,73.320], [73.320,73.620], [73.620,73.840], [73.840,74.080], [74.080,74.700], [75.120,75.740], [75.740,76.740], [77.440,77.820], [77.820,78.120], [78.120,78.300], [78.300,78.460], [78.460,78.660], [78.660,78.940], [78.940,79.580], [79.940,80.200], [80.200,80.320], [80.320,80.600], // S7
+];
+const SCENE_BOUNDS = [0, 4.17, 14.31, 25.7, 38.08, 52.78, 65.96, 80.6];
+const WORDS = [];
+const SCENE_WORDS = [];
+{
+  let gi = 0;
+  SCENE_TEXT.forEach((text, si) => {
+    const ws = text.split(' ');
+    ws.forEach((w, wi) => {
+      const [t0, t1] = WORD_TIMES[gi];
+      WORDS.push({ w, t0, t1, si, wi, gi });
+      gi++;
+    });
+    SCENE_WORDS.push({ t0: SCENE_BOUNDS[si], t1: SCENE_BOUNDS[si + 1], words: ws });
+  });
+}
+const DUR = +(SCENE_WORDS[6].t1 + 0.9).toFixed(2);
+const SCENE_END = SCENE_WORDS.map(s => s.t1);
+function wordAt(si, wi) { const f = WORDS.find(w => w.si === si && w.wi === wi); return f ? f.t0 : SCENE_WORDS[si].t0; }
+// CUES: klausa pendek per adegan (kalimat UTUH stabil selama diucapkan).
+const CUE_SPLITS = [
+  [[0, 6]],                                            // S1
+  [[0, 3], [4, 9], [10, 12], [13, 18]],                // S2
+  [[0, 5], [6, 9], [10, 17], [18, 22]],                // S3
+  [[0, 7], [8, 13], [14, 18], [19, 23]],               // S4
+  [[0, 7], [8, 14], [15, 21], [22, 33]],               // S5
+  [[0, 8], [9, 16], [17, 20], [21, 23], [24, 26], [27, 30]], // S6
+  [[0, 6], [7, 13], [14, 20], [21, 22], [23, 29], [30, 32]], // S7
+];
+const CUES = [];
+SCENE_WORDS.forEach((s, si) => {
+  CUE_SPLITS[si].forEach(([a, b]) => {
+    const ws = WORDS.filter(w => w.si === si && w.wi >= a && w.wi <= b);
+    CUES.push({ si, a, b, text: ws.map(w => w.w).join(' '), t0: ws[0].t0, t1: ws[ws.length - 1].t1 });
+  });
+});
+function cueAt(t) {
+  if (t < CUES[0].t0) return CUES[0]; // hook tampil dari detik pertama
+  if (t >= SCENE_WORDS[6].t1) return CUES[CUES.length - 1]; // cue terakhir ditahan sampai akhir
+  for (let i = 0; i < CUES.length; i++) {
+    const c = CUES[i], next = CUES[i + 1];
+    const end = next ? next.t0 : SCENE_WORDS[c.si].t1;
+    if (t >= c.t0 && t < end) return c;
+  }
+  return null;
+}
+window.CUES = CUES; window.cueAt = cueAt;
+// Kuning TEPAT SATU kata yang sedang diucapkan (Kartika 12 Des).
+function captionStateAt(t) {
+  const c = cueAt(t);
+  if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  let current = cueWords[0];
+  for (const w of cueWords) {
+    if (t >= w.t0) current = w;
+    else break;
+  }
+  return { cue: c, cueWords, current, yellowWords: [current] };
+}
+window.captionStateAt = function (t) {
+  const s = captionStateAt(t);
+  if (!s) return null;
+  return { cueText: s.cue.text, currentWord: s.current.w, currentGi: s.current.gi,
+    yellowWords: s.yellowWords.map(w => w.w), yellowCount: s.yellowWords.length };
+};
+window.cueRenderInfo = function (t) {
+  const c = cueAt(t);
+  if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  ov.save(); ov.font = 'bold 26px ' + FONT;
+  const maxW = W - 96;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  const out = { text: c.text, t0: c.t0, t1: c.t1, lines: lines.map(l => l.map(x => x.w).join(' ')), widths: lines.map(l => ov.measureText(l.map(x => x.w).join(' ')).width) };
+  ov.restore();
+  return out;
+};
+const HEADLINES = ['BAN KEMPES PENYELAMAT', 'UJI PALING BRUTAL', 'REM RODA SAJA',
+  'SERIBU DERAJAT', 'BAHAYA SETELAH BERHENTI', 'SUMBAT YANG MELELEH', 'LIMA MENIT'];
+
+// ---- Renderer / scene ----
+const W = 720, H = 1280;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
+// setSize(W,H,false): JANGAN tulis inline style — cacat label 9 Des.
+renderer.setSize(W, H, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ec2ea);
+scene.fog = new THREE.Fog(0xd8e4ee, 60, 190);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.28;
+const camera = new THREE.PerspectiveCamera(52, W / H, 0.03, 500);
+{ // langit gradasi siang
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g2 = c.getContext('2d'); const gr = g2.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#2f7fc4'); gr.addColorStop(0.5, '#7db8e8'); gr.addColorStop(0.78, '#dceaf5'); gr.addColorStop(1, '#f2ecd8');
+  g2.fillStyle = gr; g2.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(220, 24, 16), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false }));
+  scene.add(sky);
+}
+scene.add(new THREE.HemisphereLight(0xfff6e0, 0x6a7a68, 0.75));
+const sun = new THREE.DirectionalLight(0xFFF6DC, 2.7);
+sun.position.set(26, 42, 18);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
+sun.shadow.camera.top = 16; sun.shadow.camera.bottom = -16;
+sun.shadow.camera.far = 120; sun.shadow.bias = -0.0004;
+scene.add(sun); scene.add(sun.target);
+const fill = new THREE.DirectionalLight(0xcfe0ff, 0.5); fill.position.set(-25, 12, -30); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xfff0d8, 0.45); rim.position.set(-15, 18, 35); scene.add(rim);
+
+// ================= HELPERS =================
+function lerp(a, b, u) { return a + (b - a) * u; }
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function smooth(x) { return x * x * (3 - 2 * x); }
+function smoothstep(a, b, x) { return smooth(clamp((x - a) / (b - a), 0, 1)); }
+function valAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) return lerp(a[1], b[1], smooth((t - a[0]) / Math.max(1e-9, b[0] - a[0])));
+  }
+  return keys[keys.length - 1][1];
+}
+const M = (c, r = 0.9, m = 0.0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
+
+// ---- Garis waktu gerak pesawat (deterministik dari t) ----
+// Kecepatan dunia mengalir (unit/dtk; skala 0,22 -> 14 unit = 64 m/dtk).
+const T_S2 = SCENE_WORDS[1].t0, T_S3 = SCENE_WORDS[2].t0, T_S4 = SCENE_WORDS[3].t0;
+const T_BRAKE = wordAt(2, 4);            // kata "mengerem"
+const T_STOP = wordAt(3, 0) + 0.4;       // berhenti penuh awal S4
+const SPEED_KEYS = [
+  [0, 0], [T_S2 + 0.4, 0], [wordAt(1, 8), 7.5], [wordAt(1, 13), 13.5],
+  [T_BRAKE, 14.5], [wordAt(2, 11), 8.0], [wordAt(2, 17), 2.6], [T_STOP, 0], [DUR, 0],
+];
+const speedAt = (t) => valAt(SPEED_KEYS, t);
+// Tabel integral jarak + putaran fan (throttle mengikuti fase).
+const TRAVEL = [], FANANG = [];
+{
+  let dist = 0, fan = 0;
+  const dt = 0.02;
+  for (let t = 0; t <= DUR + dt; t += dt) {
+    TRAVEL.push(dist); FANANG.push(fan);
+    dist += speedAt(t) * dt;
+    const throttle = t < T_S2 ? 0.25 : t < T_BRAKE ? 1.0 : t < T_STOP ? 0.3 : 0.18;
+    fan += throttle * 30 * dt;
+  }
+}
+function tableAt(tab, t) {
+  const i = clamp(t / 0.02, 0, tab.length - 1.001);
+  const a = Math.floor(i);
+  return lerp(tab[a], tab[a + 1], i - a);
+}
+const travelAt = (t) => tableAt(TRAVEL, t);
+// Suhu cakram (C), suhu pelek (C), tekanan ban (psi), kempes 0..1, ghost.
+const T_MELT = wordAt(5, 20);            // kata "meleleh"
+const T_DEFLATE = wordAt(5, 25);         // kata "mengempes"
+const DISC_TEMP_KEYS = [
+  [0, 1020], [SCENE_WORDS[0].t1, 940], [T_S2 + 0.8, 140], [T_BRAKE, 160],
+  [wordAt(2, 14), 620], [T_STOP, 1180], [wordAt(3, 15), 1240],
+  [SCENE_WORDS[3].t1, 1080], [SCENE_WORDS[4].t1, 860], [T_MELT, 760],
+  [SCENE_WORDS[5].t1, 620], [DUR, 430],
+];
+const RIM_TEMP_KEYS = [
+  [0, 185], [SCENE_WORDS[0].t1, 175], [T_S2 + 0.8, 45], [T_STOP, 80],
+  [wordAt(4, 9), 130], [wordAt(4, 16), 178], [T_MELT, 196],
+  [SCENE_WORDS[5].t1, 160], [DUR, 120],
+];
+const PRESSURE_KEYS = [
+  [0, 42], [SCENE_WORDS[0].t1, 40], [T_S2 + 0.8, 205], [T_STOP, 212],
+  [wordAt(4, 16), 248], [T_MELT, 272], [T_DEFLATE + 1.6, 90],
+  [SCENE_WORDS[5].t1, 44], [DUR, 40],
+];
+const DEFLATE_KEYS = [
+  [0, 0.82], [SCENE_WORDS[0].t1, 1.0], [T_S2 + 1.1, 0.0],
+  [T_DEFLATE, 0.04], [SCENE_WORDS[5].t1 - 0.6, 1.0], [DUR, 1.0],
+];
+const GHOST_KEYS = [
+  [0, 0.75], [SCENE_WORDS[0].t1, 0.75], [T_S2 + 0.9, 0.0],
+  [wordAt(2, 13), 0.0], [wordAt(2, 16), 0.85], [SCENE_WORDS[3].t1, 0.9],
+  [wordAt(4, 9), 0.5], [SCENE_WORDS[4].t1, 0.42], [SCENE_WORDS[5].t1, 0.3],
+  [wordAt(6, 15), 0.0], [DUR, 0.0],
+];
+function heatColor(tempC) {
+  // hitam -> merah tua -> oranye -> kuning pucat
+  const u = clamp((tempC - 480) / 720, 0, 1);
+  const c = new THREE.Color();
+  if (u < 0.45) c.setRGB(lerp(0.02, 0.85, u / 0.45), lerp(0.01, 0.10, u / 0.45), 0.01);
+  else if (u < 0.8) { const v = (u - 0.45) / 0.35; c.setRGB(lerp(0.85, 1.0, v), lerp(0.10, 0.45, v), lerp(0.01, 0.05, v)); }
+  else { const v = (u - 0.8) / 0.2; c.setRGB(1.0, lerp(0.45, 0.58, v), lerp(0.05, 0.12, v)); }
+  return c;
+}
+
+// ================= DIORAMA LANDASAN =================
+const GROUND_Y = -1.22; // dasar ban model (y model 0 x 0,22 - 1,22)
+const scroll = { runwayTex: null, grassTex: null, lights: [], cones: [], signs: [] };
+{
+  // Rumput bandara luas dengan tekstur petak halus yang ikut mengalir.
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d'); const R = rng(2026);
+  g.fillStyle = '#7c9a52'; g.fillRect(0, 0, 512, 512);
+  const pal = ['#84a55a', '#74934e', '#8fae62', '#6d8a4a', '#93a95e'];
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = pal[(R() * pal.length) | 0];
+    g.fillRect(R() * 512, R() * 512, 14 + R() * 46, 8 + R() * 26);
+  }
+  const gtex = new THREE.CanvasTexture(c);
+  gtex.colorSpace = THREE.SRGBColorSpace;
+  gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping; gtex.repeat.set(24, 24);
+  gtex.anisotropy = 4;
+  scroll.grassTex = gtex;
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(420, 420),
+    new THREE.MeshStandardMaterial({ map: gtex, roughness: 1 }));
+  grass.rotation.x = -Math.PI / 2; grass.position.y = GROUND_Y - 0.02;
+  grass.receiveShadow = true;
+  scene.add(grass);
+
+  // Landasan: aspal + marka tengah putus-putus + garis tepi + bekas ban.
+  const rc = document.createElement('canvas'); rc.width = 512; rc.height = 512;
+  const r2 = rc.getContext('2d');
+  r2.fillStyle = '#3a3f45'; r2.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 2600; i++) {
+    const v = 46 + R() * 34;
+    r2.fillStyle = `rgb(${v | 0},${(v + 4) | 0},${(v + 9) | 0})`;
+    r2.fillRect(R() * 512, R() * 512, 2.4, 2.4);
+  }
+  // bekas karet ban di zona sentuh (dua pita gelap)
+  for (const bx of [196, 292]) {
+    const gr = r2.createLinearGradient(bx, 0, bx + 24, 0);
+    gr.addColorStop(0, 'rgba(18,18,20,0)'); gr.addColorStop(0.5, 'rgba(18,18,20,0.55)'); gr.addColorStop(1, 'rgba(18,18,20,0)');
+    r2.fillStyle = gr; r2.fillRect(bx, 0, 24, 512);
+  }
+  r2.fillStyle = '#e8e8e2';
+  r2.fillRect(14, 0, 7, 512); r2.fillRect(491, 0, 7, 512);      // garis tepi
+  r2.fillRect(246, 30, 20, 200);                                  // marka tengah (satu segmen)
+  const rtex = new THREE.CanvasTexture(rc);
+  rtex.colorSpace = THREE.SRGBColorSpace;
+  rtex.wrapS = rtex.wrapT = THREE.RepeatWrapping; rtex.repeat.set(1, 26);
+  rtex.anisotropy = 8;
+  scroll.runwayTex = rtex;
+  const runway = new THREE.Mesh(new THREE.PlaneGeometry(11, 340),
+    new THREE.MeshStandardMaterial({ map: rtex, roughness: 0.96 }));
+  runway.rotation.x = -Math.PI / 2; runway.position.y = GROUND_Y;
+  runway.receiveShadow = true;
+  scene.add(runway);
+  // Bahu landasan beton terang.
+  for (const sx of [-6.1, 6.1]) {
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 340), M(0x9aa0a2, 1));
+    sh.rotation.x = -Math.PI / 2; sh.position.set(sx, GROUND_Y - 0.005, 0);
+    sh.receiveShadow = true; scene.add(sh);
+  }
+  // Lampu tepi landasan (mengalir + membungkus).
+  const lampGeo = new THREE.SphereGeometry(0.055, 8, 6);
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff2c0, emissive: 0xffdf80, emissiveIntensity: 0.9 });
+  const postGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.16, 6);
+  const postMat = M(0x555c60, 0.7, 0.4);
+  for (let i = 0; i < 44; i++) {
+    for (const sx of [-5.85, 5.85]) {
+      const grp = new THREE.Group();
+      const post = new THREE.Mesh(postGeo, postMat); post.position.y = 0.08; grp.add(post);
+      const lamp = new THREE.Mesh(lampGeo, lampMat); lamp.position.y = 0.19; grp.add(lamp);
+      grp.position.set(sx, GROUND_Y, -88 + i * 4);
+      scene.add(grp);
+      scroll.lights.push({ obj: grp, baseZ: grp.position.z });
+    }
+  }
+  // Cone oranye di bahu landasan.
+  const coneGeo = new THREE.ConeGeometry(0.09, 0.26, 12);
+  const coneMat = M(0xe8641e, 0.8);
+  const bandGeo = new THREE.CylinderGeometry(0.055, 0.068, 0.07, 12);
+  const bandMat = M(0xf2f2ee, 0.8);
+  for (let i = 0; i < 16; i++) {
+    const grp = new THREE.Group();
+    const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.y = 0.13; cone.castShadow = true; grp.add(cone);
+    const band = new THREE.Mesh(bandGeo, bandMat); band.position.y = 0.14; grp.add(band);
+    grp.position.set(i % 2 ? 6.9 : -6.9, GROUND_Y, -60 + i * 8 + (i % 3));
+    scene.add(grp);
+    scroll.cones.push({ obj: grp, baseZ: grp.position.z });
+  }
+  // Papan penunjuk taxiway kuning-hitam.
+  for (let i = 0; i < 6; i++) {
+    const grp = new THREE.Group();
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.34, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0xf2c41c, roughness: 0.7 }));
+    board.position.y = 0.42; board.castShadow = true; grp.add(board);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.065), M(0x181a1c, 0.8));
+    stripe.position.set(-0.22, 0.42, 0); grp.add(stripe);
+    for (const px of [-0.42, 0.42]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.3, 6), postMat);
+      leg.position.set(px, 0.15, 0); grp.add(leg);
+    }
+    grp.position.set(-8.6, GROUND_Y, -70 + i * 26);
+    grp.rotation.y = 0.5;
+    scene.add(grp);
+    scroll.signs.push({ obj: grp, baseZ: grp.position.z });
+  }
+  // Terminal jauh + menara kontrol (sisi kiri jauh, tidak mengalir).
+  const term = new THREE.Group(); term.position.set(-46, GROUND_Y, -34); scene.add(term);
+  const termMat = M(0xb9c2c9, 0.85), glassMat = M(0x39566e, 0.25, 0.6);
+  const main = new THREE.Mesh(new THREE.BoxGeometry(34, 3.2, 6), termMat);
+  main.position.y = 1.6; term.add(main);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(33, 1.5, 6.15), glassMat);
+  glass.position.y = 1.7; term.add(glass);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(35.5, 0.35, 7.2), M(0x7e8891, 0.8));
+  roof.position.y = 3.4; term.add(roof);
+  for (let i = 0; i < 5; i++) {
+    const jet = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 4.6), termMat);
+    jet.position.set(-13 + i * 6.5, 1.25, 5.2); jet.rotation.y = 0.35; term.add(jet);
+  }
+  const tower = new THREE.Group(); tower.position.set(38, GROUND_Y, -52); scene.add(tower);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.25, 11, 10), termMat);
+  shaft.position.y = 5.5; tower.add(shaft);
+  const cab = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.35, 1.5, 10), glassMat);
+  cab.position.y = 11.6; tower.add(cab);
+  const cabRoof = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.85, 0.3, 10), M(0x7e8891, 0.8));
+  cabRoof.position.y = 12.5; tower.add(cabRoof);
+  // Perbukitan jauh.
+  const hillMat = M(0x6d8a63, 1);
+  for (const [hx, hz, hr, hh] of [[-95, -120, 70, 13], [40, -140, 85, 16], [120, -70, 60, 11], [-130, 30, 75, 12], [110, 80, 80, 10]]) {
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(hr, 20, 12), hillMat);
+    hill.scale.y = hh / hr;
+    hill.position.set(hx, GROUND_Y - 0.5, hz);
+    scene.add(hill);
+  }
+  // Awan melayang.
+  const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.9 });
+  const R2 = rng(777);
+  window.__clouds = [];
+  for (let i = 0; i < 22; i++) {
+    const g = new THREE.Group();
+    const puffs = 4 + ((R2() * 3) | 0);
+    for (let j = 0; j < puffs; j++) {
+      const r = 2.2 + R2() * 3.4;
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cm);
+      puff.position.set((R2() - 0.5) * 11, (R2() - 0.5) * 1.4, (R2() - 0.5) * 6);
+      puff.scale.y = 0.32; g.add(puff);
+    }
+    const ang = R2() * Math.PI * 2, rad = 70 + R2() * 80;
+    g.position.set(Math.cos(ang) * rad, 26 + R2() * 22, Math.sin(ang) * rad);
+    g.userData = { bx: g.position.x, ph: R2() * Math.PI * 2 };
+    scene.add(g); window.__clouds.push(g);
+  }
+  // Windsock berkibar di sisi landasan.
+  const sock = new THREE.Group(); sock.position.set(-11.5, GROUND_Y, -16); scene.add(sock);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 3.4, 8), postMat);
+  pole.position.y = 1.7; pole.castShadow = true; sock.add(pole);
+  const sockMat = new THREE.MeshStandardMaterial({ color: 0xe8641e, roughness: 0.85, side: THREE.DoubleSide });
+  const sockMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 1.5, 10, 1, true), sockMat);
+  sockMesh.rotation.z = Math.PI / 2 - 0.18;
+  sockMesh.position.set(0.78, 3.32, 0);
+  sock.add(sockMesh);
+  window.__sock = sockMesh;
+}
+function updateScroll(t) {
+  const travel = travelAt(t);
+  // Satu segmen tekstur landasan = 340/26 unit; marka tengah mengalir -Z.
+  scroll.runwayTex.offset.y = (travel / (340 / 26)) % 1;
+  scroll.grassTex.offset.y = (travel / (420 / 24)) % 1;
+  const wrap = (z, span) => ((z + span / 2) % span + span) % span - span / 2;
+  for (const l of scroll.lights) l.obj.position.z = wrap(l.baseZ - travel, 176);
+  for (const cn of scroll.cones) cn.obj.position.z = wrap(cn.baseZ - travel, 128);
+  for (const s of scroll.signs) s.obj.position.z = wrap(s.baseZ - travel, 156);
+}
+
+// ================= PESAWAT =================
+// Skala 0,22; hidung +Z, sisi kiri +X. planeInner y=-1,22 menaruh dasar
+// ban (y model 0) tepat di GROUND_Y=-1,22, pusat badan di y~0.
+const PS = 0.22;
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(window.MeshoptDecoder);
+const planeGroup = new THREE.Group(); scene.add(planeGroup);
+const planeInner = new THREE.Group();
+planeInner.position.y = -1.22;
+planeInner.scale.setScalar(PS);
+planeGroup.add(planeInner);
+// Roda hero kiri-luar-depan, koordinat lokal pesawat (skala dunia).
+const HERO = new THREE.Vector3(5.64 * PS, 0.68 * PS - 1.22, 0.855 * PS);
+const PLUG_POS = new THREE.Vector3(5.93 * PS, (0.68 + 0.24) * PS - 1.22, (0.855 + 0.24) * PS);
+// Uniform bedah langsung di model: wilayah bola roda hero (ruang lokal
+// pesawat) -> alpha ghost; cincin pelek -> tint panas merambat.
+const wheelU = {
+  uGhost: { value: 0 },
+  uRimHeat: { value: 0 },
+  uWheelC: { value: HERO.clone() },
+  uInvPlane: { value: new THREE.Matrix4() },
+};
+function dequant(gltf) {
+  gltf.scene.updateMatrixWorld(true);
+  const meshes = [];
+  gltf.scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  for (const o of meshes) {
+    for (const attrName of ['position', 'normal']) {
+      const a = o.geometry.attributes[attrName];
+      if (!a || a.array instanceof Float32Array) continue;
+      const arr = new Float32Array(a.count * 3);
+      for (let i = 0; i < a.count; i++) { arr[i * 3] = a.getX(i); arr[i * 3 + 1] = a.getY(i); arr[i * 3 + 2] = a.getZ(i); }
+      o.geometry.setAttribute(attrName, new THREE.BufferAttribute(arr, 3));
+    }
+    o.geometry.applyMatrix4(o.matrixWorld);
+    o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix();
+    o.castShadow = true; o.receiveShadow = true;
+  }
+  return meshes;
+}
+// Kotak roda model (probe): [cx, cy, cz, setengah lebar x, radius]
+const WHEEL_BOXES = [];
+for (const sx of [1, -1]) for (const cx of [4.165, 5.64]) for (const cz of [-0.64, 0.855])
+  WHEEL_BOXES.push({ cx: sx * cx, cy: 0.68, cz, hw: 0.30, r: 0.72 });
+for (const sx of [1, -1]) WHEEL_BOXES.push({ cx: sx * 0.33, cy: 0.51, cz: 25.94, hw: 0.24, r: 0.54 });
+let loaded = false;
+const wheelVerts = []; // {pos, nor, i, cx, cy, cz, ox, oy, oz, onx, ony, onz, hero}
+const fanVerts = [];
+async function loadPlane() {
+  const gltf = await loader.loadAsync('./ref-model-asli/boeing-787-airmuseums.glb');
+  const meshes = dequant(gltf);
+  for (const o of meshes) {
+    planeInner.add(o);
+    o.renderOrder = 1; // sesudah isi roda opak: ghost memblend di atasnya
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const mt of mats) {
+      mt.side = THREE.DoubleSide;
+      mt.transparent = true;
+      mt.depthWrite = true;
+      mt.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, wheelU);
+        sh.vertexShader = 'varying vec3 vLp; uniform mat4 uInvPlane;\n' + sh.vertexShader.replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\n vLp = (uInvPlane * modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = (`varying vec3 vLp;
+          uniform float uGhost; uniform float uRimHeat; uniform vec3 uWheelC;
+          float wheelMaskF() {
+            float d = length(vLp - uWheelC);
+            return 1.0 - smoothstep(0.155, 0.185, d);
+          }
+          float rimMaskF() {
+            vec2 yz = vLp.yz - uWheelC.yz;
+            float rr = length(yz);
+            float ring = smoothstep(0.045, 0.075, rr) * (1.0 - smoothstep(0.10, 0.135, rr));
+            float face = smoothstep(0.02, 0.055, vLp.x - uWheelC.x);
+            return ring * face;
+          }
+        \n` + sh.fragmentShader)
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            {
+              float wm = wheelMaskF();
+              diffuseColor.a *= mix(1.0, 0.15, wm * uGhost);
+              float rm = rimMaskF() * uRimHeat;
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.30, 0.06), rm * 0.75);
+            }`)
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            totalEmissiveRadiance += vec3(1.0, 0.32, 0.05) * rimMaskF() * uRimHeat * 0.85;`);
+      };
+      mt.customProgramCacheKey = () => 'remmembara-roda-bedah';
+    }
+    // Kumpulkan vertex roda (putaran + kempes) & fan mesin asli.
+    const matName = (Array.isArray(o.material) ? o.material[0] : o.material).name;
+    if (matName !== 'PaletteMaterial001') continue;
+    const pos = o.geometry.attributes.position;
+    const nor = o.geometry.attributes.normal;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      for (const wb of WHEEL_BOXES) {
+        if (Math.abs(x - wb.cx) <= wb.hw && Math.hypot(y - wb.cy, z - wb.cz) <= wb.r) {
+          wheelVerts.push({ pos, nor, i, cx: wb.cx, cy: wb.cy, cz: wb.cz,
+            ox: x, oy: y, oz: z, onx: nor ? nor.getX(i) : 0, ony: nor ? nor.getY(i) : 0, onz: nor ? nor.getZ(i) : 0,
+            hero: wb.cx > 5 && wb.cz > 0 });
+          break;
+        }
+      }
+      // Fan mesin ASLI: bilah + spinner di intake kedua mesin.
+      if (z >= 9.35 && z <= 10.35 && Math.abs(Math.abs(x) - 9.91) < 1.45 && Math.abs(y - 2.71) < 1.45
+          && Math.hypot(x - Math.sign(x) * 9.91, y - 2.71) < 1.45) {
+        fanVerts.push({ pos, nor, i, side: Math.sign(x), ox: x, oy: y,
+          onx: nor ? nor.getX(i) : 0, ony: nor ? nor.getY(i) : 0 });
+      }
+    }
+  }
+  window.__wheelVerts = wheelVerts.length;
+  window.__fanVerts = fanVerts.length;
+  const box3 = new THREE.Box3().setFromObject(planeInner);
+  window.__planeSize = box3.getSize(new THREE.Vector3()).toArray();
+  window.__planeLoaded = true;
+  renderer.shadowMap.needsUpdate = true;
+  loaded = true;
+  window.__ready = true;
+}
+loadPlane();
+// Putar roda sesuai jarak tempuh; ban hero (dan pasangan bogie kiri)
+// mengempes: bagian bawah mendatar + menggembung ke samping.
+function updateWheels(t, deflate) {
+  const ang = travelAt(t) / (0.68 * PS); // sudut putar roda utama
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  const touched = new Set();
+  for (const v of wheelVerts) {
+    const dy = v.oy - v.cy, dz = v.oz - v.cz;
+    // Maju +Z: roda berputar mengelilingi sumbu X (atas roda ke depan).
+    let y = v.cy + dy * ca - dz * sa;
+    let z = v.cz + dy * sa + dz * ca;
+    let x = v.ox;
+    let ny = v.ony * ca - v.onz * sa;
+    let nz = v.onz * ca + v.ony * sa;
+    const isLeftBogie = v.cx > 3.5;
+    if (isLeftBogie && deflate > 0.001 && y < v.cy) {
+      const u = (v.cy - y) / v.cy;               // 0 di as, 1 di tanah
+      y = y * (1 - 0.52 * deflate * Math.pow(u, 1.25));
+      x = v.cx + (x - v.cx) * (1 + 0.42 * deflate * u);
+      z = v.cz + (z - v.cz) * (1 + 0.16 * deflate * u);
+    }
+    v.pos.setXYZ(v.i, x, y, z);
+    if (v.nor) v.nor.setXYZ(v.i, v.onx, ny, nz);
+    touched.add(v.pos); if (v.nor) touched.add(v.nor);
+  }
+  for (const at of touched) at.needsUpdate = true;
+}
+function spinFans(t) {
+  const ang = tableAt(FANANG, t), ca = Math.cos(ang), sa = Math.sin(ang);
+  const touched = new Set();
+  for (const f of fanVerts) {
+    const cx = f.side * 9.91, cy = 2.71;
+    const dx = f.ox - cx, dy = f.oy - cy;
+    f.pos.setX(f.i, cx + dx * ca - dy * sa);
+    f.pos.setY(f.i, cy + dx * sa + dy * ca);
+    if (f.nor) {
+      f.nor.setX(f.i, f.onx * ca - f.ony * sa);
+      f.nor.setY(f.i, f.onx * sa + f.ony * ca);
+    }
+    touched.add(f.pos); if (f.nor) touched.add(f.nor);
+  }
+  for (const at of touched) at.needsUpdate = true;
+}
+// Lampu beacon merah berkedip di punggung badan.
+const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8),
+  new THREE.MeshStandardMaterial({ color: 0x550000, emissive: 0xff2211, emissiveIntensity: 0.2 }));
+beacon.position.set(0, 0.68, 0.6);
+planeGroup.add(beacon);
+// Mesin hidup: cakram blur fan + shimmer dorongan di belakang mesin.
+const engineFx = { blur: [], shimmerMats: [] };
+{
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const R = rng(99);
+  for (let i = 0; i < 90; i++) {
+    const a0 = R() * Math.PI * 2, sweep = 0.5 + R() * 1.1;
+    const r = 34 + R() * 88;
+    g.strokeStyle = 'rgba(210,225,240,' + (0.05 + R() * 0.16).toFixed(3) + ')';
+    g.lineWidth = 2 + R() * 7;
+    g.beginPath(); g.arc(128, 128, r, a0, a0 + sweep); g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  for (const side of [1, -1]) {
+    const blur = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.315, 48),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
+    blur.position.set(side * 2.18, -0.624, 2.17);
+    planeGroup.add(blur); engineFx.blur.push(blur);
+    const shimmerMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uT: { value: 0 }, uAmt: { value: 0.3 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 vUv; uniform float uT; uniform float uAmt;
+        void main(){
+          float flow = 0.5 + 0.5 * sin((vUv.y * 14.0 - uT * 7.0) + sin(vUv.x * 25.132) * 1.5);
+          float a = (1.0 - vUv.y) * (0.03 + 0.10 * flow) * smoothstep(0.0, 0.18, vUv.y) * uAmt;
+          gl_FragColor = vec4(0.82, 0.90, 0.98, a);
+        }`,
+    });
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.16, 1.9, 24, 1, true), shimmerMat);
+    cone.rotation.x = -Math.PI / 2;
+    cone.position.set(side * 2.18, -0.61, -0.02);
+    planeGroup.add(cone); engineFx.shimmerMats.push(shimmerMat);
+  }
+}
+
+// ================= ISI RODA HERO: CAKRAM KARBON + FUSE PLUG =================
+// Mengikuti foto/uraian rem pesawat: tumpukan rotor (berlekuk, ikut
+// roda) berselang stator (diam, ke torque tube), pelat tekanan, rumah
+// piston; fuse plug = sumbat kecil berulir di muka pelek.
+const brake = { rotors: [], discMats: [], plugMat: null, plug: null, group: null, glowDiscs: [] };
+{
+  const grp = new THREE.Group();
+  grp.position.copy(HERO);
+  planeGroup.add(grp);
+  brake.group = grp;
+  const carbonMat = () => new THREE.MeshStandardMaterial({
+    color: 0x1c1d1f, roughness: 0.62, metalness: 0.25,
+    emissive: 0x000000, emissiveIntensity: 1.0 });
+  // Torque tube (as) + hub.
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.17, 20),
+    M(0x8a9299, 0.35, 0.85));
+  tube.rotation.z = Math.PI / 2; grp.add(tube);
+  // 9 cakram berselang: rotor r=0,082 berlekuk, stator r=0,074.
+  const N_DISC = 9;
+  for (let i = 0; i < N_DISC; i++) {
+    const isRotor = i % 2 === 0;
+    const r = isRotor ? 0.082 : 0.074;
+    const mat = carbonMat();
+    brake.discMats.push(mat);
+    const disc = new THREE.Group();
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.0085, 40), mat);
+    plate.rotation.z = Math.PI / 2;
+    disc.add(plate);
+    if (isRotor) {
+      // Lekuk penggerak di tepi luar rotor (drive keys ke hub roda).
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const key = new THREE.Mesh(new THREE.BoxGeometry(0.0085, 0.016, 0.020), mat);
+        key.position.set(0, Math.cos(a) * (r + 0.004), Math.sin(a) * (r + 0.004));
+        key.rotation.x = -a;
+        disc.add(key);
+      }
+      brake.rotors.push(disc);
+    } else {
+      // Gigi stator ke torque tube di tepi dalam.
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.0085, 0.014, 0.016), mat);
+        tooth.position.set(0, Math.cos(a) * 0.040, Math.sin(a) * 0.040);
+        tooth.rotation.x = -a;
+        disc.add(tooth);
+      }
+    }
+    disc.position.x = -0.042 + i * 0.0105;
+    grp.add(disc);
+  }
+  // Pelat tekanan + rumah piston di sisi dalam.
+  const pressure = new THREE.Mesh(new THREE.CylinderGeometry(0.080, 0.080, 0.010, 40),
+    M(0x6e767d, 0.4, 0.8));
+  pressure.rotation.z = Math.PI / 2; pressure.position.x = -0.052; grp.add(pressure);
+  const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.086, 0.026, 40),
+    M(0x565e64, 0.45, 0.75));
+  housing.rotation.z = Math.PI / 2; housing.position.x = -0.070; grp.add(housing);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.020, 12),
+      M(0x9aa2a9, 0.3, 0.9));
+    piston.rotation.z = Math.PI / 2;
+    piston.position.set(-0.056, Math.cos(a) * 0.062, Math.sin(a) * 0.062);
+    grp.add(piston);
+  }
+  // Fuse plug: sumbat heksagonal kuningan + kubah inti leleh di pelek.
+  const plug = new THREE.Group();
+  plug.position.copy(PLUG_POS);
+  planeGroup.add(plug);
+  brake.plug = plug;
+  brake.plugMat = new THREE.MeshStandardMaterial({
+    color: 0xb08a3e, roughness: 0.35, metalness: 0.9,
+    emissive: 0x000000, emissiveIntensity: 1.0 });
+  const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.018, 6), brake.plugMat);
+  hex.rotation.z = Math.PI / 2; plug.add(hex);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 14, 10), brake.plugMat);
+  dome.position.x = 0.010; dome.scale.x = 0.7; plug.add(dome);
+  const washer = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.004, 20),
+    M(0x7d858d, 0.4, 0.85));
+  washer.rotation.z = Math.PI / 2; washer.position.x = -0.010; plug.add(washer);
+  // Cahaya pijar rem hero.
+  brake.light = new THREE.PointLight(0xff6a1a, 0, 3.2, 1.6);
+  brake.light.position.set(HERO.x + 0.22, HERO.y + 0.05, HERO.z);
+  planeGroup.add(brake.light);
+  // Cakram pijar sederhana di 7 roda utama lain (terlihat saat lebar).
+  for (const wb of WHEEL_BOXES) {
+    if (Math.abs(wb.cz) > 2) continue;              // lewati roda hidung
+    if (wb.cx > 5 && wb.cz > 0) continue;           // hero sudah detail
+    const mat = carbonMat();
+    brake.discMats.push(mat);
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.055, 28), mat);
+    d.rotation.z = Math.PI / 2;
+    d.position.set(wb.cx * PS, wb.cy * PS - 1.22, wb.cz * PS);
+    planeGroup.add(d);
+    brake.glowDiscs.push(d);
+  }
+}
+function updateBrake(t, deflate) {
+  const temp = valAt(DISC_TEMP_KEYS, t);
+  const glow = heatColor(temp);
+  const inten = clamp((temp - 480) / 620, 0, 1) * 1.25;
+  for (const m of brake.discMats) { m.emissive.copy(glow); m.emissiveIntensity = inten; }
+  const ang = travelAt(t) / (0.68 * PS);
+  for (const r of brake.rotors) r.rotation.x = ang;
+  brake.group.position.y = HERO.y - 0.062 * deflate;
+  brake.plug.position.y = PLUG_POS.y - 0.062 * deflate;
+  brake.light.intensity = inten * 0.85 * (0.92 + 0.08 * Math.sin(t * 9.0));
+  // Fuse plug memanas menjelang meleleh, lalu mereda.
+  const rimT = valAt(RIM_TEMP_KEYS, t);
+  const plugGlow = clamp((rimT - 150) / 46, 0, 1);
+  brake.plugMat.emissive.copy(heatColor(480 + plugGlow * 520));
+  brake.plugMat.emissiveIntensity = plugGlow * 1.8;
+  wheelU.uRimHeat.value = clamp((rimT - 105) / 90, 0, 1) * (t < T_S2 ? 0.85 : 1.0);
+  wheelU.uGhost.value = valAt(GHOST_KEYS, t);
+}
+
+// ================= PARTIKEL: ASAP REM, ASAP BAN, NITROGEN =================
+function makeParticles(count, color, baseAlpha) {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const size = new Float32Array(count);
+  const alpha = new Float32Array(count);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uColor: { value: new THREE.Color(color) } },
+    vertexShader: `attribute float aSize; attribute float aAlpha; varying float vA;
+      void main(){ vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aSize * (300.0 / max(0.6, -mv.z)); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vA; uniform vec3 uColor;
+      void main(){ vec2 d = gl_PointCoord - 0.5; float r2 = dot(d, d) * 4.0;
+        float a = smoothstep(1.0, 0.12, r2) * vA; if (a < 0.003) discard;
+        gl_FragColor = vec4(uColor, a); }`,
+  });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  points.renderOrder = 3;
+  scene.add(points);
+  const seeds = [];
+  const R = rng(count * 7 + 13);
+  for (let i = 0; i < count; i++) seeds.push({ ph: R(), sx: R() * 2 - 1, sy: R(), sz: R() * 2 - 1, sp: 0.7 + R() * 0.6 });
+  return { geo, pos, size, alpha, seeds, count, baseAlpha };
+}
+const smoke = makeParticles(700, 0xd8dde2, 0.16);       // asap rem hero
+const tireSmoke = makeParticles(900, 0xe8ebee, 0.20);   // asap ban mengerem
+const nitro = makeParticles(500, 0xf4fbff, 0.30);       // semburan nitrogen
+function smokeAmt(t) {
+  const temp = valAt(DISC_TEMP_KEYS, t);
+  return clamp((temp - 620) / 500, 0, 1);
+}
+function updateParticles(t, deflate) {
+  const speed = speedAt(t);
+  // Asap rem: naik dari roda hero, tertiup ke belakang oleh gerak pesawat.
+  {
+    const amt = smokeAmt(t), LIFE = 2.6;
+    for (let i = 0; i < smoke.count; i++) {
+      const s = smoke.seeds[i];
+      const age = (((t / LIFE + s.ph) % 1) + 1) % 1 * LIFE;
+      if (amt <= 0.02) { smoke.alpha[i] = 0; smoke.pos[i * 3 + 1] = -999; continue; }
+      const back = speed * age * 0.55 + age * age * 0.22;
+      smoke.pos[i * 3] = HERO.x + 0.10 + s.sx * 0.10 * age;
+      smoke.pos[i * 3 + 1] = HERO.y + 0.10 + age * 0.34 * s.sp - 0.045 * deflate;
+      smoke.pos[i * 3 + 2] = HERO.z + s.sz * 0.08 - back;
+      smoke.size[i] = (0.16 + age * 0.30) * s.sp;
+      smoke.alpha[i] = smoke.baseAlpha * amt * smoothstep(0, 0.35, age) * (1 - smoothstep(1.5, LIFE, age));
+    }
+    smoke.geo.attributes.position.needsUpdate = true;
+    smoke.geo.attributes.aSize.needsUpdate = true;
+    smoke.geo.attributes.aAlpha.needsUpdate = true;
+  }
+  // Asap ban: hanya saat mengerem keras (S3), dari semua roda utama.
+  {
+    const braking = (t > T_BRAKE && t < T_STOP) ? clamp(speed / 9, 0, 1) : 0;
+    const LIFE = 1.5;
+    const mains = WHEEL_BOXES.filter(wb => Math.abs(wb.cz) < 2);
+    for (let i = 0; i < tireSmoke.count; i++) {
+      const s = tireSmoke.seeds[i];
+      const wb = mains[i % mains.length];
+      const age = (((t / LIFE + s.ph) % 1) + 1) % 1 * LIFE;
+      if (braking <= 0.02) { tireSmoke.alpha[i] = 0; tireSmoke.pos[i * 3 + 1] = -999; continue; }
+      tireSmoke.pos[i * 3] = wb.cx * PS + s.sx * 0.09 * age;
+      tireSmoke.pos[i * 3 + 1] = GROUND_Y + 0.05 + age * 0.20 * s.sp;
+      tireSmoke.pos[i * 3 + 2] = wb.cz * PS - age * (1.2 + speed * 0.35);
+      tireSmoke.size[i] = (0.20 + age * 0.42) * s.sp;
+      tireSmoke.alpha[i] = tireSmoke.baseAlpha * braking * smoothstep(0, 0.2, age) * (1 - smoothstep(0.8, LIFE, age));
+    }
+    tireSmoke.geo.attributes.position.needsUpdate = true;
+    tireSmoke.geo.attributes.aSize.needsUpdate = true;
+    tireSmoke.geo.attributes.aAlpha.needsUpdate = true;
+  }
+  // Nitrogen: desis kecil di hook, semburan penuh saat sumbat meleleh.
+  {
+    const hiss = t < SCENE_WORDS[0].t1 ? 0.45 : 0;
+    const jet = smoothstep(T_MELT - 0.1, T_MELT + 0.5, t) * (1 - smoothstep(SCENE_WORDS[5].t1 - 1.4, SCENE_WORDS[5].t1 + 0.4, t));
+    const amt = Math.max(hiss, jet);
+    const LIFE = 0.85;
+    for (let i = 0; i < nitro.count; i++) {
+      const s = nitro.seeds[i];
+      const age = (((t / LIFE + s.ph) % 1) + 1) % 1 * LIFE;
+      if (amt <= 0.02) { nitro.alpha[i] = 0; nitro.pos[i * 3 + 1] = -999; continue; }
+      const vx = 1.55 * s.sp, spread = 0.16 * age;
+      nitro.pos[i * 3] = PLUG_POS.x + 0.03 + vx * age;
+      nitro.pos[i * 3 + 1] = PLUG_POS.y - 0.045 * deflate + s.sx * spread + age * age * 0.35;
+      nitro.pos[i * 3 + 2] = PLUG_POS.z + s.sz * spread;
+      nitro.size[i] = (0.05 + age * 0.20) * s.sp;
+      nitro.alpha[i] = nitro.baseAlpha * amt * (1 - smoothstep(0.35, LIFE, age));
+    }
+    nitro.geo.attributes.position.needsUpdate = true;
+    nitro.geo.attributes.aSize.needsUpdate = true;
+    nitro.geo.attributes.aAlpha.needsUpdate = true;
+  }
+}
+
+// ================= OVERLAY 2D (pola fueldump, terbukti) =================
+const ov = document.getElementById('ov').getContext('2d');
+const FONT = '"IBM Plex Mono", monospace';
+function project(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * W, y: (-p.y * 0.5 + 0.5) * H, behind: p.z > 1 };
+}
+function headline(text, t0, t1, t) {
+  if (!text || t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 22px ' + FONT;
+  ov.fillStyle = 'rgba(16,20,26,0.85)'; ov.fillRect(24, 26, 36 + ov.measureText(text).width, 40);
+  ov.fillStyle = '#F4B63F'; ov.fillRect(24, 26, 5, 40);
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.fillText(text, 44, 47);
+  ov.restore();
+}
+function bigCard(main, sub, t0, dur, t, color = '#F4B63F', y = 92, w = 500, h = 112, fontMain = 54, fontSub = 18) {
+  if (t < t0 || t > t0 + dur) return;
+  const a = Math.min(1, (t - t0) * 3, (t0 + dur - t) * 1.2);
+  ov.save(); ov.globalAlpha = a;
+  ov.textAlign = 'center'; ov.textBaseline = 'middle';
+  ov.fillStyle = 'rgba(16,20,26,0.95)';
+  const x = (W - w) / 2;
+  ov.beginPath(); ov.roundRect(x, y, w, h, 18); ov.fill();
+  ov.strokeStyle = color; ov.lineWidth = 3; ov.stroke();
+  let fm = fontMain;
+  ov.font = 'bold ' + fm + 'px ' + FONT;
+  while (fm > 28 && ov.measureText(main).width > w - 40) { fm -= 4; ov.font = 'bold ' + fm + 'px ' + FONT; }
+  ov.fillStyle = color;
+  ov.fillText(main, W / 2, y + h * 0.42);
+  if (sub) {
+    let fs = fontSub;
+    ov.font = 'bold ' + fs + 'px ' + FONT;
+    while (fs > 14 && ov.measureText(sub).width > w - 40) { fs -= 2; ov.font = 'bold ' + fs + 'px ' + FONT; }
+    ov.fillStyle = '#FFF';
+    ov.fillText(sub, W / 2, y + h * 0.8);
+  }
+  ov.restore();
+}
+function label(anchorV, text, sub, t0, t1, t, pin) {
+  if (t < t0 || t > t1 || !anchorV) return;
+  const p = project(anchorV); if (p.behind) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 19px ' + FONT;
+  let tw = ov.measureText(text).width + 24;
+  if (sub) { ov.font = '15px ' + FONT; tw = Math.max(tw, ov.measureText(sub).width + 24); ov.font = 'bold 19px ' + FONT; }
+  const boxH = sub ? 60 : 38;
+  const bx = clamp(pin.x, 8, W - tw - 8);
+  const by = clamp(pin.y, 70, H - 90);
+  const ex = clamp(p.x, 8, W - 8), ey = Math.min(p.y, 1040);
+  const sx = clamp(bx + tw / 2, 8, W - 8), sy = by + boxH;
+  ov.lineCap = 'round';
+  for (const [col, w] of [['rgba(16,20,26,0.9)', 5], ['rgba(255,255,255,0.9)', 2]]) {
+    ov.strokeStyle = col; ov.lineWidth = w;
+    ov.beginPath(); ov.moveTo(sx, sy); ov.lineTo(ex, ey); ov.stroke();
+  }
+  const pulse = 7 + 2.2 * Math.sin(t * 5.0);
+  ov.fillStyle = '#FFC400';
+  ov.beginPath(); ov.arc(p.x, p.y, pulse, 0, Math.PI * 2); ov.fill();
+  ov.strokeStyle = 'rgba(255,255,255,0.9)'; ov.lineWidth = 2; ov.stroke();
+  ov.fillStyle = 'rgba(16,20,26,0.88)';
+  ov.beginPath(); ov.roundRect(bx, by, tw, boxH, 8); ov.fill();
+  ov.strokeStyle = 'rgba(244,182,63,0.9)'; ov.lineWidth = 1.5; ov.stroke();
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.font = 'bold 19px ' + FONT;
+  ov.fillText(text, bx + 12, by + 20);
+  if (sub) { ov.fillStyle = '#FFC400'; ov.font = '15px ' + FONT; ov.fillText(sub, bx + 12, by + 46); }
+  ov.restore();
+}
+function captions(t) {
+  const state = captionStateAt(t);
+  if (!state) return;
+  const cur = state.current;
+  const cueWords = state.cueWords;
+  ov.save();
+  ov.textAlign = 'left'; ov.textBaseline = 'alphabetic';
+  const baseY = H - 190, textX = 48, maxW = W - 2 * textX;
+  ov.font = 'bold 26px ' + FONT;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  ov.fillStyle = 'rgba(0,0,0,0.55)';
+  ov.beginPath(); ov.roundRect(20, baseY - 42, W - 40, lines.length * 40 + 26, 12); ov.fill();
+  lines.forEach((l, li) => {
+    let x = textX;
+    l.forEach((w) => {
+      const isCur = w.gi === cur.gi;
+      ov.fillStyle = isCur ? '#FFC400' : '#FFFFFF';
+      ov.fillText(w.w, x, baseY + li * 40);
+      x += ov.measureText(w.w + ' ').width;
+    });
+  });
+  ov.restore();
+}
+function closingText(main, sub, t0, t1, t) {
+  if (t < t0 || t > t1) return;
+  const a = clamp((t - t0) * 8, 0, 1);
+  ov.save(); ov.globalAlpha = a; ov.textAlign = 'center';
+  ov.fillStyle = 'rgba(16,20,26,0.95)';
+  ov.beginPath(); ov.roundRect(30, 96, W - 60, 170, 18); ov.fill();
+  ov.strokeStyle = '#F4B63F'; ov.lineWidth = 3; ov.stroke();
+  ov.fillStyle = '#F4B63F'; ov.font = 'bold 46px ' + FONT;
+  ov.fillText(main, W / 2, 172);
+  ov.fillStyle = '#FFF'; ov.font = 'bold 24px ' + FONT;
+  ov.fillText(sub, W / 2, 232);
+  ov.restore();
+}
+function ctaIcons(t0, t1, t, cy = 800) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 2, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a * 0.9; ov.translate(W - 66, cy);
+  ov.fillStyle = 'rgba(16,20,26,0.75)';
+  ov.beginPath(); ov.roundRect(-26, -26, 52, 132, 14); ov.fill();
+  const drawHeart = (y) => { ov.fillStyle = '#FF5A5A'; ov.beginPath();
+    ov.moveTo(0, y + 8); ov.bezierCurveTo(-14, y - 4, -6, y - 16, 0, y - 6);
+    ov.bezierCurveTo(6, y - 16, 14, y - 4, 0, y + 8); ov.fill(); };
+  const drawShare = (y) => { ov.strokeStyle = '#FFF'; ov.lineWidth = 3; ov.beginPath();
+    ov.arc(-4, y, 4, 0, Math.PI * 2); ov.arc(8, y - 10, 4, 0, Math.PI * 2); ov.arc(8, y + 10, 4, 0, Math.PI * 2);
+    ov.moveTo(0, y - 2); ov.lineTo(5, y - 8); ov.moveTo(0, y + 2); ov.lineTo(5, y + 8); ov.stroke(); };
+  const drawPlus = (y) => { ov.fillStyle = '#FFF'; ov.fillRect(-2, y - 10, 4, 20); ov.fillRect(-10, y - 2, 20, 4); };
+  drawHeart(0); drawShare(44); drawPlus(84);
+  ov.restore();
+}
+// Pengukur suhu cakram / tekanan ban di bawah frame (tidak menutupi pesawat).
+function gauge(title, value, unit, frac, danger, t0, t1, t, foot) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 3, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a;
+  const w = 520, h = 86, x = (W - w) / 2, y = 918;
+  ov.fillStyle = 'rgba(16,20,26,0.92)';
+  ov.beginPath(); ov.roundRect(x, y, w, h, 14); ov.fill();
+  ov.strokeStyle = danger ? '#FF5A3C' : '#3ddc5a'; ov.lineWidth = 2; ov.stroke();
+  ov.textBaseline = 'middle';
+  ov.fillStyle = '#FFF'; ov.font = 'bold 19px ' + FONT; ov.textAlign = 'left';
+  ov.fillText(title, x + 18, y + 21);
+  ov.fillStyle = danger ? '#FF5A3C' : '#3ddc5a'; ov.font = 'bold 30px ' + FONT; ov.textAlign = 'right';
+  ov.fillText(Math.round(value) + unit, x + w - 18, y + 21);
+  const bx = x + 18, bw = w - 36, by = y + 38, bh = 18;
+  ov.fillStyle = 'rgba(255,255,255,0.16)';
+  ov.beginPath(); ov.roundRect(bx, by, bw, bh, 6); ov.fill();
+  ov.fillStyle = danger ? (Math.sin(t * 5.2) > 0 ? '#FF5A3C' : '#F4B63F') : '#3ddc5a';
+  ov.beginPath(); ov.roundRect(bx, by, bw * clamp(frac, 0, 1), bh, 6); ov.fill();
+  ov.font = 'bold 16px ' + FONT; ov.textAlign = 'left';
+  ov.fillStyle = danger ? '#FFC400' : '#3ddc5a';
+  ov.fillText(foot, bx, y + 70);
+  ov.restore();
+}
+
+// ---- Jalur kamera: satu jalur menerus, tanpa hard cut ----
+// [t, camX, camY, camZ, targetX, targetY, targetZ, fov]
+const CAM_KEYS = [
+  [0.0, 3.30, -0.72, -1.30, 1.02, -1.03, 0.12, 50],                    // S1 close roda hero membara + ban kempes
+  [SCENE_WORDS[0].t1, 3.05, -0.80, -1.12, 1.05, -1.04, 0.14, 50],
+  [wordAt(1, 4), 15.5, 2.0, 17.5, 0, -0.25, 0.9, 52],                 // S2 melebar: berlari di landasan
+  [wordAt(1, 13), 18.0, 2.8, 15.0, 0, -0.2, 1.1, 52],                 // kecepatan keputusan
+  [T_BRAKE, 10.5, 0.9, 10.5, 0.5, -0.6, 0.1, 52],                     // S3 mengerem
+  [wordAt(2, 13), 4.8, -0.30, -3.6, 1.0, -0.95, 0.12, 50],             // mendekat roda, ghost mulai
+  [T_S4, 3.20, -0.68, -1.35, 1.10, -1.02, 0.15, 50],                   // S4 cakram menyala
+  [SCENE_WORDS[3].t1, 3.00, -0.74, -1.18, 1.12, -1.03, 0.16, 50],
+  [wordAt(4, 8), 4.5, -0.12, -3.6, 0.95, -0.92, 0.12, 50],              // S5 panas merambat, tekanan naik
+  [SCENE_WORDS[4].t1, 3.35, -0.45, -2.45, 1.0, -0.96, 0.14, 50],
+  [wordAt(5, 9), 2.90, -0.70, -1.10, 1.18, -1.00, 0.18, 50],           // S6 fuse plug
+  [T_DEFLATE, 2.75, -0.76, -0.98, 1.16, -1.02, 0.17, 50],              // ban mengempes
+  [SCENE_WORDS[5].t1, 5.2, 0.0, -4.6, 0.8, -0.85, 0.12, 50],
+  [wordAt(6, 8), 14.5, 2.0, 16.0, 0, -0.25, 1.0, 52],                 // S7 melebar, duduk 5 menit
+  [wordAt(6, 23), 16.5, 2.5, 17.0, 0, -0.2, 1.1, 52],                 // penutup
+  [DUR, 17.2, 2.7, 17.6, 0, -0.2, 1.1, 52],
+];
+function keysAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0].slice(1);
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) {
+      if (b[0] - a[0] < 1e-9) return b.slice(1);
+      const u = smooth((t - a[0]) / (b[0] - a[0]));
+      return a.slice(1).map((v, k) => lerp(v, b[k + 1], u));
+    }
+  }
+  return keys[keys.length - 1].slice(1);
+}
+window.__keysOk = CAM_KEYS.every(k => k.length === 8);
+if (!window.__keysOk) console.error('KEYS BAD: CAM key length mismatch');
+
+// ---- renderFrame ----
+function renderFrame(t) {
+  if (!loaded) return;
+  t = clamp(t, 0, DUR - 0.01);
+  const si = SCENE_WORDS.findIndex((s, i) => t >= s.t0 && t < SCENE_END[i]);
+  const deflate = valAt(DEFLATE_KEYS, t);
+  // Badan pesawat: menunduk saat mengerem, sedikit turun saat ban kempes.
+  const pitch = valAt([[0, 0], [T_S2, 0], [wordAt(1, 13), -0.006], [T_BRAKE + 0.5, 0.013],
+    [T_STOP, 0.004], [T_STOP + 1.2, 0], [DUR, 0]], t);
+  planeGroup.rotation.x = pitch + 0.0012 * Math.sin(t * 7.0) * clamp(speedAt(t) / 14, 0, 1);
+  planeGroup.position.y = -0.030 * deflate;
+  planeGroup.updateMatrixWorld(true);
+  wheelU.uInvPlane.value.copy(planeGroup.matrixWorld).invert();
+  const bl = Math.pow(Math.max(0, Math.sin(t * 2.6)), 6);
+  beacon.material.emissiveIntensity = 0.2 + 3.2 * bl;
+  beacon.scale.setScalar(1 + 1.6 * bl);
+  for (const c of window.__clouds) c.position.x = c.userData.bx + 2.2 * Math.sin(t * 0.045 + c.userData.ph);
+  if (window.__sock) {
+    window.__sock.rotation.y = 0.35 * Math.sin(t * 0.9);
+    window.__sock.rotation.z = Math.PI / 2 - 0.18 - 0.10 * Math.sin(t * 2.3) - clamp(speedAt(t) / 14, 0, 1) * 0.25;
+  }
+  spinFans(t);
+  const throttle = t < T_S2 ? 0.25 : t < T_BRAKE ? 1.0 : t < T_STOP ? 0.3 : 0.18;
+  for (const b of engineFx.blur) { b.rotation.z = -tableAt(FANANG, t) * 0.35; b.material.opacity = 0.22 + throttle * 0.4; }
+  for (const m of engineFx.shimmerMats) { m.uniforms.uT.value = t; m.uniforms.uAmt.value = 0.25 + throttle * 0.95; }
+  updateWheels(t, deflate);
+  updateBrake(t, deflate);
+  updateScroll(t);
+  updateParticles(t, deflate);
+  const [ox, oy, oz, tx, ty, tz, fov] = keysAt(CAM_KEYS, t);
+  camera.position.set(ox, oy, oz);
+  camera.lookAt(tx, ty, tz);
+  camera.fov = fov; camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  // ---- overlay ----
+  ov.clearRect(0, 0, W, H);
+  const s = SCENE_WORDS[si];
+  if (s) headline(HEADLINES[si], s.t0 + 0.15, s.t1, t);
+  const heroW = HERO.clone(); heroW.y -= 0.062 * deflate;
+  const plugW = PLUG_POS.clone(); plugW.y -= 0.062 * deflate;
+  const discTemp = valAt(DISC_TEMP_KEYS, t);
+  const pressure = valAt(PRESSURE_KEYS, t);
+  if (si === 0) {
+    bigCard('BAN KEMPES', 'PENYELAMAT PESAWAT INI', 0.30, SCENE_WORDS[0].t1 - 0.30, t, '#FF5A3C', 92, 500, 112, 56, 20);
+    label(heroW, 'BAN KEMPES', 'sengaja dikempeskan', wordAt(0, 3), SCENE_WORDS[0].t1, t, { x: 356, y: 806 });
+  }
+  if (si === 1) {
+    bigCard('KECEPATAN KEPUTUSAN', 'TITIK TERAKHIR MEMBATALKAN', wordAt(1, 11), SCENE_WORDS[1].t1 - wordAt(1, 11), t, '#F4B63F', 92, 560, 112, 42, 18);
+  }
+  if (si === 2) {
+    bigCard('REM RODA SAJA', 'TANPA DORONGAN BALIK MESIN', wordAt(2, 14), SCENE_WORDS[2].t1 - wordAt(2, 14), t, '#FF5A3C', 92, 540, 112, 46, 18);
+    label(heroW, 'CAKRAM KARBON', 'remnya sengaja aus', wordAt(2, 16), SCENE_WORDS[2].t1, t, { x: 352, y: 800 });
+  }
+  if (si === 3) {
+    bigCard('1.000°C', 'CAKRAM MENYALA ORANYE', wordAt(3, 16), SCENE_WORDS[3].t1 - wordAt(3, 16), t, '#FF7A1A', 92, 500, 112, 60, 20);
+    gauge('SUHU CAKRAM', discTemp, '°C', discTemp / 1400, discTemp > 700, wordAt(3, 8), SCENE_WORDS[3].t1, t, 'ENERGI GERAK JADI PANAS');
+  }
+  if (si === 4) {
+    bigCard('TEKANAN NAIK', 'PANAS MERAMBAT KE PELEK', wordAt(4, 17), wordAt(4, 23) - wordAt(4, 17) + 0.4, t, '#FF5A3C', 92, 520, 112, 50, 18);
+    gauge('TEKANAN BAN', pressure, ' PSI', pressure / 300, pressure > 235, wordAt(4, 9), SCENE_WORDS[4].t1, t,
+      pressure > 235 ? 'MENDEKATI LEDAKAN' : 'PANAS MERAMBAT DARI REM');
+    ctaIcons(wordAt(4, 28), SCENE_WORDS[4].t1, t, 760);
+  }
+  if (si === 5) {
+    bigCard('175–200°C', 'SUMBAT MELELEH', wordAt(5, 10), wordAt(5, 21) - wordAt(5, 10) + 0.6, t, '#F4B63F', 92, 500, 112, 56, 20);
+    label(plugW, 'FUSE PLUG', 'sumbat kecil di pelek', wordAt(5, 7), SCENE_WORDS[5].t1, t, { x: 330, y: 796 });
+    gauge('TEKANAN BAN', pressure, ' PSI', pressure / 300, pressure > 235, wordAt(5, 17), SCENE_WORDS[5].t1, t,
+      pressure > 235 ? 'NITROGEN KELUAR TERKENDALI' : 'BAN KEMPES — LEDAKAN DICEGAH');
+  }
+  if (si === 6) {
+    bigCard('5 MENIT', 'TANPA API TERBUKA', wordAt(6, 5), wordAt(6, 14) - wordAt(6, 5) + 0.4, t, '#4db2ff', 92, 500, 112, 60, 20);
+    closingText('VIDEO APA SELANJUTNYA?', 'Tulis di komentar', wordAt(6, 23), DUR, t);
+  }
+  captions(t);
+}
+window.renderFrame = renderFrame;
+window.__ready = false;
+window.WORDS = WORDS;
+window.SCENE_END = SCENE_END;
+window.DUR = DUR;
+</script>
+<audio id="nar" src="narasi-remmembara.mp3" preload="auto"></audio>
+<canvas id="rec" width="720" height="1280" style="display:none"></canvas>
+<script>
+(function(){
+  var infoScene=document.getElementById('infoScene'),
+      infoSentence=document.getElementById('infoSentence'),
+      infoTime=document.getElementById('infoTime'),
+      stage=document.getElementById('stage'),
+      grid=document.getElementById('sceneGrid'),
+      playAllBtn=document.getElementById('playAllBtn'),
+      btn=document.getElementById('recBtn'),
+      statusEl=document.getElementById('status'), dl=document.getElementById('dlBtn'),
+      audio=document.getElementById('nar'),
+      glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
+      recC=document.getElementById('rec'), rctx=recC.getContext('2d');
+  var DUR=81.5, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
+    var s=parseInt(q.get('scene'),10); if(s>=1&&s<=7) PARAM_SCENE=s-1;
+    var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
+  var SCENE_END=[4.17,14.31,25.7,38.08,52.78,65.96,80.6];
+  var SCENE_START=[0,4.17,14.31,25.7,38.08,52.78,65.96];
+  var SCENES=[
+    {title:'Hook — ban kempes penyelamat', sent:'Yang menyelamatkan pesawat ini adalah ban kempes.'},
+    {title:'Uji paling brutal', sent:'Bayangkan uji sertifikasi brutal. Pesawat bermuatan penuh berlari di landasan sampai kecepatan keputusan, titik terakhir untuk membatalkan lepas landas.'},
+    {title:'Rem roda saja', sent:'Di titik itu pilot mengerem sekuatnya. Remnya sengaja dibuat aus, dan pesawat harus berhenti hanya dengan rem roda, tanpa bantuan dorongan balik mesin.'},
+    {title:'Seribu derajat', sent:'Semua energi gerak pesawat raksasa itu berubah jadi panas di cakram karbon dalam roda. Suhunya melewati seribu derajat Celsius dan cakramnya menyala oranye terang.'},
+    {title:'Bahaya setelah berhenti + CTA', sent:'Tapi bahaya terbesar justru datang setelah pesawat berhenti. Panas dari rem merambat pelan ke pelek, membuat tekanan nitrogen di ban terus naik. Kalau fakta ini bikin kamu takjub, like, share, dan follow dulu ya.'},
+    {title:'Fuse plug meleleh', sent:'Penyelamatnya sumbat kecil di pelek yang disebut fuse plug. Pada seratus tujuh puluh lima sampai dua ratus derajat, sumbat itu meleleh, nitrogen keluar terkendali, ban mengempes perlahan, dan ledakan pun dicegah.'},
+    {title:'Lima menit + penutup', sent:'Setelah itu pesawat harus duduk lima menit tanpa api terbuka sebelum pemadam boleh menyemprot. Jadi ban yang kempes itu bukan kegagalan, melainkan penyelamatnya. Video apa yang mau kamu tonton selanjutnya? Tulis di komentar.'}
+  ];
+  // Kalimat per kalimat dari WORDS (timing Whisper asli) — untuk bar info.
+  // Dibangun LAZY di warmup(): IIFE ini jalan SEBELUM module script, jadi
+  // window.WORDS belum ada saat file ini di-parse.
+  var SENTENCES=[];
+  function buildSentences(){
+    if(SENTENCES.length) return;
+    try{
+      var cur=null;
+      (window.WORDS||[]).forEach(function(w){
+        if(!cur) cur={t0:w.t0,t1:w.t1,text:w.w};
+        else { cur.t1=w.t1; cur.text+=' '+w.w; }
+        if(/[.!?]$/.test(w.w)){ SENTENCES.push(cur); cur=null; }
+      });
+      if(cur) SENTENCES.push(cur);
+    }catch(e){}
+  }
+  function sentenceAt(t){
+    buildSentences();
+    for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
+    return '';
+  }
+  function fmt(t){ var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+  SCENES.forEach(function(sc,i){
+    var b=document.createElement('button');
+    b.className='sceneBtn'; b.id='sceneBtn'+i;
+    b.innerHTML='<b>Adegan '+(i+1)+' · '+sc.title+'</b><span class="tm">'+fmt(SCENE_START[i])+'–'+fmt(SCENE_END[i])+' · '+(SCENE_END[i]-SCENE_START[i]).toFixed(1)+' dtk</span><span class="sent">'+sc.sent+'</span>';
+    b.onclick=function(){ if(recording) return; playScene(i); };
+    grid.appendChild(b);
+  });
+  // Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan — VP9
+  // software di HP hanya sanggup ~14,5 fps), lalu VP8, terakhir VP9.
+  // ?codec=vp8 / ?codec=vp9 memaksa codec tertentu (untuk tes).
+  function pickMime(){
+    var prefs = CODEC==='vp9'
+      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+      : CODEC==='vp8'
+      ? ['video/webm;codecs=vp8,opus','video/webm']
+      : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+         'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+    for(var i=0;i<prefs.length;i++){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+    }
+    return '';
+  }
+  function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
+  var actx=null, mediaDest=null, wakeLock=null, rec=null, chunks=[], recording=false,
+      endWall=0, lastRender=0, lastInfo=0, lastT=0, framesDrawn=0,
+      mode='idle', playEnd=DUR, playStartWall=0, playT0=0, rafRunning=false, lastMime='', lastScene=-1, warmed=false;
+
+  function rendererInfo(){
+    try{
+      var gl=glC.getContext('webgl2')||glC.getContext('webgl');
+      var ext=gl.getExtension('WEBGL_debug_renderer_info');
+      return ext? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    }catch(e){ return 'n/a'; }
+  }
+  var iv=setInterval(function(){
+    if(window.__ready){
+      clearInterval(iv);
+      warmup();
+    }
+  },200);
+
+  // Pemanasan: render 3 frame representatif (awal / interior / rumble) supaya
+  // shader terkompilasi SEBELUM REC ditekan — di HP ~instan, di SwiftShader
+  // beberapa detik. Preview akhir di t=0.
+  async function warmup(){
+    statusEl.textContent='Memuat scene Rem Membara…';
+    for (const wt of [0, 30, 60]) {
+      window.renderFrame(wt);
+      rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+    window.renderFrame(0);
+    rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+    warmed=true;
+    buildSentences();
+    statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
+    btn.disabled=false;
+    if(PARAM_SCENE>=0){ seekPreview(SCENE_START[PARAM_SCENE]); }
+    else if(PARAM_T>=0){ seekPreview(PARAM_T); }
+    else { updateInfo(0); }
+  }
+
+  function updateInfo(t){
+    var si=SCENE_END.findIndex(function(e){return t<e;}); if(si<0) si=6;
+    if(mode!=='idle') lastScene=si;
+    infoScene.textContent='Adegan '+(si+1)+' · '+SCENES[si].title;
+    var s=sentenceAt(t); if(s) infoSentence.textContent='“'+s+'”';
+    infoTime.textContent='t = '+t.toFixed(1)+' / '+DUR+' dtk';
+    for(var i=0;i<7;i++){ var b=document.getElementById('sceneBtn'+i); if(b) b.classList.toggle('active', i===lastScene); }
+  }
+  function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
+
+  // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
+  // Narasi 80,68 dtk: setelah audio habis, t jalan dari jam dinding.
+  // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
+  // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
+  // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
+  // Chrome (tanpa output audio) jam audio bisa lari ~6x lebih cepat dari waktu
+  // nyata — tanpa pengaman ini rekaman berhenti prematur. Di HP asli jam audio
+  // = jam hardware (real-time) sehingga pengaman ini tidak pernah aktif.
+  function wallT(now){ return (now-playStartWall)/1000; }
+  audio.addEventListener('ended', function(){ if(!endWall) endWall=performance.now(); });
+
+  // FASE 1 (tanpa narasi): bila audio gagal dimuat, t didorong jam dinding.
+  var NO_AUDIO=false;
+  audio.addEventListener('error', function(){ NO_AUDIO=true; });
+  setTimeout(function(){ if(audio.readyState===0) NO_AUDIO=true; }, 4000);
+  function audioTime(now){
+    if(NO_AUDIO) return Math.min(playT0 + wallT(now), DUR);
+    if(audio.ended && endWall) return Math.min(audio.duration + (now-endWall)/1000, DUR);
+    return Math.min(audio.currentTime, DUR);
+  }
+  // Seek yang tahan banting: currentTime yang dipasang SEBELUM metadata
+  // termuat diabaikan diam-diam oleh browser — tunggu metadata dulu, lalu
+  // pasang, lalu verifikasi; bila meleset, pasang ulang sekali.
+  async function seekAudio(t0){
+    if(NO_AUDIO) return;
+    if(audio.readyState<1){
+      await new Promise(function(res){
+        var done=false;
+        function fin(){ if(!done){ done=true; res(); } }
+        try{ audio.addEventListener('loadedmetadata', fin, {once:true}); }catch(e){}
+        setTimeout(fin, 3000);
+      });
+    }
+    try{ audio.currentTime=t0; }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 120); });
+    try{ if(Math.abs(audio.currentTime-t0)>0.5) audio.currentTime=t0; }catch(e){}
+  }
+  async function lockWake(){
+    try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='visible' && recording && !wakeLock) lockWake();
+  });
+
+  function stopPlayback(){ mode='idle'; try{ audio.pause(); }catch(e){} }
+  async function playFrom(t0, end, newMode){
+    if(recording) return;
+    stopPlayback();
+    endWall=0;
+    await seekAudio(t0);
+    mode=newMode; playEnd=end; playT0=t0; playStartWall=performance.now();
+    lastRender=0; lastInfo=0;
+    var p=audio.play();
+    if(p && p.catch) p.catch(function(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; mode='idle'; } });
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+    updateInfo(t0);
+    try{ stage.scrollIntoView({block:'start'}); }catch(e){}
+  }
+  function playScene(i){ playFrom(SCENE_START[i], SCENE_END[i], 'scene'); }
+  function playAll(){ playFrom(0, DUR, 'all'); }
+  playAllBtn.onclick=function(){ playAll(); };
+
+  function tick(now){
+    if(mode==='idle' && !recording){ rafRunning=false; return; }
+    var t=Math.min(audioTime(now), playT0 + wallT(now)+0.5);
+    lastT=t;
+    var endT=recording?DUR:playEnd;
+    if(t>=endT){
+      if(recording){ recording=false; mode='idle'; audio.pause(); try{ rec.stop(); }catch(e){} }
+      else { window.renderFrame(Math.min(endT,DUR)); updateInfo(Math.min(endT,DUR)); mode='idle'; audio.pause(); }
+      rafRunning=false; return;
+    }
+    if(now-lastRender>=33){ // render ~30 fps cukup untuk capture 24 fps
+      lastRender=now;
+      window.renderFrame(t);
+      if(recording){ rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0); framesDrawn++; }
+    }
+    if(now-lastInfo>150){
+      lastInfo=now; updateInfo(t);
+      if(recording){ statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(lastMime); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  btn.onclick=async function(){
+    if(recording) return;
+    stopPlayback();
+    btn.disabled=true; btn.style.display='none';
+    dl.style.display='none';
+    statusEl.textContent='Menyiapkan perekam…';
+    try{ await lockWake(); }catch(e){}
+    try{ await document.documentElement.requestFullscreen(); }catch(e){}
+    try{
+      if(!actx){
+        actx=new (window.AudioContext||window.webkitAudioContext)();
+        var src=actx.createMediaElementSource(audio);
+        mediaDest=actx.createMediaStreamDestination();
+        src.connect(mediaDest);
+        src.connect(actx.destination);
+      }
+      await actx.resume();
+    }catch(e){ statusEl.textContent='Audio gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    var vStream=recC.captureStream(24);
+    var stream=new MediaStream(vStream.getVideoTracks().concat(mediaDest.stream.getAudioTracks()));
+    var mime=pickMime();
+    if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
+    chunks=[];
+    try{
+      var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
+    }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    lastMime=mime;
+    window.__recDebug={mime:mime,actxState:function(){return actx?actx.state:'none';},
+      tracks:function(){return stream.getTracks().map(function(t){return t.kind+':'+t.readyState+(t.muted?':muted':'');});},
+      chunks:function(){return chunks.length;}, recState:function(){return rec?rec.state:'none';},
+      audioT:function(){return audio.currentTime;}, sceneT:function(){return lastT;},
+      frames:function(){return framesDrawn;}, warmed:function(){return warmed;}, errors:[],
+      grab: async function(){
+        try{
+          const t = stream.getVideoTracks()[0];
+          const bmp = await new ImageCapture(t).grabFrame();
+          return bmp.width+'x'+bmp.height;
+        }catch(e){ return 'ERR:'+e.message; }
+      }};
+    rec.onerror=function(ev){ window.__recDebug.errors.push(String((ev.error&&ev.error.name)||ev.error||'unknown')); };
+    rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop=function(){
+      console.log('[rekam] onstop chunks='+chunks.length);
+      var isMp4 = mime.indexOf('mp4')>=0;
+      var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
+      var url=URL.createObjectURL(blob);
+      dl.href=url; dl.download='remmembara-rekam-hp.'+(isMp4?'mp4':'webm');
+      dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+      dl.style.display='inline-block';
+      statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
+      infoScene.textContent='Rekaman selesai.';
+      btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
+      document.body.classList.remove('recording');
+      if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+      if(document.fullscreenElement){ try{document.exitFullscreen();}catch(e){} }
+    };
+    document.body.classList.add('recording');
+    audio.currentTime=0; endWall=0;
+    try{ await audio.play(); }catch(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; } }
+    recording=true;
+    mode='rec';
+    playT0=0;
+    playStartWall=performance.now();
+    rec.start(1000);
+    console.log('[rekam] mulai mime='+mime);
+    infoScene.textContent='● MEREKAM — jangan keluar dari halaman ini';
+    infoSentence.textContent='Codec: '+codecLabel(mime);
+    infoTime.textContent='t = 0,0 / '+DUR+' dtk';
+    lastRender=0; lastInfo=0;
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+  };
+
+  window.__sceneDebug={
+    scene:function(){ var si=SCENE_END.findIndex(function(e){return lastT<e;}); return si<0?6:si; },
+    t:function(){ return lastT; },
+    mode:function(){ return mode; },
+    playScene:playScene, playAll:playAll,
+    info:function(){ return infoScene.textContent+' | '+infoSentence.textContent+' | '+infoTime.textContent; },
+    audioT:function(){ return audio.currentTime; },
+    warmed:function(){ return warmed; },
+    sentences:function(){ return SENTENCES.length; }
+  };
+})();
+</script>
+</body></html>
