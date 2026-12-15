@@ -1,0 +1,1057 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Turbin Angin 360 — Penonton Adegan</title>
+<script src="./tools/vendor/addons/libs/meshopt_decoder.js"></script>
+<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js","three/addons/":"./tools/vendor/addons/"}}</script>
+<style>
+/* --- PENONTON ADEGAN (8 Des 2026) --- */
+html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
+#info{padding:12px 14px;background:#141a22;border-bottom:1px solid #2a3340}
+#infoScene{font-size:20px;font-weight:800;color:#ffd60a}
+#infoSentence{font-size:15px;line-height:1.5;margin-top:6px;min-height:44px}
+#infoTime{font-size:14px;color:#9fb0c3;margin-top:4px}
+#stage{position:relative;width:min(100vw,56.25vh);max-width:480px;aspect-ratio:9/16;margin:8px auto;background:#000}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+#panel{max-width:720px;margin:0 auto;padding:10px 12px 28px}
+#sceneGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sceneBtn{text-align:left;background:#1a222d;color:#fff;border:2px solid #2a3340;border-radius:12px;padding:10px 12px;font:14px/1.45 monospace;cursor:pointer}
+.sceneBtn b{display:block;font-size:15px;color:#ffd60a}
+.sceneBtn .tm{color:#9fb0c3;font-size:12px}
+.sceneBtn .sent{display:block;margin-top:4px;font-size:12px;color:#dbe4ee;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sceneBtn.active{border-color:#f26b1d;background:#2a2118}
+#controls{display:flex;gap:10px;margin-top:12px}
+#playAllBtn{flex:1;font-size:18px;font-weight:800;padding:16px 10px;background:#1e8e3e;color:#fff;border:0;border-radius:12px}
+#recBtn{font-size:20px;font-weight:800;padding:16px 22px;background:#d21f1f;color:#fff;border:0;border-radius:12px}
+#recBtn:disabled{opacity:.5}
+#status{font-size:14px;margin-top:12px;min-height:20px}
+#dlBtn{display:inline-block;margin-top:10px;font-size:18px;font-weight:700;padding:14px 26px;background:#1e8e3e;color:#fff;border-radius:12px;text-decoration:none}
+body.recording #info,body.recording #panel{display:none}
+body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
+</style>
+</head><body>
+<div id="info"><div id="infoScene">Turbin Angin 360 — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 54 dtk</div></div>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
+<div id="panel">
+<div id="sceneGrid"></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (54 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="status"></div>
+<a id="dlBtn" style="display:none" download="turbin-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ===== KITA BEDAH — UJUNG BILAH TURBIN ANGIN 360 KM/JAM =====
+// Slot SIANG Rabu 16 Des 2026 pk 12.00 WIB, profil Kiki Rizki.
+// Bahaya/keanehan frame pertama: turbin utuh berputar + angka 360.
+// 118 kata, 8 adegan. Narasi Kore BERSIH tanpa arahan emosi/gaya
+// (satu take, atempo S5/S8 saja, tempo per adegan <=148,5 kata/mnt).
+// FAKTA (draf 15 Des): ujung bilah turbin besar 80-100 m/dtk =
+// 288-360 km/jam; rotor ~150 m, ~12,5 rpm; hujan menghantam tepi
+// depan (leading edge), erosi menurunkan hasil listrik beberapa persen.
+// MODEL: Polyfork Wind Turbine (gratis komersial tanpa atribusi;
+// mesh CC BY 4.0), rotor node terpisah berputar. Model TIDAK diubah
+// geometrinya; efek (jejak ujung, hujan, pitting) adalah elemen
+// lingkungan/overlay, bukan tempelan di mesh.
+// Penjelasan di objeknya: kamera meluncur ke ujung bilah itu sendiri.
+
+const SCENE_TEXT = [
+  'Kincir ini berputar pelan. Ujungnya melaju tiga ratus enam puluh kilometer per jam.',
+  'Dari jauh putarannya memang terlihat santai. Bilahnya hanya berputar belasan kali dalam semenit.',
+  'Tapi jangan tertipu. Satu bilahnya saja panjangnya puluhan meter, setinggi gedung belasan lantai.',
+  'Sekali berputar, ujung bilah itu menempuh lingkaran raksasa ratusan meter kelilingnya.',
+  'Hasilnya, ujungnya melesat secepat mobil Formula Satu di lintasan lurus terpanjang. Kalau fakta ini bikin kamu takjub, like, share, dan follow dulu ya.',
+  'Di kecepatan itu, tetes hujan berubah jadi musuh. Ia menghantam tepi bilah seperti amplas kasar.',
+  'Tahun demi tahun, tepinya terkikis, permukaannya kasar, dan listrik yang dihasilkan ikut menurun.',
+  'Jadi yang terlihat paling pelan, ujungnya justru yang paling kencang. Video apa yang mau kamu tonton selanjutnya?',
+];
+const WORD_TIMES = [[[0.0, 0.3], [0.3, 0.54], [0.54, 1.02], [1.02, 1.32], [2.06, 2.62], [2.62, 2.972], [2.972, 3.207], [3.207, 3.5], [3.5, 3.847], [3.847, 4.28], [4.28, 4.7], [4.7, 4.94], [4.94, 5.22]], [[6.0, 6.4], [6.4, 6.74], [6.9, 7.34], [7.34, 7.62], [7.62, 8.0], [8.0, 8.42], [9.14, 9.36], [9.36, 9.62], [9.62, 10.34], [10.34, 10.76], [10.76, 11.14], [11.14, 11.36], [11.36, 11.8]], [[12.36, 12.62], [12.62, 12.84], [12.84, 13.36], [13.88, 14.2], [14.2, 14.62], [14.62, 14.9], [14.9, 15.7], [15.7, 16.04], [16.04, 16.34], [16.84, 17.36], [17.36, 17.7], [17.7, 18.02], [18.02, 18.44]], [[19.06, 19.34], [19.34, 19.94], [20.3, 20.54], [20.54, 20.82], [20.82, 21.1], [21.1, 21.62], [21.62, 21.88], [21.88, 22.42], [22.42, 22.92], [22.92, 23.28], [23.28, 23.84]], [[24.618, 25.121], [25.52, 25.981], [25.981, 26.442], [26.442, 27.029], [27.029, 27.448], [27.448, 27.784], [27.784, 28.203], [28.203, 28.475], [28.475, 28.832], [28.832, 29.167], [29.167, 29.607], [30.278, 30.488], [30.488, 30.718], [30.718, 30.886], [30.886, 31.179], [31.179, 31.326], [31.326, 31.703], [32.123, 32.269], [32.479, 32.584], [32.584, 32.794], [32.794, 33.003], [33.003, 33.234], [33.234, 33.464]], [[33.997, 34.197], [34.197, 34.597], [34.597, 34.897], [35.197, 35.437], [35.437, 35.717], [35.717, 36.177], [36.177, 36.397], [36.397, 36.797], [37.157, 37.397], [37.397, 37.797], [37.797, 38.117], [38.117, 38.377], [38.377, 38.737], [38.737, 39.077], [39.077, 39.517]], [[40.077, 40.397], [40.397, 40.597], [40.597, 41.057], [41.337, 41.677], [41.677, 42.197], [42.577, 43.017], [43.017, 43.537], [43.957, 43.997], [43.997, 44.437], [44.437, 44.577], [44.577, 45.117], [45.117, 45.517], [45.517, 45.877]], [[46.721, 46.987], [46.987, 47.231], [47.231, 47.608], [47.608, 47.874], [47.874, 48.273], [48.695, 49.183], [49.183, 49.804], [49.804, 49.915], [49.915, 50.137], [50.137, 50.47], [51.068, 51.423], [51.423, 51.645], [51.645, 51.778], [51.778, 51.956], [51.956, 52.155], [52.155, 52.377], [52.377, 52.976]]];
+const SCENE_BOUNDS = [0.0, 5.61, 12.08, 18.75, 24.22, 33.737, 39.797, 46.277, 53.311];
+const WORDS = [], SCENE_WORDS = [];
+SCENE_TEXT.forEach((text, si) => {
+  const ws = text.split(' ');
+  ws.forEach((w, wi) => WORDS.push({ w, t0: WORD_TIMES[si][wi][0], t1: WORD_TIMES[si][wi][1], si, wi, gi: WORDS.length }));
+  SCENE_WORDS.push({ t0: SCENE_BOUNDS[si], t1: SCENE_BOUNDS[si + 1], words: ws });
+});
+const DUR = 53.8;
+const SCENE_END = SCENE_WORDS.map(s => s.t1);
+function wordAt(si, wi) { const f = WORDS.find(w => w.si === si && w.wi === wi); return f ? f.t0 : SCENE_WORDS[si].t0; }
+const CUE_SPLITS = [
+  [[0, 3], [4, 8], [9, 12]],
+  [[0, 5], [6, 12]],
+  [[0, 2], [3, 8], [9, 12]],
+  [[0, 4], [5, 10]],
+  [[0, 5], [6, 10], [11, 16], [17, 22]],
+  [[0, 7], [8, 14]],
+  [[0, 4], [5, 8], [9, 12]],
+  [[0, 4], [5, 9], [10, 16]],
+];
+const CUES = [];
+SCENE_WORDS.forEach((s, si) => {
+  CUE_SPLITS[si].forEach(([a, b]) => {
+    const ws = WORDS.filter(w => w.si === si && w.wi >= a && w.wi <= b);
+    CUES.push({ si, a, b, text: ws.map(w => w.w).join(' '), t0: ws[0].t0, t1: ws[ws.length - 1].t1 });
+  });
+});
+function cueAt(t) {
+  if (t < CUES[0].t0) return CUES[0];
+  if (t >= SCENE_WORDS[7].t1) return CUES[CUES.length - 1];
+  for (let i = 0; i < CUES.length; i++) {
+    const c = CUES[i], next = CUES[i + 1];
+    const end = next ? next.t0 : SCENE_WORDS[c.si].t1;
+    if (t >= c.t0 && t < end) return c;
+  }
+  return null;
+}
+window.CUES = CUES; window.cueAt = cueAt;
+function captionStateAt(t) {
+  const c = cueAt(t); if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  let current = cueWords[0];
+  for (const w of cueWords) { if (t >= w.t0) current = w; else break; }
+  return { cue: c, cueWords, current, yellowWords: [current] };
+}
+window.captionStateAt = function (t) {
+  const s = captionStateAt(t); if (!s) return null;
+  return { cueText: s.cue.text, currentWord: s.current.w, currentGi: s.current.gi,
+    yellowWords: s.yellowWords.map(w => w.w), yellowCount: s.yellowWords.length };
+};
+const ov = document.getElementById('ov').getContext('2d');
+const FONT = '"IBM Plex Mono", monospace';
+window.cueRenderInfo = function (t) {
+  const c = cueAt(t); if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  ov.save(); ov.font = 'bold 26px ' + FONT;
+  const maxW = 720 - 96;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  const out = { text: c.text, t0: c.t0, t1: c.t1, lines: lines.map(l => l.map(x => x.w).join(' ')), widths: lines.map(l => ov.measureText(l.map(x => x.w).join(' ')).width) };
+  ov.restore(); return out;
+};
+const HEADLINES = ['BERPUTAR PELAN?', 'BELASAN KALI SEMENIT', 'PULUHAN METER',
+  'LINGKARAN RAKSASA', 'SECEPAT FORMULA SATU', 'HUJAN JADI MUSUH',
+  'TEPINYA TERKIKIS', 'PELAN DI MATA'];
+
+// ---- util ----
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function lerp(a, b, u) { return a + (b - a) * u; }
+function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+function smoothstep(a, b, x) { return smooth((x - a) / (b - a)); }
+function valAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) return lerp(a[1], b[1], smooth((t - a[0]) / Math.max(1e-9, b[0] - a[0])));
+  }
+  return keys[keys.length - 1][1];
+}
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+// ---- renderer / scene ----
+const W = 720, H = 1280;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false); // JANGAN inline style — cacat label 9 Des
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ec7ee);
+scene.fog = new THREE.Fog(0xdcebf5, 90, 320);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+const camera = new THREE.PerspectiveCamera(54, W / H, 0.05, 700);
+let skyMat;
+{ // langit gradasi siang
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#2b78c2'); gr.addColorStop(0.5, '#7db9ea'); gr.addColorStop(0.8, '#e3f0f8'); gr.addColorStop(1, '#f5efdc');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  skyMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(420, 24, 16), skyMat));
+}
+const hemi = new THREE.HemisphereLight(0xfff6e0, 0x5d7263, 0.9);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xFFF3D6, 2.9);
+sun.position.set(60, 90, 70);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
+sun.shadow.camera.top = 70; sun.shadow.camera.bottom = -10;
+sun.shadow.camera.far = 260;
+scene.add(sun); scene.add(sun.target);
+
+const MAT = {
+  grass: new THREE.MeshStandardMaterial({ color: 0x5d9c4a, roughness: 1, flatShading: true }),
+  field1: new THREE.MeshStandardMaterial({ color: 0x7fb84f, roughness: 1 }),
+  field2: new THREE.MeshStandardMaterial({ color: 0xd9c25e, roughness: 1 }),
+  field3: new THREE.MeshStandardMaterial({ color: 0x4c8a44, roughness: 1 }),
+  field4: new THREE.MeshStandardMaterial({ color: 0x9cc46a, roughness: 1 }),
+  road: new THREE.MeshStandardMaterial({ color: 0x9a958c, roughness: 1 }),
+  pine: new THREE.MeshStandardMaterial({ color: 0x2e5d3a, roughness: 1, flatShading: true }),
+  pine2: new THREE.MeshStandardMaterial({ color: 0x3c7347, roughness: 1, flatShading: true }),
+  trunk: new THREE.MeshStandardMaterial({ color: 0x5a4230, roughness: 1 }),
+  cloud: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, transparent: true, opacity: 0.92 }),
+  concrete: new THREE.MeshStandardMaterial({ color: 0xb5aa9c, roughness: 0.95 }),
+};
+
+// ---- lanskap: bukit, petak ladang, jalan, pohon ----
+{
+  const geo = new THREE.CircleGeometry(300, 64, 0, Math.PI * 2);
+  const ground = new THREE.Mesh(geo, MAT.grass);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+  scene.add(ground);
+  const R = rng(777);
+  const fields = [MAT.field1, MAT.field2, MAT.field3, MAT.field4];
+  for (let i = 0; i < 26; i++) {
+    const w = 40 + R() * 80, d = 30 + R() * 60;
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), fields[i % 4]);
+    const ang = R() * Math.PI * 2, rad = 55 + R() * 190;
+    f.position.set(Math.cos(ang) * rad, 0.03 + i * 0.004, Math.sin(ang) * rad - 40);
+    f.rotation.x = -Math.PI / 2; f.rotation.z = R() * 0.9;
+    f.receiveShadow = true; scene.add(f);
+  }
+  // bukit jauh
+  for (const [x, z, r, h] of [[-150, -190, 130, 26], [140, -210, 160, 32], [0, -260, 200, 22], [-220, -80, 110, 18], [230, -60, 120, 20]]) {
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(r, h, 24), MAT.field3);
+    hill.position.set(x, h / 2 - 2, z); scene.add(hill);
+  }
+  // jalan servis ke turbin
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 150), MAT.road);
+  road.rotation.x = -Math.PI / 2; road.rotation.z = 0.5;
+  road.position.set(18, 0.06, 42); road.receiveShadow = true; scene.add(road);
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(7, 24), MAT.concrete);
+  pad.rotation.x = -Math.PI / 2; pad.position.y = 0.05; pad.receiveShadow = true; scene.add(pad);
+  // pohon pinus tersebar
+  const treeGeo = new THREE.ConeGeometry(1.6, 5.5, 7);
+  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.3, 1.6, 6);
+  for (let i = 0; i < 90; i++) {
+    const ang = R() * Math.PI * 2, rad = 26 + R() * 170;
+    const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad * 0.8 - 25;
+    if (Math.abs(x) < 14 && z > -14) continue;
+    const s = 0.8 + R() * 1.5;
+    const tr = new THREE.Mesh(trunkGeo, MAT.trunk);
+    tr.position.set(x, 0.8 * s, z); tr.scale.setScalar(s); scene.add(tr);
+    const cr = new THREE.Mesh(treeGeo, R() > 0.5 ? MAT.pine : MAT.pine2);
+    cr.position.set(x, (1.6 + 2.6) * s, z); cr.scale.setScalar(s);
+    cr.castShadow = true; scene.add(cr);
+  }
+}
+// awan melayang
+const clouds = [];
+{
+  const R = rng(31337);
+  for (let i = 0; i < 9; i++) {
+    const grp = new THREE.Group();
+    const n = 3 + Math.floor(R() * 3);
+    for (let j = 0; j < n; j++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(4 + R() * 5, 10, 8), MAT.cloud);
+      s.position.set(j * 6 - n * 3 + R() * 3, R() * 2, R() * 4);
+      s.scale.y = 0.45; grp.add(s);
+    }
+    grp.position.set(-160 + R() * 320, 78 + R() * 36, -120 - R() * 90);
+    grp.userData = { bx: grp.position.x, sp: 0.7 + R() * 0.9 };
+    clouds.push(grp); scene.add(grp);
+  }
+}
+// burung
+const birds = [];
+{
+  const birdMat = new THREE.MeshBasicMaterial({ color: 0x22303c, side: THREE.DoubleSide });
+  for (let i = 0; i < 5; i++) {
+    const b = new THREE.Group();
+    const wgeo = new THREE.PlaneGeometry(1.7, 0.42);
+    const w1 = new THREE.Mesh(wgeo, birdMat); w1.position.x = -0.85;
+    const w2 = new THREE.Mesh(wgeo, birdMat); w2.position.x = 0.85;
+    const p1 = new THREE.Group(); p1.add(w1);
+    const p2 = new THREE.Group(); p2.add(w2);
+    b.add(p1); b.add(p2);
+    b.userData = { p1, p2, off: i * 0.13, ph: i * 1.7 };
+    birds.push(b); scene.add(b);
+  }
+}
+
+// ---- gedung pembanding skala (S3) ----
+let building;
+{
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#8d99a6'; g.fillRect(0, 0, 128, 256);
+  for (let y = 0; y < 15; y++) for (let x = 0; x < 6; x++) {
+    g.fillStyle = (x * 7 + y * 3) % 4 === 0 ? '#ffe9a8' : '#2c4256';
+    g.fillRect(8 + x * 20, 8 + y * 16, 13, 10);
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const side = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+  const top = new THREE.MeshStandardMaterial({ color: 0x6b7683, roughness: 1 });
+  building = new THREE.Mesh(new THREE.BoxGeometry(15, 46, 15), [side, side, top, top, side, side]);
+  building.position.set(-25, 23, -30);
+  building.castShadow = true; building.receiveShadow = true;
+  building.visible = false;
+  scene.add(building);
+}
+
+// ---- turbin utama + turbin jauh (model Polyfork) ----
+const HUB = new THREE.Vector3(0, 43.5, 2.74);
+const TIP_R = 17.5;
+let rotor = null;
+const farRotors = [];
+let tipGlow, tipTrail, pitPoints, splash, rainLines, speedLines;
+const loader = new GLTFLoader();
+loader.load('./models/turbin-polyfork.glb', (gltf) => {
+  const main = gltf.scene;
+  main.traverse((o) => {
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    if (o.name === 'rotor') rotor = o;
+  });
+  scene.add(main);
+  // turbin jauh di ladang (kloning model yang sama)
+  const spots = [[-78, -105, 0.95, 0.4], [88, -125, 1.05, -0.3], [-135, -55, 0.85, 0.9], [150, -70, 0.9, -0.7], [40, -185, 1.1, 0.15]];
+  for (const [x, z, s, ry] of spots) {
+    const c = gltf.scene.clone(true);
+    c.position.set(x, 0, z); c.scale.setScalar(s); c.rotation.y = ry;
+    c.traverse((o) => { if (o.name === 'rotor') farRotors.push({ node: o, sp: 0.75 + Math.random() * 0.3, ph: Math.random() * 6 }); });
+    scene.add(c);
+  }
+  buildTipFx();
+  window.__modelReady = true;
+}, undefined, (err) => { console.error('GLB gagal', err); window.__modelError = String(err); });
+
+function buildTipFx() {
+  // jejak lingkaran ujung bilah
+  const pts = [];
+  for (let i = 0; i <= 128; i++) {
+    const a = (i / 128) * Math.PI * 2;
+    pts.push(new THREE.Vector3(HUB.x + Math.sin(a) * TIP_R, HUB.y + Math.cos(a) * TIP_R, HUB.z + 0.4));
+  }
+  const tg = new THREE.BufferGeometry().setFromPoints(pts);
+  tipTrail = new THREE.Line(tg, new THREE.LineDashedMaterial({ color: 0xffc400, dashSize: 2.2, gapSize: 1.4, transparent: true, opacity: 0 }));
+  tipTrail.computeLineDistances();
+  scene.add(tipTrail);
+  // cahaya di ujung bilah yang dilacak
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,220,120,1)'); gr.addColorStop(0.4, 'rgba(255,180,0,0.55)'); gr.addColorStop(1, 'rgba(255,160,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tipGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false }));
+  tipGlow.scale.setScalar(7);
+  scene.add(tipGlow);
+  // garis kecepatan tangent di belakang ujung (S5)
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9 * 2 * 3), 3));
+  speedLines = new THREE.LineSegments(sg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
+  scene.add(speedLines);
+  // pitting erosi di tepi depan bilah yang dilacak (titik di ruang rotor)
+  const R = rng(999);
+  const pit = [];
+  for (let i = 0; i < 260; i++) {
+    const y = 7.5 + R() * 9.8;
+    const halfW = lerp(0.42, 0.03, y / TIP_R);
+    pit.push(halfW * (0.25 + R() * 0.75), y, 0.3 + R() * 0.18);
+  }
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pit), 3));
+  const pc = document.createElement('canvas'); pc.width = pc.height = 32;
+  const pctx = pc.getContext('2d');
+  const pgr = pctx.createRadialGradient(16, 16, 2, 16, 16, 15);
+  pgr.addColorStop(0, 'rgba(255,255,255,1)'); pgr.addColorStop(1, 'rgba(255,255,255,0)');
+  pctx.fillStyle = pgr; pctx.fillRect(0, 0, 32, 32);
+  pitPoints = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0x5a4028, size: 0.15, map: new THREE.CanvasTexture(pc), sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false }));
+  rotor.add(pitPoints);
+  // percikan hujan di ujung bilah
+  const sp = new Float32Array(140 * 3);
+  const sg2 = new THREE.BufferGeometry();
+  sg2.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  splash = new THREE.Points(sg2, new THREE.PointsMaterial({ color: 0xbfe3ff, size: 0.2, sizeAttenuation: true, transparent: true, opacity: 0 }));
+  splash.userData.seeds = Array.from({ length: 140 }, () => ({ ph: R(), a: R() * Math.PI * 2, sp: 0.6 + R() }));
+  scene.add(splash);
+}
+// hujan: garis-garis miring jatuh
+{
+  const N = 420;
+  const pos = new Float32Array(N * 2 * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  rainLines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xaed6f5, transparent: true, opacity: 0 }));
+  const R = rng(4242);
+  rainLines.userData.seeds = Array.from({ length: N }, () => ({ x: (R() - 0.5) * 130, y: R() * 75, z: (R() - 0.5) * 90 + 5, sp: 0.85 + R() * 0.4 }));
+  scene.add(rainLines);
+}
+
+// ---- profil kecepatan rotor (rad/dtk): pelan di mata, slow-mo saat hujan ----
+function rotorSpeed(t) {
+  return valAt([
+    [0, 1.25], [SCENE_WORDS[4].t0, 1.25], [wordAt(4, 2), 0.62],
+    [SCENE_WORDS[5].t0, 0.62], [wordAt(5, 8), 0.2], [SCENE_WORDS[7].t0, 0.2],
+    [wordAt(7, 5), 1.25], [DUR, 1.25],
+  ], t);
+}
+const ANGLE_TABLE = [];
+{
+  let a = 0.5; // sudut awal: satu bilah miring, ujung terlihat frame pertama
+  for (let t = 0; t <= DUR + 0.1; t += 0.05) { ANGLE_TABLE.push([t, a]); a += rotorSpeed(t) * 0.05; }
+}
+function rotorAngle(t) { return valAt(ANGLE_TABLE, t); }
+function tipPos(t) {
+  const a = rotorAngle(t);
+  return new THREE.Vector3(HUB.x + Math.sin(a) * TIP_R, HUB.y + Math.cos(a) * TIP_R, HUB.z);
+}
+window.__tipPosAt = (t) => { const p = tipPos(t); return [p.x, p.y, p.z]; };
+
+// ---- overlay ----
+function project(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * W, y: (-p.y * 0.5 + 0.5) * H, behind: p.z > 1 };
+}
+function headline(text, t0, t1, t) {
+  if (!text || t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 22px ' + FONT;
+  ov.fillStyle = 'rgba(16,20,26,0.85)'; ov.fillRect(24, 26, 36 + ov.measureText(text).width, 40);
+  ov.fillStyle = '#F4B63F'; ov.fillRect(24, 26, 5, 40);
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.fillText(text, 44, 47);
+  ov.restore();
+}
+function bigCard(main, sub, t0, dur, t, color = '#F4B63F', y = 92, w = 520, h = 112, fontMain = 56, fontSub = 19, x = null) {
+  if (t < t0 || t > t0 + dur) return;
+  const a = Math.min(1, (t - t0) * 3, (t0 + dur - t) * 1.2);
+  ov.save(); ov.globalAlpha = a;
+  ov.textAlign = 'center'; ov.textBaseline = 'middle';
+  ov.fillStyle = 'rgba(16,20,26,0.95)';
+  const cx = x === null ? (W - w) / 2 : x;
+  ov.beginPath(); ov.roundRect(cx, y, w, h, 18); ov.fill();
+  ov.strokeStyle = color; ov.lineWidth = 3; ov.stroke();
+  let fm = fontMain;
+  ov.font = 'bold ' + fm + 'px ' + FONT;
+  while (fm > 28 && ov.measureText(main).width > w - 40) { fm -= 4; ov.font = 'bold ' + fm + 'px ' + FONT; }
+  ov.fillStyle = color;
+  ov.fillText(main, cx + w / 2, y + h * 0.42);
+  if (sub) {
+    let fs = fontSub;
+    ov.font = 'bold ' + fs + 'px ' + FONT;
+    while (fs > 14 && ov.measureText(sub).width > w - 40) { fs -= 2; ov.font = 'bold ' + fs + 'px ' + FONT; }
+    ov.fillStyle = '#FFF';
+    ov.fillText(sub, cx + w / 2, y + h * 0.8);
+  }
+  ov.restore();
+}
+function label(anchorV, text, sub, t0, t1, t, pin) {
+  if (t < t0 || t > t1 || !anchorV) return;
+  const p = project(anchorV); if (p.behind) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 19px ' + FONT;
+  let tw = ov.measureText(text).width + 24;
+  if (sub) { ov.font = '15px ' + FONT; tw = Math.max(tw, ov.measureText(sub).width + 24); ov.font = 'bold 19px ' + FONT; }
+  const boxH = sub ? 60 : 38;
+  const bx = clamp(pin.x, 8, W - tw - 8);
+  const by = clamp(pin.y, 225, 965);
+  const ex = clamp(p.x, 8, W - 8), ey = Math.min(p.y, 1010);
+  const sx = clamp(bx + tw / 2, 8, W - 8), sy = by + boxH / 2;
+  ov.lineCap = 'round';
+  for (const [col, w] of [['rgba(16,20,26,0.9)', 5], ['rgba(255,255,255,0.9)', 2]]) {
+    ov.strokeStyle = col; ov.lineWidth = w;
+    ov.beginPath(); ov.moveTo(sx, sy); ov.lineTo(ex, ey); ov.stroke();
+  }
+  const pulse = 7 + 2.2 * Math.sin(t * 5.0);
+  ov.fillStyle = '#FFC400';
+  ov.beginPath(); ov.arc(p.x, p.y, pulse, 0, Math.PI * 2); ov.fill();
+  ov.strokeStyle = 'rgba(255,255,255,0.9)'; ov.lineWidth = 2; ov.stroke();
+  ov.fillStyle = 'rgba(16,20,26,0.9)';
+  ov.beginPath(); ov.roundRect(bx, by, tw, boxH, 8); ov.fill();
+  ov.strokeStyle = 'rgba(244,182,63,0.9)'; ov.lineWidth = 1.5; ov.stroke();
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.font = 'bold 19px ' + FONT;
+  ov.fillText(text, bx + 12, by + 20);
+  if (sub) { ov.fillStyle = '#FFC400'; ov.font = '15px ' + FONT; ov.fillText(sub, bx + 12, by + 46); }
+  ov.restore();
+}
+function captions(t) {
+  const state = captionStateAt(t); if (!state) return;
+  const cur = state.current, cueWords = state.cueWords;
+  ov.save();
+  ov.textAlign = 'left'; ov.textBaseline = 'alphabetic';
+  const baseY = H - 190, textX = 48, maxW = W - 2 * textX;
+  ov.font = 'bold 26px ' + FONT;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  ov.fillStyle = 'rgba(0,0,0,0.55)';
+  ov.beginPath(); ov.roundRect(20, baseY - 42, W - 40, lines.length * 40 + 26, 12); ov.fill();
+  lines.forEach((l, li) => {
+    let x = textX;
+    l.forEach((w) => {
+      ov.fillStyle = w.gi === cur.gi ? '#FFC400' : '#FFFFFF';
+      ov.fillText(w.w, x, baseY + li * 40);
+      x += ov.measureText(w.w + ' ').width;
+    });
+  });
+  ov.restore();
+}
+function ctaIcons(t0, t1, t, cy = 740) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 2, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a * 0.92; ov.translate(W - 64, cy);
+  ov.fillStyle = 'rgba(16,20,26,0.75)';
+  ov.beginPath(); ov.roundRect(-26, -26, 52, 132, 14); ov.fill();
+  ov.fillStyle = '#FF5A5A'; ov.beginPath();
+  ov.moveTo(0, 8); ov.bezierCurveTo(-14, -4, -6, -16, 0, -6);
+  ov.bezierCurveTo(6, -16, 14, -4, 0, 8); ov.fill();
+  ov.strokeStyle = '#FFF'; ov.lineWidth = 3; ov.beginPath();
+  ov.arc(-4, 44, 4, 0, Math.PI * 2); ov.arc(8, 34, 4, 0, Math.PI * 2); ov.arc(8, 54, 4, 0, Math.PI * 2);
+  ov.moveTo(0, 42); ov.lineTo(5, 36); ov.moveTo(0, 46); ov.lineTo(5, 52); ov.stroke();
+  ov.fillStyle = '#FFF'; ov.fillRect(-2, 74, 4, 20); ov.fillRect(-10, 82, 20, 4);
+  ov.restore();
+}
+// speedometer ujung bilah (S5)
+function speedGauge(t0, t1, t) {
+  if (t < t0 || t > t1) return;
+  const u = smoothstep(t0, t0 + 1.9, t);
+  const val = Math.round(360 * u);
+  const a = Math.min(1, (t - t0) * 3, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a;
+  const cx = 150, cy = 880, r = 104;
+  ov.fillStyle = 'rgba(16,20,26,0.93)';
+  ov.beginPath(); ov.roundRect(cx - r - 18, cy - r - 34, (r + 18) * 2, r + 128, 16); ov.fill();
+  ov.strokeStyle = '#F4B63F'; ov.lineWidth = 2; ov.stroke();
+  ov.lineCap = 'round';
+  ov.strokeStyle = 'rgba(255,255,255,0.25)'; ov.lineWidth = 13;
+  ov.beginPath(); ov.arc(cx, cy, r - 16, Math.PI * 0.85, Math.PI * 2.15); ov.stroke();
+  ov.strokeStyle = val > 300 ? '#FF5A3C' : '#FFC400';
+  ov.beginPath(); ov.arc(cx, cy, r - 16, Math.PI * 0.85, Math.PI * (0.85 + 1.3 * u)); ov.stroke();
+  const na = Math.PI * (0.85 + 1.3 * u);
+  ov.strokeStyle = '#FFF'; ov.lineWidth = 5;
+  ov.beginPath(); ov.moveTo(cx, cy); ov.lineTo(cx + Math.cos(na) * (r - 34), cy + Math.sin(na) * (r - 34)); ov.stroke();
+  ov.fillStyle = '#FFF'; ov.beginPath(); ov.arc(cx, cy, 9, 0, Math.PI * 2); ov.fill();
+  ov.textAlign = 'center'; ov.textBaseline = 'middle';
+  ov.fillStyle = '#FFC400'; ov.font = 'bold 52px ' + FONT;
+  ov.fillText(String(val), cx, cy + 52);
+  ov.fillStyle = '#FFF'; ov.font = 'bold 18px ' + FONT;
+  ov.fillText('KM/JAM DI UJUNG', cx, cy - r - 8);
+  ov.restore();
+}
+// bar listrik menurun (S7)
+function powerBar(t0, t1, t) {
+  if (t < t0 || t > t1) return;
+  const u = smoothstep(t0, t1 - 0.4, t);
+  const pct = Math.round(100 - 8 * u);
+  const a = Math.min(1, (t - t0) * 3, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a;
+  const x = 60, y = 872, w = 430, h = 104;
+  ov.fillStyle = 'rgba(16,20,26,0.93)';
+  ov.beginPath(); ov.roundRect(x, y, w, h, 14); ov.fill();
+  ov.strokeStyle = '#F4B63F'; ov.lineWidth = 2; ov.stroke();
+  ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.fillStyle = '#FFF'; ov.font = 'bold 19px ' + FONT;
+  ov.fillText('LISTRIK DIHASILKAN', x + 20, y + 28);
+  ov.fillStyle = 'rgba(255,255,255,0.2)';
+  ov.beginPath(); ov.roundRect(x + 20, y + 52, w - 130, 26, 8); ov.fill();
+  ov.fillStyle = pct < 95 ? '#FF5A3C' : '#7ee787';
+  ov.beginPath(); ov.roundRect(x + 20, y + 52, (w - 130) * pct / 100, 26, 8); ov.fill();
+  ov.fillStyle = '#FFC400'; ov.font = 'bold 40px ' + FONT; ov.textAlign = 'right';
+  ov.fillText(pct + '%', x + w - 18, y + 66);
+  ov.restore();
+}
+
+// kamera satu jalur: [t, px,py,pz, tx,ty,tz, fov]
+const CAM_KEYS = [
+  [0, 24, 34, 66, -7, 31, 0, 55],
+  [SCENE_WORDS[0].t1, 20, 32, 60, -5, 31, 0, 55],
+  [wordAt(1, 6), -34, 40, 84, 0, 30, 0, 55],
+  [SCENE_WORDS[1].t1, -40, 42, 88, 0, 30, 0, 55],
+  [wordAt(2, 3), 30, 16, 58, 6, 34, 0, 54],
+  [SCENE_WORDS[2].t1, 34, 13, 54, 8, 36, 0, 54],
+  [wordAt(3, 5), 14, 46, 66, 0, 43, 0, 54],
+  [SCENE_WORDS[3].t1, 10, 47, 60, 0, 43, 0, 54],
+  [SCENE_WORDS[4].t0 + 1.2, 16, 50, 34, 0, 46, 0, 52],
+  [SCENE_WORDS[7].t0, -20, 44, 58, 0, 38, 0, 54],
+  [wordAt(7, 10), 22, 36, 72, 0, 31, 0, 55],
+  [DUR, 26, 38, 76, 0, 31, 0, 55],
+];
+function keysAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0].slice(1);
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) {
+      const u = smooth((t - a[0]) / Math.max(1e-9, b[0] - a[0]));
+      return a.slice(1).map((v, k) => lerp(v, b[k + 1], u));
+    }
+  }
+  return keys[keys.length - 1].slice(1);
+}
+window.__keysOk = CAM_KEYS.every(k => k.length === 8);
+
+function renderFrame(t) {
+  t = clamp(t, 0, DUR - 0.01);
+  const si = SCENE_WORDS.findIndex((s, i) => t >= s.t0 && t < SCENE_END[i]);
+  const ang = rotorAngle(t);
+  if (rotor) rotor.rotation.z = -ang;
+  for (const fr of farRotors) fr.node.rotation.z = -(fr.ph + t * fr.sp);
+  const tip = tipPos(t);
+  // bobot hujan & gelap langit
+  const rainW = smoothstep(wordAt(5, 3), wordAt(5, 8), t) * (1 - smoothstep(SCENE_WORDS[7].t0, wordAt(7, 5), t));
+  sun.intensity = lerp(2.9, 1.15, rainW);
+  hemi.intensity = lerp(0.9, 0.55, rainW);
+  skyMat.color.setScalar(lerp(1, 0.52, rainW));
+  scene.fog.color.setHex(0xdcebf5).lerp(new THREE.Color(0x8fa3b5), rainW);
+  // awan + burung
+  for (const c of clouds) c.position.x = c.userData.bx + ((t * c.userData.sp) % 60);
+  birds.forEach((b, i) => {
+    const bt = (t * 0.016 + b.userData.off) % 1;
+    b.position.set(-90 + bt * 180, 66 + i * 2.2 + Math.sin(t * 0.7 + i) * 1.2, -55 - i * 4);
+    const flap = Math.sin(t * 9 + b.userData.ph) * 0.6;
+    b.userData.p1.rotation.z = flap; b.userData.p2.rotation.z = -flap;
+  });
+  // gedung pembanding naik di S3, turun sesudahnya
+  const bW = smoothstep(wordAt(2, 9), wordAt(2, 11), t) * (1 - smoothstep(SCENE_WORDS[3].t0 + 0.4, wordAt(3, 3), t));
+  building.visible = bW > 0.01;
+  building.scale.y = Math.max(0.01, bW);
+  building.position.y = 23 * building.scale.y;
+  // jejak lingkaran + cahaya ujung
+  const trailW = Math.max(
+    smoothstep(wordAt(0, 4), wordAt(0, 6), t) * (1 - smoothstep(SCENE_WORDS[1].t0, wordAt(1, 3), t)),
+    smoothstep(wordAt(3, 0), wordAt(3, 4), t) * (1 - smoothstep(SCENE_WORDS[4].t0, wordAt(4, 3), t)),
+    smoothstep(wordAt(7, 5), wordAt(7, 7), t) * 0.85);
+  if (tipTrail) tipTrail.material.opacity = trailW * 0.95;
+  if (tipGlow) {
+    tipGlow.position.copy(tip);
+    tipGlow.material.opacity = Math.max(trailW, smoothstep(wordAt(4, 1), wordAt(4, 3), t) * (1 - smoothstep(SCENE_WORDS[5].t0, wordAt(5, 4), t))) * 0.95;
+    tipGlow.scale.setScalar((si >= 4 && si <= 6 ? 3.2 : 6) + Math.sin(t * 6) * 0.5);
+  }
+  // garis kecepatan di belakang ujung (S5)
+  if (speedLines) {
+    const w = smoothstep(wordAt(4, 1), wordAt(4, 3), t) * (1 - smoothstep(wordAt(4, 10), SCENE_WORDS[4].t1, t));
+    speedLines.material.opacity = w * 0.85;
+    const pos = speedLines.geometry.attributes.position;
+    const tangent = new THREE.Vector3(Math.cos(ang), -Math.sin(ang), 0); // arah gerak ujung
+    for (let i = 0; i < 9; i++) {
+      const rr = TIP_R - i * 0.85;
+      const base = new THREE.Vector3(HUB.x + Math.sin(ang) * rr, HUB.y + Math.cos(ang) * rr, HUB.z + 0.5);
+      const len = 3.5 + ((i * 37) % 5) + Math.sin(t * 14 + i * 2.1) * 1.1;
+      pos.setXYZ(i * 2, base.x, base.y, base.z);
+      pos.setXYZ(i * 2 + 1, base.x - tangent.x * len, base.y - tangent.y * len, base.z);
+    }
+    pos.needsUpdate = true;
+  }
+  // hujan jatuh miring
+  {
+    const pos = rainLines.geometry.attributes.position;
+    rainLines.material.opacity = rainW * 0.55;
+    rainLines.visible = rainW > 0.02;
+    if (rainLines.visible) {
+      rainLines.userData.seeds.forEach((sd, i) => {
+        const y = 75 - ((sd.y + t * 34 * sd.sp) % 75);
+        pos.setXYZ(i * 2, sd.x, y, sd.z);
+        pos.setXYZ(i * 2 + 1, sd.x - 0.55, y + 1.7, sd.z);
+      });
+      pos.needsUpdate = true;
+    }
+  }
+  // percikan di ujung bilah + pitting erosi
+  if (splash) {
+    splash.material.opacity = rainW * 0.95;
+    const pos = splash.geometry.attributes.position;
+    splash.userData.seeds.forEach((sd, i) => {
+      const age = ((t * 1.9 * sd.sp + sd.ph) % 1) * 0.45;
+      pos.setXYZ(i,
+        tip.x + Math.cos(sd.a) * age * 7,
+        tip.y + Math.sin(sd.a) * age * 5 - age * age * 9,
+        tip.z + 0.6 + age * 3);
+    });
+    pos.needsUpdate = true;
+  }
+  if (pitPoints) {
+    const pitW = smoothstep(wordAt(6, 3), wordAt(6, 6), t);
+    pitPoints.material.opacity = pitW * 0.95;
+    pitPoints.geometry.setDrawRange(0, Math.floor(260 * pitW));
+  }
+  // kamera: jalur kunci + pelacakan ujung bilah S5-S7
+  const [px, py, pz, tx, ty, tz, fov] = keysAt(CAM_KEYS, t);
+  const camPos = new THREE.Vector3(px, py, pz);
+  const camTgt = new THREE.Vector3(tx, ty, tz);
+  const trackW = smoothstep(SCENE_WORDS[4].t0 + 0.2, SCENE_WORDS[4].t0 + 1.6, t) *
+    (1 - smoothstep(SCENE_WORDS[7].t0 - 0.6, SCENE_WORDS[7].t0 + 0.9, t));
+  if (trackW > 0.001) {
+    const off = new THREE.Vector3(
+      valAt([[SCENE_WORDS[4].t0, 3.2], [SCENE_WORDS[5].t0, 2.6], [SCENE_WORDS[6].t0, 2.2], [SCENE_WORDS[7].t0, 4.0]], t),
+      valAt([[SCENE_WORDS[4].t0, -0.6], [SCENE_WORDS[5].t0, -0.4], [SCENE_WORDS[6].t0, -0.2], [SCENE_WORDS[7].t0, 0.5]], t),
+      valAt([[SCENE_WORDS[4].t0, 16], [SCENE_WORDS[5].t0, 12], [SCENE_WORDS[6].t0, 9.5], [SCENE_WORDS[7].t0, 14]], t));
+    const tPos = tip.clone().add(off);
+    const tTgt = tip.clone().lerp(HUB, 0.16);
+    camPos.lerp(tPos, trackW);
+    camTgt.lerp(tTgt, trackW);
+  }
+  camera.position.copy(camPos);
+  camera.lookAt(camTgt);
+  camera.fov = fov; camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  // overlay
+  ov.clearRect(0, 0, W, H);
+  if (rainW > 0.02) { // vignette mendung
+    const gr = ov.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, H * 0.72);
+    gr.addColorStop(0, 'rgba(10,16,24,0)');
+    gr.addColorStop(1, `rgba(10,16,24,${0.42 * rainW})`);
+    ov.fillStyle = gr; ov.fillRect(0, 0, W, H);
+  }
+  const sc = SCENE_WORDS[si];
+  if (sc) headline(HEADLINES[si], sc.t0 + 0.15, sc.t1, t);
+  if (si === 0) {
+    bigCard('360 KM/JAM', 'DI UJUNG BILAHNYA', wordAt(0, 4), SCENE_WORDS[0].t1 - wordAt(0, 4), t, '#FF5A3C', 806, 452, 118, 58, 20, 24);
+    label(tip, 'UJUNG BILAH', 'melaju paling kencang', wordAt(0, 4), SCENE_WORDS[0].t1, t, { x: 420, y: 300 });
+  }
+  if (si === 1) {
+    bigCard('BELASAN KALI', 'BERPUTAR DALAM SEMENIT', wordAt(1, 9), SCENE_WORDS[1].t1 - wordAt(1, 9), t, '#4db2ff', 92, 540, 112, 52, 19);
+    label(HUB.clone(), 'ROTOR', 'putarannya terlihat santai', wordAt(1, 0), wordAt(1, 9), t, { x: 400, y: 700 });
+  }
+  if (si === 2) {
+    bigCard('PULUHAN METER', 'PANJANG SATU BILAH', wordAt(2, 5), wordAt(2, 9) - wordAt(2, 5) + 0.3, t, '#FFC400', 92, 540, 112, 52, 19);
+    label(new THREE.Vector3(-25, 46, -30), 'GEDUNG BELASAN LANTAI', 'setinggi bilahnya', wordAt(2, 9), SCENE_WORDS[2].t1, t, { x: 60, y: 760 });
+  }
+  if (si === 3) {
+    bigCard('RATUSAN METER', 'KELILING SEKALI PUTAR', wordAt(3, 7), SCENE_WORDS[3].t1 - wordAt(3, 7), t, '#FFC400', 806, 500, 112, 50, 19, 24);
+    label(tip, 'UJUNG BILAH', 'menempuh lingkaran raksasa', wordAt(3, 2), wordAt(3, 7), t, { x: 380, y: 300 });
+  }
+  if (si === 4) {
+    speedGauge(wordAt(4, 1), wordAt(4, 11), t);
+    bigCard('SECEPAT F1', 'DI LINTASAN LURUS', wordAt(4, 6), wordAt(4, 11) - wordAt(4, 6), t, '#FF5A3C', 92, 470, 106, 54, 19);
+    ctaIcons(wordAt(4, 17), SCENE_WORDS[4].t1, t, 700);
+  }
+  if (si === 5) {
+    bigCard('HUJAN = AMPLAS', 'MENGHANTAM TEPI BILAH', wordAt(5, 11), SCENE_WORDS[5].t1 - wordAt(5, 11), t, '#4db2ff', 92, 540, 112, 50, 19);
+    label(tip, 'TEPI BILAH', 'dihantam tetes hujan', wordAt(5, 8), wordAt(5, 11), t, { x: 360, y: 780 });
+  }
+  if (si === 6) {
+    powerBar(wordAt(6, 8), SCENE_WORDS[6].t1, t);
+    label(tip, 'TEPI TERKIKIS', 'permukaannya jadi kasar', wordAt(6, 3), wordAt(6, 8), t, { x: 350, y: 300 });
+  }
+  if (si === 7) {
+    bigCard('360 KM/JAM', 'YANG PALING KENCANG', wordAt(7, 5), wordAt(7, 10) - wordAt(7, 5), t, '#FF5A3C', 806, 470, 112, 56, 19, 24);
+    if (t >= wordAt(7, 10)) {
+      ov.save(); ov.globalAlpha = clamp((t - wordAt(7, 10)) * 3, 0, 1);
+      ov.textAlign = 'center'; ov.fillStyle = 'rgba(16,20,26,0.95)';
+      ov.beginPath(); ov.roundRect(60, 96, W - 120, 150, 18); ov.fill();
+      ov.strokeStyle = '#F4B63F'; ov.lineWidth = 3; ov.stroke();
+      ov.fillStyle = '#F4B63F'; ov.font = 'bold 42px ' + FONT;
+      ov.fillText('VIDEO APA', W / 2, 158);
+      ov.fillText('SELANJUTNYA?', W / 2, 208);
+      ov.restore();
+    }
+  }
+  captions(t);
+}
+window.renderFrame = renderFrame;
+window.WORDS = WORDS;
+window.SCENE_END = SCENE_END;
+window.DUR = DUR;
+window.__ready = true;
+renderFrame(0);
+</script>
+<audio id="nar" src="narasi-turbin-kore.mp3" preload="auto"></audio>
+<canvas id="rec" width="720" height="1280" style="display:none"></canvas>
+<script>
+(function(){
+  var infoScene=document.getElementById('infoScene'),
+      infoSentence=document.getElementById('infoSentence'),
+      infoTime=document.getElementById('infoTime'),
+      stage=document.getElementById('stage'),
+      grid=document.getElementById('sceneGrid'),
+      playAllBtn=document.getElementById('playAllBtn'),
+      btn=document.getElementById('recBtn'),
+      statusEl=document.getElementById('status'), dl=document.getElementById('dlBtn'),
+      audio=document.getElementById('nar'),
+      glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
+      recC=document.getElementById('rec'), rctx=recC.getContext('2d');
+  var DUR=53.8, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
+    var s=parseInt(q.get('scene'),10); if(s>=1&&s<=7) PARAM_SCENE=s-1;
+    var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
+  var SCENE_END=[5.61, 12.08, 18.75, 24.22, 33.737, 39.797, 46.277, 53.311];
+  var SCENE_START=[0.0, 5.61, 12.08, 18.75, 24.22, 33.737, 39.797, 46.277];
+  var SCENES=[
+    {title:'Hook — berputar pelan, ujung 360', sent:'Kincir ini berputar pelan. Ujungnya melaju tiga ratus enam puluh kilometer per jam.'},
+    {title:'Belasan kali semenit', sent:'Dari jauh putarannya memang terlihat santai. Bilahnya hanya berputar belasan kali dalam semenit.'},
+    {title:'Puluhan meter + gedung', sent:'Tapi jangan tertipu. Satu bilahnya saja panjangnya puluhan meter, setinggi gedung belasan lantai.'},
+    {title:'Lingkaran raksasa', sent:'Sekali berputar, ujung bilah itu menempuh lingkaran raksasa ratusan meter kelilingnya.'},
+    {title:'Secepat F1 + CTA', sent:'Hasilnya, ujungnya melesat secepat mobil Formula Satu di lintasan lurus terpanjang. Kalau fakta ini bikin kamu takjub, like, share, dan follow dulu ya.'},
+    {title:'Hujan jadi musuh', sent:'Di kecepatan itu, tetes hujan berubah jadi musuh. Ia menghantam tepi bilah seperti amplas kasar.'},
+    {title:'Tepi terkikis, listrik turun', sent:'Tahun demi tahun, tepinya terkikis, permukaannya kasar, dan listrik yang dihasilkan ikut menurun.'},
+    {title:'Penutup — video selanjutnya?', sent:'Jadi yang terlihat paling pelan, ujungnya justru yang paling kencang. Video apa yang mau kamu tonton selanjutnya?'}
+  ];
+  // Kalimat per kalimat dari WORDS (timing Whisper asli) — untuk bar info.
+  // Dibangun LAZY di warmup(): IIFE ini jalan SEBELUM module script, jadi
+  // window.WORDS belum ada saat file ini di-parse.
+  var SENTENCES=[];
+  function buildSentences(){
+    if(SENTENCES.length) return;
+    try{
+      var cur=null;
+      (window.WORDS||[]).forEach(function(w){
+        if(!cur) cur={t0:w.t0,t1:w.t1,text:w.w};
+        else { cur.t1=w.t1; cur.text+=' '+w.w; }
+        if(/[.!?]$/.test(w.w)){ SENTENCES.push(cur); cur=null; }
+      });
+      if(cur) SENTENCES.push(cur);
+    }catch(e){}
+  }
+  function sentenceAt(t){
+    buildSentences();
+    for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
+    return '';
+  }
+  function fmt(t){ var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+  SCENES.forEach(function(sc,i){
+    var b=document.createElement('button');
+    b.className='sceneBtn'; b.id='sceneBtn'+i;
+    b.innerHTML='<b>Adegan '+(i+1)+' · '+sc.title+'</b><span class="tm">'+fmt(SCENE_START[i])+'–'+fmt(SCENE_END[i])+' · '+(SCENE_END[i]-SCENE_START[i]).toFixed(1)+' dtk</span><span class="sent">'+sc.sent+'</span>';
+    b.onclick=function(){ if(recording) return; playScene(i); };
+    grid.appendChild(b);
+  });
+  // Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan — VP9
+  // software di HP hanya sanggup ~14,5 fps), lalu VP8, terakhir VP9.
+  // ?codec=vp8 / ?codec=vp9 memaksa codec tertentu (untuk tes).
+  function pickMime(){
+    var prefs = CODEC==='vp9'
+      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+      : CODEC==='vp8'
+      ? ['video/webm;codecs=vp8,opus','video/webm']
+      : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+         'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+    for(var i=0;i<prefs.length;i++){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+    }
+    return '';
+  }
+  function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
+  var actx=null, mediaDest=null, wakeLock=null, rec=null, chunks=[], recording=false,
+      endWall=0, lastRender=0, lastInfo=0, lastT=0, framesDrawn=0,
+      mode='idle', playEnd=DUR, playStartWall=0, playT0=0, rafRunning=false, lastMime='', lastScene=-1, warmed=false;
+
+  function rendererInfo(){
+    try{
+      var gl=glC.getContext('webgl2')||glC.getContext('webgl');
+      var ext=gl.getExtension('WEBGL_debug_renderer_info');
+      return ext? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    }catch(e){ return 'n/a'; }
+  }
+  var iv=setInterval(function(){
+    if(window.__ready && window.__modelReady){
+      clearInterval(iv);
+      warmup();
+    }
+  },200);
+
+  // Pemanasan: render 3 frame representatif (awal / interior / rumble) supaya
+  // shader terkompilasi SEBELUM REC ditekan — di HP ~instan, di SwiftShader
+  // beberapa detik. Preview akhir di t=0.
+  async function warmup(){
+    statusEl.textContent='Memuat scene Turbin Angin…';
+    for (const wt of [0, 28, 44]) {
+      window.renderFrame(wt);
+      rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+    window.renderFrame(0);
+    rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+    warmed=true;
+    buildSentences();
+    statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
+    btn.disabled=false;
+    if(PARAM_SCENE>=0){ seekPreview(SCENE_START[PARAM_SCENE]); }
+    else if(PARAM_T>=0){ seekPreview(PARAM_T); }
+    else { updateInfo(0); }
+  }
+
+  function updateInfo(t){
+    var si=SCENE_END.findIndex(function(e){return t<e;}); if(si<0) si=7;
+    if(mode!=='idle') lastScene=si;
+    infoScene.textContent='Adegan '+(si+1)+' · '+SCENES[si].title;
+    var s=sentenceAt(t); if(s) infoSentence.textContent='“'+s+'”';
+    infoTime.textContent='t = '+t.toFixed(1)+' / '+DUR+' dtk';
+    for(var i=0;i<7;i++){ var b=document.getElementById('sceneBtn'+i); if(b) b.classList.toggle('active', i===lastScene); }
+  }
+  function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
+
+  // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
+  // Narasi 53,28 dtk: setelah audio habis, t jalan dari jam dinding.
+  // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
+  // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
+  // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
+  // Chrome (tanpa output audio) jam audio bisa lari ~6x lebih cepat dari waktu
+  // nyata — tanpa pengaman ini rekaman berhenti prematur. Di HP asli jam audio
+  // = jam hardware (real-time) sehingga pengaman ini tidak pernah aktif.
+  function wallT(now){ return (now-playStartWall)/1000; }
+  audio.addEventListener('ended', function(){ if(!endWall) endWall=performance.now(); });
+
+  // FASE 1 (tanpa narasi): bila audio gagal dimuat, t didorong jam dinding.
+  var NO_AUDIO=false;
+  audio.addEventListener('error', function(){ NO_AUDIO=true; });
+  setTimeout(function(){ if(audio.readyState===0) NO_AUDIO=true; }, 4000);
+  function audioTime(now){
+    if(NO_AUDIO) return Math.min(playT0 + wallT(now), DUR);
+    if(audio.ended && endWall) return Math.min(audio.duration + (now-endWall)/1000, DUR);
+    return Math.min(audio.currentTime, DUR);
+  }
+  // Seek yang tahan banting: currentTime yang dipasang SEBELUM metadata
+  // termuat diabaikan diam-diam oleh browser — tunggu metadata dulu, lalu
+  // pasang, lalu verifikasi; bila meleset, pasang ulang sekali.
+  async function seekAudio(t0){
+    if(NO_AUDIO) return;
+    if(audio.readyState<1){
+      await new Promise(function(res){
+        var done=false;
+        function fin(){ if(!done){ done=true; res(); } }
+        try{ audio.addEventListener('loadedmetadata', fin, {once:true}); }catch(e){}
+        setTimeout(fin, 3000);
+      });
+    }
+    try{ audio.currentTime=t0; }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 120); });
+    try{ if(Math.abs(audio.currentTime-t0)>0.5) audio.currentTime=t0; }catch(e){}
+  }
+  async function lockWake(){
+    try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='visible' && recording && !wakeLock) lockWake();
+  });
+
+  function stopPlayback(){ mode='idle'; try{ audio.pause(); }catch(e){} }
+  async function playFrom(t0, end, newMode){
+    if(recording) return;
+    stopPlayback();
+    endWall=0;
+    await seekAudio(t0);
+    mode=newMode; playEnd=end; playT0=t0; playStartWall=performance.now();
+    lastRender=0; lastInfo=0;
+    var p=audio.play();
+    if(p && p.catch) p.catch(function(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; mode='idle'; } });
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+    updateInfo(t0);
+    try{ stage.scrollIntoView({block:'start'}); }catch(e){}
+  }
+  function playScene(i){ playFrom(SCENE_START[i], SCENE_END[i], 'scene'); }
+  function playAll(){ playFrom(0, DUR, 'all'); }
+  playAllBtn.onclick=function(){ playAll(); };
+
+  function tick(now){
+    if(mode==='idle' && !recording){ rafRunning=false; return; }
+    var t=Math.min(audioTime(now), playT0 + wallT(now)+0.5);
+    lastT=t;
+    var endT=recording?DUR:playEnd;
+    if(t>=endT){
+      if(recording){ recording=false; mode='idle'; audio.pause(); try{ rec.stop(); }catch(e){} }
+      else { window.renderFrame(Math.min(endT,DUR)); updateInfo(Math.min(endT,DUR)); mode='idle'; audio.pause(); }
+      rafRunning=false; return;
+    }
+    if(now-lastRender>=33){ // render ~30 fps cukup untuk capture 24 fps
+      lastRender=now;
+      window.renderFrame(t);
+      if(recording){ rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0); framesDrawn++; }
+    }
+    if(now-lastInfo>150){
+      lastInfo=now; updateInfo(t);
+      if(recording){ statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(lastMime); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  btn.onclick=async function(){
+    if(recording) return;
+    stopPlayback();
+    btn.disabled=true; btn.style.display='none';
+    dl.style.display='none';
+    statusEl.textContent='Menyiapkan perekam…';
+    try{ await lockWake(); }catch(e){}
+    try{ await document.documentElement.requestFullscreen(); }catch(e){}
+    try{
+      if(!actx){
+        actx=new (window.AudioContext||window.webkitAudioContext)();
+        var src=actx.createMediaElementSource(audio);
+        mediaDest=actx.createMediaStreamDestination();
+        src.connect(mediaDest);
+        src.connect(actx.destination);
+      }
+      await actx.resume();
+    }catch(e){ statusEl.textContent='Audio gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    var vStream=recC.captureStream(24);
+    var stream=new MediaStream(vStream.getVideoTracks().concat(mediaDest.stream.getAudioTracks()));
+    var mime=pickMime();
+    if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
+    chunks=[];
+    try{
+      var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
+    }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    lastMime=mime;
+    window.__recDebug={mime:mime,actxState:function(){return actx?actx.state:'none';},
+      tracks:function(){return stream.getTracks().map(function(t){return t.kind+':'+t.readyState+(t.muted?':muted':'');});},
+      chunks:function(){return chunks.length;}, recState:function(){return rec?rec.state:'none';},
+      audioT:function(){return audio.currentTime;}, sceneT:function(){return lastT;},
+      frames:function(){return framesDrawn;}, warmed:function(){return warmed;}, errors:[],
+      grab: async function(){
+        try{
+          const t = stream.getVideoTracks()[0];
+          const bmp = await new ImageCapture(t).grabFrame();
+          return bmp.width+'x'+bmp.height;
+        }catch(e){ return 'ERR:'+e.message; }
+      }};
+    rec.onerror=function(ev){ window.__recDebug.errors.push(String((ev.error&&ev.error.name)||ev.error||'unknown')); };
+    rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop=function(){
+      console.log('[rekam] onstop chunks='+chunks.length);
+      var isMp4 = mime.indexOf('mp4')>=0;
+      var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
+      var url=URL.createObjectURL(blob);
+      dl.href=url; dl.download='turbin-rekam-hp.'+(isMp4?'mp4':'webm');
+      dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+      dl.style.display='inline-block';
+      statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
+      infoScene.textContent='Rekaman selesai.';
+      btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
+      document.body.classList.remove('recording');
+      if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+      if(document.fullscreenElement){ try{document.exitFullscreen();}catch(e){} }
+    };
+    document.body.classList.add('recording');
+    audio.currentTime=0; endWall=0;
+    try{ await audio.play(); }catch(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; } }
+    recording=true;
+    mode='rec';
+    playT0=0;
+    playStartWall=performance.now();
+    rec.start(1000);
+    console.log('[rekam] mulai mime='+mime);
+    infoScene.textContent='● MEREKAM — jangan keluar dari halaman ini';
+    infoSentence.textContent='Codec: '+codecLabel(mime);
+    infoTime.textContent='t = 0,0 / '+DUR+' dtk';
+    lastRender=0; lastInfo=0;
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+  };
+
+  window.__sceneDebug={
+    scene:function(){ var si=SCENE_END.findIndex(function(e){return lastT<e;}); return si<0?7:si; },
+    t:function(){ return lastT; },
+    mode:function(){ return mode; },
+    playScene:playScene, playAll:playAll,
+    info:function(){ return infoScene.textContent+' | '+infoSentence.textContent+' | '+infoTime.textContent; },
+    audioT:function(){ return audio.currentTime; },
+    warmed:function(){ return warmed; },
+    sentences:function(){ return SENTENCES.length; }
+  };
+})();
+</script>
+</body></html>
