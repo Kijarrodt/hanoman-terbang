@@ -1,0 +1,1230 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Tabung LPG Berembun — Penonton Adegan</title>
+<script src="./tools/vendor/addons/libs/meshopt_decoder.js"></script>
+<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js","three/addons/":"./tools/vendor/addons/"}}</script>
+<style>
+/* --- PENONTON ADEGAN (8 Des 2026) --- */
+html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
+#info{padding:12px 14px;background:#141a22;border-bottom:1px solid #2a3340}
+#infoScene{font-size:20px;font-weight:800;color:#ffd60a}
+#infoSentence{font-size:15px;line-height:1.5;margin-top:6px;min-height:44px}
+#infoTime{font-size:14px;color:#9fb0c3;margin-top:4px}
+#stage{position:relative;width:min(100vw,56.25vh);max-width:480px;aspect-ratio:9/16;margin:8px auto;background:#000}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+#panel{max-width:720px;margin:0 auto;padding:10px 12px 28px}
+#sceneGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sceneBtn{text-align:left;background:#1a222d;color:#fff;border:2px solid #2a3340;border-radius:12px;padding:10px 12px;font:14px/1.45 monospace;cursor:pointer}
+.sceneBtn b{display:block;font-size:15px;color:#ffd60a}
+.sceneBtn .tm{color:#9fb0c3;font-size:12px}
+.sceneBtn .sent{display:block;margin-top:4px;font-size:12px;color:#dbe4ee;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sceneBtn.active{border-color:#f26b1d;background:#2a2118}
+#controls{display:flex;gap:10px;margin-top:12px}
+#playAllBtn{flex:1;font-size:18px;font-weight:800;padding:16px 10px;background:#1e8e3e;color:#fff;border:0;border-radius:12px}
+#recBtn{font-size:20px;font-weight:800;padding:16px 22px;background:#d21f1f;color:#fff;border:0;border-radius:12px}
+#recBtn:disabled{opacity:.5}
+#status{font-size:14px;margin-top:12px;min-height:20px}
+#dlBtn{display:inline-block;margin-top:10px;font-size:18px;font-weight:700;padding:14px 26px;background:#1e8e3e;color:#fff;border-radius:12px;text-decoration:none}
+body.recording #info,body.recording #panel{display:none}
+body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
+</style>
+</head><body>
+<div id="info"><div id="infoScene">Tabung LPG Berembun — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 59 dtk</div></div>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
+<div id="panel">
+<div id="sceneGrid"></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (59 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="status"></div>
+<a id="dlBtn" style="display:none" download="lpg-berembun-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ===== KITA BEDAH — TABUNG LPG BEREMBUN =====
+// Slot MALAM Rabu 16 Des 2026 pk 19.00 WIB, profil Kiki Rizki.
+// Disetujui Kartika 15 Des: model Poly Haven Small LPG Tank (CC0)
+// di-recolor hijau melon pada material mesh-nya langsung (tekstur
+// diffuse digeser hue merah->hijau melon, grunge dipertahankan).
+// Narasi Kore BERSIH tanpa arahan emosi/gaya, satu take (take 2),
+// diperlambat atempo 0,90 agar tempo tiap adegan <=150 kata/mnt.
+// Whisper final: 121 kata utuh urut (salah dengar: es->S, tahu->tau,
+// disedot->diserdot). DUR 59,0 dtk, 9 adegan, 121 kata.
+// Hook: "Tabung gas ini berembun seperti gelas es. Di dalamnya,
+// isinya sedang mendidih."
+// FAKTA: isi tabung sebagian besar CAIR (propana+butana bertekanan),
+// uap di atasnya; kompor menyala -> uap keluar -> cairan mendidih
+// menggantikan uap; mendidih menyerap panas laten dari dinding baja
+// -> dinding mendingin di bawah titik embun -> uap air udara
+// mengembun seperti gelas es; garis embun = batas permukaan cairan
+// = penunjuk sisa isi. Penjelasan DI OBJEK: ghost transparan badan
+// tabung, cairan+gelembung di dalam, aliran gas ke regulator/kompor,
+// embun terbentuk+menetes di permukaan.
+// Kuning subtitle TEPAT SATU kata yang diucapkan (Kartika 12 Des).
+
+const SCENE_WORDS = [
+  { t0: 0, t1: 5.88, words: 'Tabung gas ini berembun seperti gelas es. Di dalamnya, isinya sedang mendidih.'.split(' ') },
+  { t0: 5.88, t1: 11.86, words: 'Namanya memang gas, tapi isi tabung ini sebagian besar justru berbentuk cairan.'.split(' ') },
+  { t0: 11.86, t1: 18.36, words: 'Cairan itu ditekan sampai rapat, supaya satu tabung kecil muat bahan bakar yang banyak.'.split(' ') },
+  { t0: 18.36, t1: 24.16, words: 'Saat kompor menyala, uap di bagian atas tabung keluar mengalir menuju api.'.split(' ') },
+  { t0: 24.16, t1: 32.92, words: 'Cairan di bawahnya langsung mendidih, berubah jadi uap pengganti yang baru. Kalau baru tahu, like, share, dan follow dulu ya.'.split(' ') },
+  { t0: 32.92, t1: 39.02, words: 'Mendidih itu butuh panas, dan panasnya disedot dari dinding tabung itu sendiri.'.split(' ') },
+  { t0: 39.02, t1: 45.32, words: 'Dindingnya mendingin, uap air di udara mengembun di permukaannya, persis seperti gelas es.'.split(' ') },
+  { t0: 45.32, t1: 52.4, words: 'Garis embunnya menunjukkan batas cairan di dalam, jadi itu penunjuk sisa isi tabungmu.'.split(' ') },
+  { t0: 52.4, t1: 59.0, words: 'Tabung berembun itu normal, bukan bocor. Video apa yang mau kamu tonton selanjutnya?'.split(' ') },
+];
+const SCENE_END = SCENE_WORDS.map(s => s.t1);
+const WORD_TIMES = [
+  [0.000,0.280], [0.280,0.500], [0.500,0.760], [0.760,1.480], [1.480,1.860], [1.860,2.460], [2.460,2.880], [3.360,3.549], [3.549,4.400], [4.400,5.000], [5.000,5.320], [5.320,5.880], // S1
+  [6.660,7.460], [7.460,7.720], [7.720,8.320], [8.720,9.000], [9.000,9.240], [9.240,9.540], [9.540,9.820], [9.820,10.340], [10.340,10.600], [10.600,10.980], [10.980,11.400], [11.400,11.860], // S2
+  [12.760,13.160], [13.160,13.620], [13.620,14.200], [14.200,14.520], [14.520,15.180], [15.180,15.920], [15.920,16.280], [16.280,16.640], [16.640,17.100], [17.100,17.440], [17.440,17.720], [17.720,17.960], [17.960,18.100], [18.100,18.360], // S3
+  [19.320,19.840], [19.840,20.120], [20.120,20.580], [21.040,21.200], [21.200,21.360], [21.360,21.680], [21.680,21.980], [21.980,22.380], [22.380,22.840], [22.840,23.440], [23.440,23.740], [23.740,24.160], // S4
+  [24.900,25.360], [25.360,25.504], [25.504,26.080], [26.080,26.440], [26.440,27.040], [27.300,27.840], [27.840,28.040], [28.040,28.320], [28.320,28.720], [28.720,28.880], [28.880,29.140], [30.000,30.160], [30.160,30.420], [30.420,30.740], [31.180,31.380], [31.720,31.860], [31.860,32.120], [32.120,32.400], [32.400,32.740], [32.740,32.920], // S5
+  [34.040,34.520], [34.520,34.700], [34.700,34.960], [34.960,35.480], [35.480,36.140], [36.140,36.820], [36.820,37.400], [37.400,37.780], [37.780,38.140], [38.140,38.520], [38.520,38.680], [38.680,39.020], // S6
+  [39.720,40.320], [40.320,40.920], [41.420,41.700], [41.700,41.920], [41.920,42.100], [42.100,42.420], [42.420,42.960], [42.960,43.080], [43.080,43.760], [43.760,44.380], [44.380,44.660], [44.660,45.020], [45.020,45.320], // S7
+  [46.060,46.560], [46.560,47.140], [47.140,47.900], [47.900,48.340], [48.340,48.800], [48.800,48.935], [48.935,49.340], [49.820,50.300], [50.300,50.680], [50.680,51.220], [51.220,51.660], [51.660,51.880], [51.880,52.400], // S8
+  [52.920,53.520], [53.520,53.900], [53.900,54.100], [54.100,54.400], [54.940,55.160], [55.160,55.600], [56.240,56.700], [56.700,57.020], [57.020,57.240], [57.240,57.400], [57.400,57.620], [57.620,57.900], [57.900,58.600], // S9
+];
+const WORDS = [];
+{
+  let gi = 0;
+  SCENE_WORDS.forEach((s, si) => {
+    s.words.forEach((w, wi) => {
+      const [t0, t1] = WORD_TIMES[gi];
+      WORDS.push({ w, t0, t1, si, wi, gi: gi++ });
+    });
+  });
+}
+function wordAt(si, wi) { const f = WORDS.find(w => w.si === si && w.wi === wi); return f ? f.t0 : SCENE_WORDS[si].t0; }
+const CUE_SPLITS = [
+  [[0, 6], [7, 11]],
+  [[0, 2], [3, 6], [7, 9], [10, 11]],
+  [[0, 4], [5, 9], [10, 13]],
+  [[0, 2], [3, 6], [7, 11]],
+  [[0, 4], [5, 10], [11, 14], [15, 19]],
+  [[0, 3], [4, 7], [8, 11]],
+  [[0, 1], [2, 6], [7, 9], [10, 12]],
+  [[0, 3], [4, 6], [7, 12]],
+  [[0, 3], [4, 5], [6, 9], [10, 12]],
+];
+const CUES = [];
+SCENE_WORDS.forEach((s, si) => {
+  CUE_SPLITS[si].forEach(([a, b]) => {
+    const ws = WORDS.filter(w => w.si === si && w.wi >= a && w.wi <= b);
+    CUES.push({ si, a, b, text: ws.map(w => w.w).join(' '), t0: ws[0].t0, t1: ws[ws.length - 1].t1 });
+  });
+});
+function cueAt(t) {
+  for (let i = 0; i < CUES.length; i++) {
+    const c = CUES[i], next = CUES[i + 1];
+    const end = next ? next.t0 : SCENE_WORDS[c.si].t1 + 0.5; // cue terakhir ditahan sampai akhir
+    if (t >= c.t0 && t < end) return c;
+  }
+  return null;
+}
+window.CUES = CUES; window.cueAt = cueAt;
+function captionStateAt(t) {
+  const c = cueAt(t);
+  if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  let current = cueWords[0];
+  for (const w of cueWords) {
+    if (t >= w.t0) current = w;
+    else break;
+  }
+  return { cue: c, cueWords, current, yellowWords: [current] };
+}
+window.captionStateAt = function (t) {
+  const s = captionStateAt(t);
+  if (!s) return null;
+  return { cueText: s.cue.text, currentWord: s.current.w, currentGi: s.current.gi, yellowWords: s.yellowWords.map(w => w.w), yellowCount: s.yellowWords.length };
+};
+window.cueRenderInfo = function (t) {
+  const c = cueAt(t);
+  if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  ov.save(); ov.font = 'bold 26px ' + FONT;
+  const maxW = W - 96;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  const out = { text: c.text, t0: c.t0, t1: c.t1, lines: lines.map(l => l.map(x => x.w).join(' ')), widths: lines.map(l => ov.measureText(l.map(x => x.w).join(' ')).width) };
+  ov.restore();
+  return out;
+};
+const SUBS = [
+  { t0: 0, t1: 5.88, headline: ['TABUNG BEREMBUN'] },
+  { t0: 5.88, t1: 11.86, headline: ['ISINYA CAIRAN'] },
+  { t0: 11.86, t1: 18.36, headline: ['DITEKAN RAPAT'] },
+  { t0: 18.36, t1: 24.16, headline: ['UAP KE API'] },
+  { t0: 24.16, t1: 32.92, headline: ['CAIRAN MENDIDIH'] },
+  { t0: 32.92, t1: 39.02, headline: ['PANAS DISEDOT DINDING'] },
+  { t0: 39.02, t1: 45.32, headline: ['MENGEMBUN'] },
+  { t0: 45.32, t1: 52.4, headline: ['GARIS EMBUN = SISA ISI'] },
+  { t0: 52.4, t1: 59.0, headline: null },
+];
+
+// ---- Renderer / scene ----
+const W = 720, H = 1280, DUR = 59.0;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false); // JANGAN inline style (cacat label 9 Des)
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x141a1e);
+scene.fog = new THREE.Fog(0x141a1e, 12, 30);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+const camera = new THREE.PerspectiveCamera(50, W / H, 0.05, 100);
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x2a2f38, 0.5));
+const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(5, 8, 7);
+key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.left = -5; key.shadow.camera.right = 5; key.shadow.camera.top = 6; key.shadow.camera.bottom = -2;
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xbcd4ff, 0.55); fill.position.set(-7, 3, 6); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffe2b0, 0.7); rim.position.set(-2, 5, -8); scene.add(rim);
+const flameLight = new THREE.PointLight(0x4d9fff, 6, 6, 1.8); scene.add(flameLight);
+
+// ================= HELPERS =================
+function lerp(a, b, u) { return a + (b - a) * u; }
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function smooth(x) { return x * x * (3 - 2 * x); }
+function smoothstep(a, b, x) { return smooth(clamp((x - a) / (b - a), 0, 1)); }
+function valAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) return lerp(a[1], b[1], smooth((t - a[0]) / Math.max(1e-9, b[0] - a[0])));
+  }
+  return keys[keys.length - 1][1];
+}
+const M = (c, r = 0.85, m = 0.0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
+function env(t, t0, t1, fade = 0.45) { return smoothstep(t0, t0 + fade, t) * (1 - smoothstep(t1 - fade, t1, t)); }
+function dotTexture(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+  gr.addColorStop(0, inner); gr.addColorStop(0.55, inner.replace('1)', '0.55)')); gr.addColorStop(1, outer);
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const tx = new THREE.CanvasTexture(c); return tx;
+}
+const TEX_DOT = dotTexture();
+function pointsCloud(n, size, color, opacity, additive = true) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  const mat = new THREE.PointsMaterial({ size, map: TEX_DOT, color, transparent: true, opacity, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, sizeAttenuation: true });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  return pts;
+}
+
+// ================= DAPUR =================
+// Dinding ubin gelap + meja; latar kaya tapi tidak menutupi subjek.
+{
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const g = c.getContext('2d'); const r = rng(77);
+  g.fillStyle = '#232d31'; g.fillRect(0, 0, 1024, 512);
+  const tw = 128, th = 64;
+  for (let y = 0; y < 512 / th; y++) for (let x = -1; x < 1024 / tw + 1; x++) {
+    const off = (y % 2) * tw / 2;
+    const v = 0.9 + r() * 0.25;
+    g.fillStyle = `rgb(${Math.round(52 * v)},${Math.round(70 * v)},${Math.round(74 * v)})`;
+    g.fillRect(x * tw + off + 3, y * th + 3, tw - 6, th - 6);
+    g.fillStyle = 'rgba(255,255,255,0.05)';
+    g.fillRect(x * tw + off + 3, y * th + 3, tw - 6, 10);
+  }
+  for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.08})`; g.fillRect(r() * 1024, r() * 512, 20 + r() * 60, 8 + r() * 30); }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2.2, 1.6);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), M(0xffffff, 0.55, 0.05, { map: tex }));
+  wall.position.set(0, 3.4, -2.6); wall.receiveShadow = true; scene.add(wall);
+  // meja batu gelap
+  const cc = document.createElement('canvas'); cc.width = cc.height = 512;
+  const cg = cc.getContext('2d'); const cr = rng(31);
+  cg.fillStyle = '#3a332c'; cg.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 2600; i++) { cg.fillStyle = `rgba(${140 + cr() * 80},${120 + cr() * 60},${90 + cr() * 40},${cr() * 0.16})`; cg.fillRect(cr() * 512, cr() * 512, 2 + cr() * 22, 1 + cr() * 3); }
+  for (let i = 0; i < 26; i++) { cg.strokeStyle = `rgba(0,0,0,${0.1 + cr() * 0.16})`; cg.beginPath(); const y = cr() * 512; cg.moveTo(0, y); cg.bezierCurveTo(170, y + cr() * 24 - 12, 340, y + cr() * 24 - 12, 512, y); cg.stroke(); }
+  const ctex = new THREE.CanvasTexture(cc);
+  ctex.wrapS = ctex.wrapT = THREE.RepeatWrapping; ctex.repeat.set(3, 2); ctex.colorSpace = THREE.SRGBColorSpace;
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(18, 0.24, 7), M(0x9c8b78, 0.5, 0.05, { map: ctex }));
+  counter.position.set(0, -0.12, 0.6); counter.receiveShadow = true; scene.add(counter);
+  // genangan air embun di meja bawah tabung (mengkilap, membesar pelan)
+  window.__puddle = new THREE.Mesh(new THREE.CircleGeometry(1.05, 40),
+    new THREE.MeshStandardMaterial({ color: 0x7fa8bc, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.16 }));
+  __puddle.rotation.x = -Math.PI / 2; __puddle.position.set(-0.55, 0.006, 0.35); scene.add(__puddle);
+  // toples bumbu siluet di belakang kanan
+  const jarCols = [0x8a6a42, 0x6e7a52, 0x9a4a34];
+  jarCols.forEach((col, i) => {
+    const jar = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.62, 20), M(col, 0.35, 0.05));
+    body.position.y = 0.31; body.castShadow = true; jar.add(body);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.09, 20), M(0x2c2c30, 0.5, 0.4));
+    lid.position.y = 0.66; jar.add(lid);
+    jar.position.set(2.75 + i * 0.55, 0, -1.55 + (i % 2) * 0.22);
+    scene.add(jar);
+  });
+}
+
+// ================= TABUNG LPG =================
+// Model asli Poly Haven, skala 4,2: tinggi 2,70, radius badan 0,865.
+// Profil badan (satuan model): alas r0,131; perut r0,206 di y0,26;
+// bahu menyempit y0,44; tiang pegangan+katup y0,46-0,64.
+// Permukaan cairan y=0,30 (= garis embun). Semua isi tabung dibangun
+// di satuan model di dalam tankGroup agar sejajar bentuk aslinya.
+const TANK_X = -0.55, TS = 4.2, LIQ_Y = 0.30;
+const tankGroup = new THREE.Group();
+tankGroup.position.set(TANK_X, 0, 0);
+tankGroup.scale.setScalar(TS);
+scene.add(tankGroup);
+let tankMat = null;
+window.__tankLoaded = false;
+new GLTFLoader().load('./lpg-polyhaven/small_lpg_tank_2k.gltf', (gltf) => {
+  gltf.scene.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      tankMat = o.material;
+      tankMat.transparent = true;
+      tankMat.roughness = Math.min(tankMat.roughness ?? 0.6, 0.62);
+      o.renderOrder = 5;
+    }
+  });
+  tankGroup.add(gltf.scene);
+  window.__tankLoaded = true;
+}, undefined, (e) => console.error('tank load fail', e));
+
+// profil radius badan untuk isi + embun (y, r) satuan model
+const PROFILE = [[0.045, 0.145], [0.08, 0.162], [0.12, 0.183], [0.16, 0.193], [0.20, 0.199], [0.24, 0.205], [0.28, 0.200], [0.32, 0.199], [0.36, 0.191], [0.40, 0.181], [0.44, 0.162], [0.46, 0.140]];
+function radiusAt(y) {
+  if (y <= PROFILE[0][0]) return PROFILE[0][1];
+  for (let i = 0; i < PROFILE.length - 1; i++) {
+    const a = PROFILE[i], b = PROFILE[i + 1];
+    if (y >= a[0] && y <= b[0]) return lerp(a[1], b[1], (y - a[0]) / (b[0] - a[0]));
+  }
+  return PROFILE[PROFILE.length - 1][1];
+}
+
+// --- cairan di dalam (lathe mengikuti profil dalam badan) ---
+const liquidGroup = new THREE.Group(); tankGroup.add(liquidGroup);
+{
+  const pts = [new THREE.Vector2(0.001, 0.055)];
+  for (const [y, r] of PROFILE) { if (y <= LIQ_Y) pts.push(new THREE.Vector2(r * 0.93, y)); }
+  pts.push(new THREE.Vector2(radiusAt(LIQ_Y) * 0.93, LIQ_Y));
+  pts.push(new THREE.Vector2(0.001, LIQ_Y));
+  const liq = new THREE.Mesh(new THREE.LatheGeometry(pts, 44),
+    new THREE.MeshStandardMaterial({ color: 0x1e8fd6, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.62, emissive: 0x0a4d78, emissiveIntensity: 0.7, depthWrite: false }));
+  liq.renderOrder = 2; liquidGroup.add(liq);
+  window.__liqMat = liq.material;
+  // permukaan cairan beriak
+  const surf = new THREE.Mesh(new THREE.CircleGeometry(radiusAt(LIQ_Y) * 0.93, 44),
+    new THREE.MeshStandardMaterial({ color: 0xd6f2ff, roughness: 0.1, transparent: true, opacity: 0.34, emissive: 0x2a6d99, emissiveIntensity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+  surf.rotation.x = -Math.PI / 2; surf.position.y = LIQ_Y + 0.001; surf.renderOrder = 3;
+  liquidGroup.add(surf); window.__surf = surf;
+}
+// --- gelembung mendidih di cairan ---
+const BUB_N = 320;
+const bubbles = pointsCloud(BUB_N, 0.05, 0xdff4ff, 0.9);
+bubbles.renderOrder = 3; tankGroup.add(bubbles);
+const bubSeed = [];
+{ const r = rng(4242); for (let i = 0; i < BUB_N; i++) bubSeed.push({ a: r() * Math.PI * 2, rr: Math.sqrt(r()) * 0.82, ph: r(), sp: 0.55 + r() * 0.9 }); }
+// --- uap di atas cairan berputar naik ke katup ---
+const VAP_N = 150;
+const vapor = pointsCloud(VAP_N, 0.06, 0xffe9b8, 0.75);
+vapor.renderOrder = 3; tankGroup.add(vapor);
+const vapSeed = [];
+{ const r = rng(919); for (let i = 0; i < VAP_N; i++) vapSeed.push({ a: r() * Math.PI * 2, rr: 0.25 + r() * 0.7, ph: r(), sp: 0.5 + r() * 0.8 }); }
+// --- embun di permukaan luar di bawah garis cairan (3 lapis tumbuh) ---
+const dewLayers = [];
+for (let L = 0; L < 3; L++) {
+  const n = 420;
+  const dew = pointsCloud(n, 0.052 - L * 0.008, 0xeaf7ff, 0, false);
+  dew.renderOrder = 6; tankGroup.add(dew);
+  const seeds = []; const r = rng(1000 + L * 37);
+  for (let i = 0; i < n; i++) {
+    const y = 0.06 + Math.pow(r(), 0.8) * (LIQ_Y - 0.055);
+    const a = (r() * 2 - 1) * 1.25; // muka depan
+    seeds.push({ y, a, tw: r() * Math.PI * 2 });
+  }
+  dewLayers.push({ pts: dew, seeds });
+}
+// frost halus (lapisan putih tipis saat dinding sangat dingin)
+const FROST_N = 700;
+const frost = pointsCloud(FROST_N, 0.038, 0xffffff, 0, false);
+frost.renderOrder = 6; tankGroup.add(frost);
+const frostSeed = [];
+{ const r = rng(555); for (let i = 0; i < FROST_N; i++) frostSeed.push({ y: 0.055 + Math.pow(r(), 0.85) * (LIQ_Y - 0.05), a: (r() * 2 - 1) * 1.35 }); }
+// --- tetes embun meluncur turun di permukaan ---
+const DRIP_N = 30;
+const drips = [];
+{
+  const dripGeo = new THREE.SphereGeometry(0.0042, 10, 10);
+  const dripMat = new THREE.MeshStandardMaterial({ color: 0xbfe0f2, roughness: 0.05, transparent: true, opacity: 0.78, emissive: 0x33566e, emissiveIntensity: 0.35 });
+  const r = rng(2024);
+  for (let i = 0; i < DRIP_N; i++) {
+    const d = new THREE.Mesh(dripGeo, dripMat);
+    d.scale.set(1, 1.7, 0.55); d.renderOrder = 7; tankGroup.add(d);
+    drips.push({ mesh: d, a: (r() * 2 - 1) * 1.05, ph: r(), sp: 0.10 + r() * 0.16, yTop: 0.16 + r() * (LIQ_Y - 0.16) });
+  }
+}
+// --- partikel panas tersedot dari dinding ke cairan (S6) ---
+const HEAT_N = 130;
+const heatPts = pointsCloud(HEAT_N, 0.085, 0xff7a1a, 0);
+heatPts.material.depthTest = false;
+heatPts.renderOrder = 4; tankGroup.add(heatPts);
+const heatSeed = [];
+{ const r = rng(31337); for (let i = 0; i < HEAT_N; i++) heatSeed.push({ a: (r() * 2 - 1) * 1.5, y: 0.08 + r() * (LIQ_Y - 0.09), ph: r(), sp: 0.5 + r() * 0.7 }); }
+// --- panah tekanan menekan badan (S3) ---
+const pressArrows = [];
+{
+  const shaftGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.055, 8);
+  const headGeo = new THREE.ConeGeometry(0.016, 0.035, 12);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.39;
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffc400, emissive: 0x8a5c00, emissiveIntensity: 0.7, transparent: true, opacity: 0 });
+    const shaft = new THREE.Mesh(shaftGeo, mat); shaft.position.y = 0.045; grp.add(shaft);
+    const head = new THREE.Mesh(headGeo, mat); head.rotation.x = Math.PI; head.position.y = 0.0; grp.add(head);
+    grp.userData = { a, mat };
+    tankGroup.add(grp); pressArrows.push(grp);
+  }
+}
+// --- cincin garis embun (S8) ---
+const dewRing = new THREE.Mesh(new THREE.TorusGeometry(radiusAt(LIQ_Y) + 0.006, 0.006, 10, 64),
+  new THREE.MeshStandardMaterial({ color: 0xffc400, emissive: 0xa87400, emissiveIntensity: 1.2, transparent: true, opacity: 0 }));
+dewRing.rotation.x = Math.PI / 2; dewRing.position.y = LIQ_Y; dewRing.renderOrder = 8;
+tankGroup.add(dewRing);
+// --- kabut dingin melayang di sekitar tabung ---
+const MIST_N = 60;
+const mist = pointsCloud(MIST_N, 0.55, 0xcfe4f2, 0.10, false);
+mist.renderOrder = 9; scene.add(mist);
+const mistSeed = [];
+{ const r = rng(808); for (let i = 0; i < MIST_N; i++) mistSeed.push({ a: r() * Math.PI * 2, rr: 0.95 + r() * 0.75, y: 0.15 + r() * 1.5, ph: r(), sp: 0.05 + r() * 0.1 }); }
+
+// ================= REGULATOR + SELANG + KOMPOR =================
+// Katup model di tengah tiang pegangan, puncak y~0,60 satuan model
+// (dunia y=2,52). Regulator duduk di atas katup; selang oranye
+// melengkung turun ke kompor di kanan meja.
+const VALVE = new THREE.Vector3(TANK_X, 0.60 * TS, 0);
+const regulator = new THREE.Group(); regulator.position.copy(VALVE); scene.add(regulator);
+{
+  const alu = M(0xb9c0c7, 0.32, 0.85), dark = M(0x2e3136, 0.5, 0.5), brass = M(0xb08a4a, 0.35, 0.9);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.10, 0.14, 20), brass);
+  neck.position.y = 0.02; regulator.add(neck);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.17, 28), alu);
+  body.position.y = 0.17; body.castShadow = true; regulator.add(body);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.20, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), alu);
+  dome.position.y = 0.255; dome.scale.y = 0.62; regulator.add(dome);
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.09, 10), M(0xc23b2a, 0.55, 0.1));
+  knob.position.y = 0.40; knob.castShadow = true; regulator.add(knob);
+  const outlet = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 14), brass);
+  outlet.rotation.z = Math.PI / 2 - 0.35; outlet.position.set(0.24, 0.13, 0.05); regulator.add(outlet);
+  const clampRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 8, 20), dark);
+  clampRing.rotation.y = Math.PI / 2 - 0.35; clampRing.position.set(0.33, 0.17, 0.05); regulator.add(clampRing);
+}
+const STOVE = new THREE.Vector3(1.45, 0, 0.42);
+const hoseCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(TANK_X + 0.36, VALVE.y + 0.20, 0.05),
+  new THREE.Vector3(0.35, 2.62, 0.30),
+  new THREE.Vector3(1.05, 1.85, 0.62),
+  new THREE.Vector3(1.30, 0.95, 0.78),
+  new THREE.Vector3(STOVE.x - 0.42, 0.38, STOVE.z + 0.18),
+  new THREE.Vector3(STOVE.x - 0.30, 0.30, STOVE.z),
+]);
+{
+  const hose = new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 72, 0.052, 12),
+    M(0xd95f16, 0.62, 0.0));
+  hose.castShadow = true; scene.add(hose);
+  // garis ulir selang: cincin-cincin tipis sepanjang kurva
+  const ribMat = M(0xb5500f, 0.7, 0);
+  for (let i = 1; i < 19; i++) {
+    const u = i / 19;
+    const p = hoseCurve.getPointAt(u), tan = hoseCurve.getTangentAt(u);
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.053, 0.004, 6, 16), ribMat);
+    rib.position.copy(p);
+    rib.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan);
+    scene.add(rib);
+  }
+}
+// aliran gas di dalam selang (partikel kuning mengalir ke kompor)
+const GAS_N = 90;
+const gasPts = pointsCloud(GAS_N, 0.075, 0xffd34d, 0.85);
+gasPts.material.depthTest = false; // aliran terlihat menembus dinding selang
+gasPts.renderOrder = 8; scene.add(gasPts);
+const gasSeed = [];
+{ const r = rng(606); for (let i = 0; i < GAS_N; i++) gasSeed.push({ ph: r(), jx: (r() - 0.5) * 0.03, jy: (r() - 0.5) * 0.03 }); }
+
+// kompor satu tungku stainless
+const flameGroup = new THREE.Group();
+{
+  const steel = M(0xaeb6bd, 0.34, 0.85), black = M(0x1d1f22, 0.6, 0.4), brass = M(0xa87f3f, 0.4, 0.85);
+  const stove = new THREE.Group(); stove.position.copy(STOVE); scene.add(stove);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.30, 1.02), steel);
+  body.position.y = 0.17; body.castShadow = true; body.receiveShadow = true; stove.add(body);
+  const topPlate = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.05, 1.08), M(0x8f979e, 0.4, 0.8));
+  topPlate.position.y = 0.345; stove.add(topPlate);
+  const drip = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.045, 36), black);
+  drip.position.y = 0.39; stove.add(drip);
+  const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.34, 0.09, 36), brass);
+  burner.position.y = 0.45; stove.add(burner);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.06, 28), black);
+  cap.position.y = 0.515; stove.add(cap);
+  // tatakan panci: 4 palang besi
+  for (let i = 0; i < 4; i++) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.045, 0.09), black);
+    const a = i * Math.PI / 4 + 0.39;
+    bar.rotation.y = a; bar.position.y = 0.66; bar.castShadow = true; stove.add(bar);
+    for (const s of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.24, 0.07), black);
+      leg.position.set(Math.cos(a) * 0.38 * s, 0.54, -Math.sin(a) * 0.38 * s);
+      stove.add(leg);
+    }
+  }
+  // kenop kompor
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.09, 18), black);
+  knob.rotation.x = Math.PI / 2; knob.position.set(0.34, 0.18, 0.55); stove.add(knob);
+  const knobMark = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.02), M(0xffc400, 0.5, 0));
+  knobMark.position.set(0.34, 0.24, 0.60); stove.add(knobMark);
+  // api biru: kerucut-kerucut mengelilingi burner + inti terang
+  flameGroup.position.set(STOVE.x, 0.545, STOVE.z); scene.add(flameGroup);
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0x2f7bff, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false });
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xbfe2ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+  window.__flames = [];
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const f = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.30, 8), flameMat);
+    f.position.set(Math.cos(a) * 0.255, 0.13, Math.sin(a) * 0.255);
+    f.rotation.z = Math.cos(a) * 0.22; f.rotation.x = -Math.sin(a) * 0.22;
+    f.userData = { ph: i * 1.37 };
+    flameGroup.add(f); __flames.push(f);
+    const core = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.17, 8), coreMat);
+    core.position.set(Math.cos(a) * 0.245, 0.07, Math.sin(a) * 0.245);
+    core.userData = { ph: i * 1.37 + 0.6 };
+    flameGroup.add(core); __flames.push(core);
+  }
+  const center = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.34, 12), flameMat);
+  center.position.y = 0.15; center.userData = { ph: 0.4 };
+  flameGroup.add(center); __flames.push(center);
+  flameLight.position.set(STOVE.x, 0.85, STOVE.z + 0.25);
+}
+
+// ================= OVERLAY 2D =================
+const ov = document.getElementById('ov').getContext('2d');
+const FONT = '"IBM Plex Mono", monospace';
+function project(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * W, y: (-p.y * 0.5 + 0.5) * H, behind: p.z > 1 };
+}
+function headline(lines, t0, t1, t) {
+  if (!lines || t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 22px ' + FONT;
+  ov.fillStyle = 'rgba(16,20,26,0.85)'; ov.fillRect(24, 26, 36 + ov.measureText(lines[0]).width, 40);
+  ov.fillStyle = '#F4B63F'; ov.fillRect(24, 26, 5, 40);
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.fillText(lines[0], 44, 47);
+  ov.restore();
+}
+function bigCard(main, sub, t0, dur, t, color = '#F4B63F', y = 86, w = 560, h = 106, fontMain = 44, fontSub = 19) {
+  if (t < t0 || t > t0 + dur) return;
+  const a = Math.min(1, (t - t0) * 3, (t0 + dur - t) * 1.2);
+  ov.save(); ov.globalAlpha = a;
+  ov.textAlign = 'center'; ov.textBaseline = 'middle';
+  ov.fillStyle = 'rgba(16,20,26,0.95)';
+  const x = (W - w) / 2;
+  ov.beginPath(); ov.roundRect(x, y, w, h, 18); ov.fill();
+  ov.strokeStyle = color; ov.lineWidth = 3; ov.stroke();
+  let fm = fontMain;
+  ov.font = 'bold ' + fm + 'px ' + FONT;
+  while (fm > 26 && ov.measureText(main).width > w - 40) { fm -= 4; ov.font = 'bold ' + fm + 'px ' + FONT; }
+  ov.fillStyle = color;
+  ov.fillText(main, W / 2, y + h * 0.42);
+  if (sub) {
+    let fs = fontSub;
+    ov.font = 'bold ' + fs + 'px ' + FONT;
+    while (fs > 14 && ov.measureText(sub).width > w - 40) { fs -= 2; ov.font = 'bold ' + fs + 'px ' + FONT; }
+    ov.fillStyle = '#FFF';
+    ov.fillText(sub, W / 2, y + h * 0.8);
+  }
+  ov.restore();
+}
+function label(anchorV, text, sub, t0, t1, t, side = 1, dy = 0, opts = {}) {
+  if (t < t0 || t > t1 || !anchorV) return;
+  const p = project(anchorV); if (p.behind) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 19px ' + FONT;
+  let tw = ov.measureText(text).width + 24;
+  if (sub) { ov.font = '15px ' + FONT; tw = Math.max(tw, ov.measureText(sub).width + 24); ov.font = 'bold 19px ' + FONT; }
+  const boxH = sub ? 60 : 38;
+  let bx, by;
+  if (opts.pin) {
+    bx = clamp(opts.pin.x, 8, W - tw - 8);
+    by = clamp(opts.pin.y, 70, H - 90);
+  } else {
+    bx = clamp(p.x + 14 * side - (side < 0 ? tw : 0), 8, W - tw - 8);
+    by = clamp(p.y - 46 + dy, 70, H - 90);
+  }
+  if (opts.pin) {
+    const ex = clamp(p.x, 8, W - 8), ey = clamp(p.y, 90, 1040);
+    const sx = clamp(bx + tw / 2, 8, W - 8), sy = by + boxH;
+    ov.lineCap = 'round';
+    for (const [col, w] of [['rgba(16,20,26,0.9)', 5], ['rgba(255,255,255,0.9)', 2]]) {
+      ov.strokeStyle = col; ov.lineWidth = w;
+      ov.beginPath(); ov.moveTo(sx, sy); ov.lineTo(ex, ey); ov.stroke();
+    }
+  }
+  ov.fillStyle = '#FFC400';
+  ov.beginPath(); ov.arc(p.x, p.y, 7, 0, Math.PI * 2); ov.fill();
+  ov.strokeStyle = 'rgba(255,255,255,0.9)'; ov.lineWidth = 2; ov.stroke();
+  ov.fillStyle = 'rgba(16,20,26,0.88)';
+  ov.beginPath(); ov.roundRect(bx, by, tw, boxH, 8); ov.fill();
+  ov.strokeStyle = 'rgba(244,182,63,0.9)'; ov.lineWidth = 1.5; ov.stroke();
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.font = 'bold 19px ' + FONT;
+  ov.fillText(text, bx + 12, by + 20);
+  if (sub) { ov.fillStyle = '#FFC400'; ov.font = '15px ' + FONT; ov.fillText(sub, bx + 12, by + 46); }
+  ov.restore();
+}
+function captions(t) {
+  const state = captionStateAt(t);
+  if (!state) return;
+  const cur = state.current;
+  const cueWords = state.cueWords;
+  ov.save();
+  ov.textAlign = 'left'; ov.textBaseline = 'alphabetic';
+  const baseY = H - 190, textX = 48, maxW = W - 2 * textX;
+  ov.font = 'bold 26px ' + FONT;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  ov.fillStyle = 'rgba(0,0,0,0.55)';
+  ov.beginPath(); ov.roundRect(20, baseY - 42, W - 40, lines.length * 40 + 26, 12); ov.fill();
+  lines.forEach((l, li) => {
+    let x = textX;
+    l.forEach((w) => {
+      const isCur = w.gi === cur.gi;
+      ov.fillStyle = isCur ? '#FFC400' : '#FFFFFF';
+      ov.fillText(w.w, x, baseY + li * 40);
+      x += ov.measureText(w.w + ' ').width;
+    });
+  });
+  ov.restore();
+}
+function closingText(main, sub, t0, t1, t) {
+  if (t < t0 || t > t1) return;
+  const a = clamp((t - t0) * 8, 0, 1);
+  ov.save(); ov.globalAlpha = a; ov.textAlign = 'center';
+  ov.fillStyle = 'rgba(16,20,26,0.95)';
+  ov.beginPath(); ov.roundRect(30, 96, W - 60, 170, 18); ov.fill();
+  ov.strokeStyle = '#F4B63F'; ov.lineWidth = 3; ov.stroke();
+  ov.fillStyle = '#F4B63F'; ov.font = 'bold 46px ' + FONT;
+  ov.fillText(main, W / 2, 172);
+  ov.fillStyle = '#FFF'; ov.font = 'bold 24px ' + FONT;
+  ov.fillText(sub, W / 2, 232);
+  ov.restore();
+}
+function ctaIcons(t0, t1, t, cy = 800) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 2, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a * 0.9; ov.translate(W - 66, cy);
+  ov.fillStyle = 'rgba(16,20,26,0.75)';
+  ov.beginPath(); ov.roundRect(-26, -26, 52, 132, 14); ov.fill();
+  const drawHeart = (y) => { ov.fillStyle = '#FF5A5A'; ov.beginPath();
+    ov.moveTo(0, y + 8); ov.bezierCurveTo(-14, y - 4, -6, y - 16, 0, y - 6);
+    ov.bezierCurveTo(6, y - 16, 14, y - 4, 0, y + 8); ov.fill(); };
+  const drawShare = (y) => { ov.strokeStyle = '#FFF'; ov.lineWidth = 3; ov.beginPath();
+    ov.arc(-4, y, 4, 0, Math.PI * 2); ov.arc(8, y - 10, 4, 0, Math.PI * 2); ov.arc(8, y + 10, 4, 0, Math.PI * 2);
+    ov.moveTo(0, y - 2); ov.lineTo(5, y - 8); ov.moveTo(0, y + 2); ov.lineTo(5, y + 8); ov.stroke(); };
+  const drawPlus = (y) => { ov.fillStyle = '#FFF'; ov.fillRect(-2, y - 10, 4, 20); ov.fillRect(-10, y - 2, 20, 4); };
+  drawHeart(0); drawShare(44); drawPlus(84);
+  ov.restore();
+}
+
+// ---- Jalur kamera dunia (satu jalur menerus, tanpa hard cut) ----
+// [t, camX, camY, camZ, lookX, lookY, lookZ, fov]
+// Tabung di x=-0,55 (tinggi 2,70), kompor x=1,62. Kartu hook di
+// y92-204px: puncak tabung dijaga di bawah kartu, subjek utuh.
+const CAM_KEYS = [
+  [0.00, 1.85, 2.12, 6.55, -0.10, 1.46, 0, 50],
+  [3.00, 1.35, 2.00, 6.20, -0.22, 1.42, 0, 50],
+  [5.88, 0.70, 1.92, 5.90, -0.42, 1.38, 0, 50],
+  [8.90, -0.05, 1.82, 5.65, -0.52, 1.32, 0, 50],
+  [11.86, -0.95, 1.88, 5.65, -0.52, 1.34, 0, 50],
+  [15.10, -2.05, 2.02, 5.40, -0.52, 1.36, 0, 50],
+  [18.36, -1.25, 2.32, 5.75, -0.10, 1.58, 0, 50],
+  [21.30, 0.55, 2.80, 5.85, 0.30, 1.82, 0.1, 50],
+  [24.16, 1.25, 2.52, 5.60, 0.12, 1.66, 0.1, 50],
+  [27.40, 0.45, 1.68, 5.15, -0.52, 1.20, 0, 50],
+  [30.60, -0.30, 1.56, 5.00, -0.52, 1.16, 0, 50],
+  [32.92, -1.05, 1.72, 5.30, -0.52, 1.24, 0, 50],
+  [36.00, -1.95, 1.94, 5.50, -0.52, 1.32, 0, 50],
+  [39.02, -1.10, 1.82, 5.45, -0.52, 1.28, 0, 50],
+  [42.20, 0.15, 1.64, 5.20, -0.52, 1.18, 0, 50],
+  [45.32, 0.90, 1.72, 5.50, -0.48, 1.26, 0, 50],
+  [48.90, 1.75, 1.86, 5.65, -0.40, 1.32, 0, 50],
+  [52.40, 1.50, 2.02, 6.05, -0.20, 1.42, 0, 50],
+  [55.60, 1.15, 2.10, 6.45, -0.05, 1.46, 0, 51],
+  [59.00, 0.90, 2.14, 6.70, 0.02, 1.48, 0, 51],
+];
+function keysAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0].slice(1);
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) {
+      if (b[0] - a[0] < 1e-9) return b.slice(1);
+      const u = smooth((t - a[0]) / (b[0] - a[0]));
+      return a.slice(1).map((v, k) => lerp(v, b[k + 1], u));
+    }
+  }
+  return keys[keys.length - 1].slice(1);
+}
+window.__keysOk = CAM_KEYS.every(k => k.length === 8);
+if (!window.__keysOk) console.error('KEYS BAD: CAM key length mismatch');
+
+// opasitas ghost badan tabung per waktu (1 = pekat, 0,24 = ghost)
+const GHOST_KEYS = [
+  [0, 1.0], [5.30, 1.0], [6.66, 0.58], [9.20, 0.26], [11.86, 0.26],
+  [18.36, 0.32], [21.00, 0.28], [24.16, 0.25], [32.92, 0.27],
+  [36.50, 0.42], [39.02, 0.72], [40.60, 0.97], [45.32, 0.97],
+  [47.60, 0.42], [52.40, 0.42], [54.20, 0.97], [59.0, 0.97],
+];
+// intensitas mendidih (gelembung) per waktu
+const BOIL_KEYS = [
+  [0, 0.35], [5.30, 0.45], [9.0, 0.55], [18.36, 0.6], [21.0, 0.85],
+  [24.90, 1.0], [32.92, 1.0], [39.02, 0.9], [45.32, 0.8], [52.4, 0.65], [59.0, 0.55],
+];
+// embun di permukaan: 0..1 (sudah berembun di frame pertama)
+const DEW_KEYS = [
+  [0, 0.75], [5.88, 0.8], [11.86, 0.82], [24.16, 0.88], [32.92, 0.92],
+  [36.50, 1.0], [45.32, 1.0], [52.40, 0.95], [59.0, 0.92],
+];
+function tankAnchor(x, y, z) { return tankGroup.localToWorld(new THREE.Vector3(x, y, z)); }
+
+// ---- renderFrame ----
+function renderFrame(t) {
+  t = clamp(t, 0, DUR - 0.01);
+  window.__lastT = t;
+  const si = SCENE_WORDS.findIndex((s, i) => t >= s.t0 && t < SCENE_END[i]);
+  const ghost = valAt(GHOST_KEYS, t);
+  const boil = valAt(BOIL_KEYS, t);
+  const dewAmt = valAt(DEW_KEYS, t);
+  // --- badan tabung: ghost + tint dingin saat dinding mendingin ---
+  if (tankMat) {
+    tankMat.opacity = ghost;
+    tankMat.depthWrite = ghost > 0.85;
+    const cold = smoothstep(wordAt(5, 5), wordAt(6, 1), t) * (1 - smoothstep(52.4, 56.0, t) * 0.6);
+    const pale = clamp(1 - ghost, 0, 1); // ghost krem pucat (referensi Kita Bedah)
+    tankMat.color.setRGB(
+      lerp(lerp(1, 0.82, cold), 1.30, pale * 0.8),
+      lerp(lerp(1, 0.92, cold), 1.12, pale * 0.8),
+      lerp(lerp(1, 1.08, cold), 0.95, pale * 0.8));
+    tankMat.emissive = tankMat.emissive || new THREE.Color(0);
+    tankMat.emissive.setRGB(0, 0.02 * cold, 0.05 * cold);
+  }
+  // --- cairan + permukaan beriak ---
+  if (window.__liqMat) __liqMat.opacity = 0.38 + 0.45 * (1 - ghost);
+  if (window.__surf) {
+    const rip = 1 + 0.012 * Math.sin(t * 7.3) * boil;
+    __surf.scale.set(rip, rip, 1);
+    __surf.position.y = LIQ_Y + 0.001 + 0.0016 * Math.sin(t * 5.1) * boil;
+  }
+  // --- gelembung mendidih naik di cairan ---
+  {
+    const pos = bubbles.geometry.attributes.position;
+    for (let i = 0; i < BUB_N; i++) {
+      const s = bubSeed[i];
+      const u = ((t * 0.14 * s.sp * (0.4 + boil) + s.ph) % 1 + 1) % 1;
+      const y = 0.065 + u * (LIQ_Y - 0.075);
+      const rMax = radiusAt(y) * 0.88;
+      const rr = s.rr * rMax;
+      const wob = 0.006 * Math.sin(t * 6 + s.ph * 40);
+      pos.setXYZ(i, Math.cos(s.a + t * 0.25 * s.sp) * rr + wob, y, Math.sin(s.a + t * 0.25 * s.sp) * rr);
+    }
+    pos.needsUpdate = true;
+    bubbles.material.opacity = (0.25 + 0.7 * boil) * clamp(1.15 - ghost, 0.12, 1);
+    bubbles.material.size = 0.038 + 0.028 * boil;
+  }
+  // --- uap berputar di atas cairan menuju katup ---
+  {
+    const pos = vapor.geometry.attributes.position;
+    for (let i = 0; i < VAP_N; i++) {
+      const s = vapSeed[i];
+      const u = ((t * 0.11 * s.sp * (0.5 + boil) + s.ph) % 1 + 1) % 1;
+      const y = LIQ_Y + 0.015 + u * 0.27;
+      const rMax = radiusAt(Math.min(y, 0.46)) * 0.85 * (1 - u * 0.75);
+      const a = s.a + t * (0.7 + boil) * s.sp + u * 2.2;
+      pos.setXYZ(i, Math.cos(a) * s.rr * rMax, y, Math.sin(a) * s.rr * rMax);
+    }
+    pos.needsUpdate = true;
+    vapor.material.opacity = 0.65 * clamp(1.15 - ghost, 0.1, 1);
+  }
+  // --- embun permukaan (tumbuh berlapis) + frost ---
+  dewLayers.forEach((layer, L) => {
+    const pos = layer.pts.geometry.attributes.position;
+    const grow = clamp(dewAmt * 1.5 - L * 0.42, 0, 1);
+    for (let i = 0; i < layer.seeds.length; i++) {
+      const s = layer.seeds[i];
+      const r = radiusAt(s.y) + 0.004;
+      const tw = 0.002 * Math.sin(t * 2.4 + s.tw);
+      pos.setXYZ(i, Math.sin(s.a) * (r + tw), s.y, Math.cos(s.a) * (r + tw));
+    }
+    pos.needsUpdate = true;
+    layer.pts.material.opacity = 0.85 * grow * clamp(ghost + 0.25, 0, 1);
+    layer.pts.material.size = (0.040 + 0.026 * grow) * (1 - L * 0.16);
+  });
+  {
+    const pos = frost.geometry.attributes.position;
+    for (let i = 0; i < FROST_N; i++) {
+      const s = frostSeed[i];
+      const r = radiusAt(s.y) + 0.003;
+      pos.setXYZ(i, Math.sin(s.a) * r, s.y, Math.cos(s.a) * r);
+    }
+    pos.needsUpdate = true;
+    const frostAmt = smoothstep(wordAt(5, 5), wordAt(6, 6), t) * (1 - smoothstep(50.0, 55.0, t) * 0.55);
+    frost.material.opacity = 0.5 * frostAmt * clamp(ghost + 0.2, 0, 1);
+  }
+  // --- tetes meluncur turun + genangan membesar ---
+  for (const d of drips) {
+    const u = ((t * d.sp * (0.6 + dewAmt) + d.ph) % 1 + 1) % 1;
+    const y = d.yTop - u * (d.yTop - 0.055);
+    const r = radiusAt(y) + 0.006;
+    d.mesh.position.set(Math.sin(d.a) * r, y, Math.cos(d.a) * r);
+    const sc = (0.7 + u * 0.8) * clamp(ghost + 0.3, 0, 1);
+    d.mesh.scale.set(sc, sc * (1.4 + u * 0.9), sc * 0.55);
+    d.mesh.visible = ghost > 0.4;
+  }
+  if (window.__puddle) {
+    const ps = 0.75 + 0.45 * smoothstep(0, 45, t) + 0.03 * Math.sin(t * 1.7);
+    __puddle.scale.set(ps, ps * 0.72, 1);
+  }
+  // --- panas tersedot dari dinding (S6) ---
+  {
+    const pos = heatPts.geometry.attributes.position;
+    for (let i = 0; i < HEAT_N; i++) {
+      const s = heatSeed[i];
+      const u = ((t * 0.30 * s.sp + s.ph) % 1 + 1) % 1;
+      const r = lerp(radiusAt(s.y) - 0.008, radiusAt(s.y) * 0.45, u);
+      pos.setXYZ(i, Math.sin(s.a) * r, s.y + 0.01 * Math.sin(t * 3 + s.ph * 20), Math.cos(s.a) * r);
+    }
+    pos.needsUpdate = true;
+    heatPts.material.opacity = 0.95 * env(t, wordAt(5, 3), 39.02, 0.6);
+  }
+  // --- panah tekanan (S3) ---
+  {
+    const press = env(t, wordAt(2, 2), 18.36, 0.6);
+    for (const grp of pressArrows) {
+      const a = grp.userData.a;
+      const y = 0.20;
+      const rBase = radiusAt(y) + 0.085 - 0.028 * (0.5 + 0.5 * Math.sin(t * 4.2));
+      grp.position.set(Math.sin(a) * rBase, y, Math.cos(a) * rBase);
+      grp.lookAt(tankGroup.localToWorld(new THREE.Vector3(0, y, 0)));
+      grp.rotateX(-Math.PI / 2);
+      grp.userData.mat.opacity = 0.95 * press;
+      grp.visible = press > 0.02;
+    }
+  }
+  // --- cincin garis embun (S8) ---
+  dewRing.material.opacity = 0.95 * env(t, wordAt(7, 0), 52.4, 0.5);
+  dewRing.scale.setScalar(1 + 0.02 * Math.sin(t * 5));
+  dewRing.visible = dewRing.material.opacity > 0.02;
+  // --- kabut dingin ---
+  {
+    const pos = mist.geometry.attributes.position;
+    for (let i = 0; i < MIST_N; i++) {
+      const s = mistSeed[i];
+      const a = s.a + t * s.sp;
+      pos.setXYZ(i, TANK_X + Math.cos(a) * s.rr, s.y + 0.12 * Math.sin(t * 0.6 + s.ph * 9), Math.sin(a) * s.rr * 0.7 + 0.25);
+    }
+    pos.needsUpdate = true;
+    mist.material.opacity = 0.05 + 0.10 * smoothstep(wordAt(5, 5), wordAt(6, 6), t);
+  }
+  // --- api kompor + aliran gas ---
+  const flameAmt = 0.62 + 0.38 * smoothstep(wordAt(3, 0), wordAt(3, 2), t);
+  for (const f of __flames) {
+    const fl = 0.82 + 0.30 * Math.sin(t * 11 + f.userData.ph) + 0.12 * Math.sin(t * 23 + f.userData.ph * 2);
+    f.scale.set(flameAmt, flameAmt * fl, flameAmt);
+  }
+  flameLight.intensity = (2.4 + 0.9 * Math.sin(t * 13.7) + 0.4 * Math.sin(t * 29)) * flameAmt;
+  {
+    const pos = gasPts.geometry.attributes.position;
+    const gasSpeed = 0.10 + 0.16 * smoothstep(wordAt(3, 3), wordAt(3, 8), t);
+    for (let i = 0; i < GAS_N; i++) {
+      const s = gasSeed[i];
+      const u = ((t * gasSpeed + s.ph) % 1 + 1) % 1;
+      const p = hoseCurve.getPointAt(u);
+      pos.setXYZ(i, p.x + s.jx, p.y + s.jy, p.z);
+    }
+    pos.needsUpdate = true;
+    gasPts.material.opacity = 0.35 + 0.55 * smoothstep(wordAt(3, 3), wordAt(3, 8), t);
+  }
+  // --- kamera ---
+  const [cx, cy, cz, lx, ly, lz, fov] = keysAt(CAM_KEYS, t);
+  camera.position.set(cx, cy, cz);
+  camera.lookAt(lx, ly, lz);
+  camera.fov = fov; camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  // ---- overlay ----
+  ov.clearRect(0, 0, W, H);
+  const s = SUBS[si];
+  if (s) headline(s.headline, s.t0 + 0.2, s.t1, t);
+  if (si === 0) {
+    bigCard('BEREMBUN SEPERTI GELAS ES', 'TABUNG GAS INI', 0.25, wordAt(0, 7) - 0.25, t, '#7fd4ff', 86, 600, 106, 40, 19);
+    bigCard('ISINYA SEDANG MENDIDIH', 'DI DALAMNYA', wordAt(0, 7), 5.88 - wordAt(0, 7) + 0.4, t, '#FF5A3C', 86, 600, 106, 42, 19);
+    label(tankAnchor(0.10, 0.20, 0.17), 'EMBUN MENETES', 'seperti gelas es', wordAt(0, 3), 5.88, t, 1, 0, { pin: { x: 330, y: 800 } });
+  }
+  if (si === 1) {
+    bigCard('NAMANYA GAS', 'ISINYA SEBAGIAN BESAR CAIRAN', wordAt(1, 7), 11.86 - wordAt(1, 7) + 0.3, t, '#F4B63F', 86, 600, 106, 48, 19);
+    label(tankAnchor(0.05, 0.17, 0.16), 'CAIRAN LPG', 'di bagian bawah', wordAt(1, 10), 11.86, t, 1, 0, { pin: { x: 330, y: 800 } });
+    label(tankAnchor(-0.04, 0.38, 0.13), 'UAP', 'di bagian atas', wordAt(1, 7), wordAt(1, 10), t, 1, 0, { pin: { x: 330, y: 800 } });
+  }
+  if (si === 2) {
+    bigCard('DITEKAN SAMPAI RAPAT', 'SATU TABUNG KECIL, MUAT BANYAK', wordAt(2, 2), 18.36 - wordAt(2, 2) + 0.3, t, '#F4B63F', 86, 620, 106, 42, 19);
+    label(tankAnchor(0.12, 0.24, 0.15), 'CAIRAN TERTEKAN', 'rapat di dalam tabung', wordAt(2, 5), 18.36, t, 1, 0, { pin: { x: 300, y: 800 } });
+  }
+  if (si === 3) {
+    bigCard('UAP KELUAR KE API', 'LEWAT REGULATOR + SELANG', wordAt(3, 7), 24.16 - wordAt(3, 7) + 0.3, t, '#FF5A3C', 86, 580, 106, 44, 19);
+    label(new THREE.Vector3(TANK_X, VALVE.y + 0.30, 0.1), 'REGULATOR', 'menurunkan tekanan', wordAt(3, 3), wordAt(3, 8), t, 1, 0, { pin: { x: 60, y: 800 } });
+    label(new THREE.Vector3(STOVE.x, 0.72, STOVE.z), 'API KOMPOR', 'uap mengalir ke sini', wordAt(3, 8), 24.16, t, 1, 0, { pin: { x: 330, y: 800 } });
+  }
+  if (si === 4) {
+    bigCard('CAIRAN MENDIDIH', 'BERUBAH JADI UAP PENGGANTI', wordAt(4, 3), wordAt(4, 11) - wordAt(4, 3) + 0.3, t, '#FF5A3C', 86, 560, 106, 48, 19);
+    label(tankAnchor(0.06, 0.15, 0.16), 'GELEMBUNG MENDIDIH', 'cairan jadi uap baru', wordAt(4, 5), wordAt(4, 11), t, 1, 0, { pin: { x: 290, y: 800 } });
+    ctaIcons(wordAt(4, 14), 32.92, t, 800);
+  }
+  if (si === 5) {
+    bigCard('BUTUH PANAS', 'DISEDOT DARI DINDING TABUNG', wordAt(5, 3), 39.02 - wordAt(5, 3) + 0.3, t, '#ffa63d', 86, 580, 106, 52, 19);
+    label(tankAnchor(0.14, 0.22, 0.14), 'PANAS DINDING', 'tersedot ke cairan', wordAt(5, 5), 39.02, t, 1, 0, { pin: { x: 300, y: 800 } });
+  }
+  if (si === 6) {
+    bigCard('DINDING MENDINGIN', 'UAP AIR MENGEMBUN DI PERMUKAAN', wordAt(6, 0), 45.32 - wordAt(6, 0) + 0.3, t, '#7fd4ff', 86, 620, 106, 46, 18);
+    label(tankAnchor(0.11, 0.18, 0.16), 'EMBUN TERBENTUK', 'persis seperti gelas es', wordAt(6, 6), 45.32, t, 1, 0, { pin: { x: 290, y: 800 } });
+  }
+  if (si === 7) {
+    bigCard('GARIS EMBUN', '= BATAS CAIRAN DI DALAM', wordAt(7, 3), 52.4 - wordAt(7, 3) + 0.3, t, '#3ddc5a', 86, 560, 106, 52, 20);
+    label(tankAnchor(0.16, LIQ_Y, 0.12), 'GARIS EMBUN', 'penunjuk sisa isi', wordAt(7, 7), 52.4, t, 1, 0, { pin: { x: 300, y: 800 } });
+  }
+  if (si === 8) {
+    bigCard('NORMAL, BUKAN BOCOR', 'TABUNG BEREMBUN ITU WAJAR', wordAt(8, 0), wordAt(8, 6) - wordAt(8, 0) + 0.3, t, '#3ddc5a', 86, 580, 106, 46, 19);
+    closingText('VIDEO APA SELANJUTNYA?', 'Tulis di komentar', wordAt(8, 6), 59.0, t);
+  }
+  captions(t);
+}
+window.renderFrame = renderFrame;
+window.__ready = true;
+window.WORDS = WORDS;
+window.SCENE_END = SCENE_END;
+window.DUR = DUR;
+renderFrame(0);
+</script>
+<audio id="nar" src="narasi-lpg-v2.mp3" preload="auto"></audio>
+<canvas id="rec" width="720" height="1280" style="display:none"></canvas>
+<script>
+(function(){
+  var infoScene=document.getElementById('infoScene'),
+      infoSentence=document.getElementById('infoSentence'),
+      infoTime=document.getElementById('infoTime'),
+      stage=document.getElementById('stage'),
+      grid=document.getElementById('sceneGrid'),
+      playAllBtn=document.getElementById('playAllBtn'),
+      btn=document.getElementById('recBtn'),
+      statusEl=document.getElementById('status'), dl=document.getElementById('dlBtn'),
+      audio=document.getElementById('nar'),
+      glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
+      recC=document.getElementById('rec'), rctx=recC.getContext('2d');
+  var DUR=59.0, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
+    var s=parseInt(q.get('scene'),10); if(s>=1&&s<=7) PARAM_SCENE=s-1;
+    var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
+  var SCENE_END=[5.88,11.86,18.36,24.16,32.92,39.02,45.32,52.4,59.0];
+  var SCENE_START=[0,5.88,11.86,18.36,24.16,32.92,39.02,45.32,52.4];
+  var SCENES=[
+    {title:'Hook — berembun seperti gelas es', sent:'Tabung gas ini berembun seperti gelas es. Di dalamnya, isinya sedang mendidih.'},
+    {title:'Namanya gas, isinya cairan', sent:'Namanya memang gas, tapi isi tabung ini sebagian besar justru berbentuk cairan.'},
+    {title:'Ditekan sampai rapat', sent:'Cairan itu ditekan sampai rapat, supaya satu tabung kecil muat bahan bakar yang banyak.'},
+    {title:'Uap keluar ke api', sent:'Saat kompor menyala, uap di bagian atas tabung keluar mengalir menuju api.'},
+    {title:'Cairan mendidih + CTA', sent:'Cairan di bawahnya langsung mendidih, berubah jadi uap pengganti yang baru. Kalau baru tahu, like, share, dan follow dulu ya.'},
+    {title:'Panas disedot dinding', sent:'Mendidih itu butuh panas, dan panasnya disedot dari dinding tabung itu sendiri.'},
+    {title:'Dinding mendingin, mengembun', sent:'Dindingnya mendingin, uap air di udara mengembun di permukaannya, persis seperti gelas es.'},
+    {title:'Garis embun = sisa isi', sent:'Garis embunnya menunjukkan batas cairan di dalam, jadi itu penunjuk sisa isi tabungmu.'},
+    {title:'Penutup — normal, bukan bocor', sent:'Tabung berembun itu normal, bukan bocor. Video apa yang mau kamu tonton selanjutnya?'}
+  ];
+  // Kalimat per kalimat dari WORDS (timing Whisper asli) — untuk bar info.
+  // Dibangun LAZY di warmup(): IIFE ini jalan SEBELUM module script, jadi
+  // window.WORDS belum ada saat file ini di-parse.
+  var SENTENCES=[];
+  function buildSentences(){
+    if(SENTENCES.length) return;
+    try{
+      var cur=null;
+      (window.WORDS||[]).forEach(function(w){
+        if(!cur) cur={t0:w.t0,t1:w.t1,text:w.w};
+        else { cur.t1=w.t1; cur.text+=' '+w.w; }
+        if(/[.!?]$/.test(w.w)){ SENTENCES.push(cur); cur=null; }
+      });
+      if(cur) SENTENCES.push(cur);
+    }catch(e){}
+  }
+  function sentenceAt(t){
+    buildSentences();
+    for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
+    return '';
+  }
+  function fmt(t){ var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+  SCENES.forEach(function(sc,i){
+    var b=document.createElement('button');
+    b.className='sceneBtn'; b.id='sceneBtn'+i;
+    b.innerHTML='<b>Adegan '+(i+1)+' · '+sc.title+'</b><span class="tm">'+fmt(SCENE_START[i])+'–'+fmt(SCENE_END[i])+' · '+(SCENE_END[i]-SCENE_START[i]).toFixed(1)+' dtk</span><span class="sent">'+sc.sent+'</span>';
+    b.onclick=function(){ if(recording) return; playScene(i); };
+    grid.appendChild(b);
+  });
+  // Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan — VP9
+  // software di HP hanya sanggup ~14,5 fps), lalu VP8, terakhir VP9.
+  // ?codec=vp8 / ?codec=vp9 memaksa codec tertentu (untuk tes).
+  function pickMime(){
+    var prefs = CODEC==='vp9'
+      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+      : CODEC==='vp8'
+      ? ['video/webm;codecs=vp8,opus','video/webm']
+      : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+         'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+    for(var i=0;i<prefs.length;i++){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+    }
+    return '';
+  }
+  function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
+  var actx=null, mediaDest=null, wakeLock=null, rec=null, chunks=[], recording=false,
+      endWall=0, lastRender=0, lastInfo=0, lastT=0, framesDrawn=0,
+      mode='idle', playEnd=DUR, playStartWall=0, playT0=0, rafRunning=false, lastMime='', lastScene=-1, warmed=false;
+
+  function rendererInfo(){
+    try{
+      var gl=glC.getContext('webgl2')||glC.getContext('webgl');
+      var ext=gl.getExtension('WEBGL_debug_renderer_info');
+      return ext? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    }catch(e){ return 'n/a'; }
+  }
+  var iv=setInterval(function(){
+    if(window.__ready){
+      clearInterval(iv);
+      warmup();
+    }
+  },200);
+
+  // Pemanasan: render 3 frame representatif (awal / interior / rumble) supaya
+  // shader terkompilasi SEBELUM REC ditekan — di HP ~instan, di SwiftShader
+  // beberapa detik. Preview akhir di t=0.
+  async function warmup(){
+    statusEl.textContent='Memuat scene Tabung LPG…';
+    for (let wi=0; wi<200 && !window.__tankLoaded; wi++) { await new Promise(function(r){ setTimeout(r, 100); }); }
+    for (const wt of [0, 28, 58]) {
+      window.renderFrame(wt);
+      rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+    window.renderFrame(0);
+    rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+    warmed=true;
+    buildSentences();
+    statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
+    btn.disabled=false;
+    if(PARAM_SCENE>=0){ seekPreview(SCENE_START[PARAM_SCENE]); }
+    else if(PARAM_T>=0){ seekPreview(PARAM_T); }
+    else { updateInfo(0); }
+  }
+
+  function updateInfo(t){
+    var si=SCENE_END.findIndex(function(e){return t<e;}); if(si<0) si=8;
+    if(mode!=='idle') lastScene=si;
+    infoScene.textContent='Adegan '+(si+1)+' · '+SCENES[si].title;
+    var s=sentenceAt(t); if(s) infoSentence.textContent='“'+s+'”';
+    infoTime.textContent='t = '+t.toFixed(1)+' / '+DUR+' dtk';
+    for(var i=0;i<9;i++){ var b=document.getElementById('sceneBtn'+i); if(b) b.classList.toggle('active', i===lastScene); }
+  }
+  function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
+
+  // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
+  // Narasi Kore bersih 58,91 dtk: setelah audio habis, t jalan dari jam dinding.
+  // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
+  // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
+  // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
+  // Chrome (tanpa output audio) jam audio bisa lari ~6x lebih cepat dari waktu
+  // nyata — tanpa pengaman ini rekaman berhenti prematur. Di HP asli jam audio
+  // = jam hardware (real-time) sehingga pengaman ini tidak pernah aktif.
+  function wallT(now){ return (now-playStartWall)/1000; }
+  audio.addEventListener('ended', function(){ if(!endWall) endWall=performance.now(); });
+
+  // FASE 1 (tanpa narasi): bila audio gagal dimuat, t didorong jam dinding.
+  var NO_AUDIO=false;
+  audio.addEventListener('error', function(){ NO_AUDIO=true; });
+  setTimeout(function(){ if(audio.readyState===0) NO_AUDIO=true; }, 4000);
+  function audioTime(now){
+    if(NO_AUDIO) return Math.min(playT0 + wallT(now), DUR);
+    if(audio.ended && endWall) return Math.min(audio.duration + (now-endWall)/1000, DUR);
+    return Math.min(audio.currentTime, DUR);
+  }
+  // Seek yang tahan banting: currentTime yang dipasang SEBELUM metadata
+  // termuat diabaikan diam-diam oleh browser — tunggu metadata dulu, lalu
+  // pasang, lalu verifikasi; bila meleset, pasang ulang sekali.
+  async function seekAudio(t0){
+    if(NO_AUDIO) return;
+    if(audio.readyState<1){
+      await new Promise(function(res){
+        var done=false;
+        function fin(){ if(!done){ done=true; res(); } }
+        try{ audio.addEventListener('loadedmetadata', fin, {once:true}); }catch(e){}
+        setTimeout(fin, 3000);
+      });
+    }
+    try{ audio.currentTime=t0; }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 120); });
+    try{ if(Math.abs(audio.currentTime-t0)>0.5) audio.currentTime=t0; }catch(e){}
+  }
+  async function lockWake(){
+    try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='visible' && recording && !wakeLock) lockWake();
+  });
+
+  function stopPlayback(){ mode='idle'; try{ audio.pause(); }catch(e){} }
+  async function playFrom(t0, end, newMode){
+    if(recording) return;
+    stopPlayback();
+    endWall=0;
+    await seekAudio(t0);
+    mode=newMode; playEnd=end; playT0=t0; playStartWall=performance.now();
+    lastRender=0; lastInfo=0;
+    var p=audio.play();
+    if(p && p.catch) p.catch(function(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; mode='idle'; } });
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+    updateInfo(t0);
+    try{ stage.scrollIntoView({block:'start'}); }catch(e){}
+  }
+  function playScene(i){ playFrom(SCENE_START[i], SCENE_END[i], 'scene'); }
+  function playAll(){ playFrom(0, DUR, 'all'); }
+  playAllBtn.onclick=function(){ playAll(); };
+
+  function tick(now){
+    if(mode==='idle' && !recording){ rafRunning=false; return; }
+    var t=Math.min(audioTime(now), playT0 + wallT(now)+0.5);
+    lastT=t;
+    var endT=recording?DUR:playEnd;
+    if(t>=endT){
+      if(recording){ recording=false; mode='idle'; audio.pause(); try{ rec.stop(); }catch(e){} }
+      else { window.renderFrame(Math.min(endT,DUR)); updateInfo(Math.min(endT,DUR)); mode='idle'; audio.pause(); }
+      rafRunning=false; return;
+    }
+    if(now-lastRender>=33){ // render ~30 fps cukup untuk capture 24 fps
+      lastRender=now;
+      window.renderFrame(t);
+      if(recording){ rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0); framesDrawn++; }
+    }
+    if(now-lastInfo>150){
+      lastInfo=now; updateInfo(t);
+      if(recording){ statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(lastMime); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  btn.onclick=async function(){
+    if(recording) return;
+    stopPlayback();
+    btn.disabled=true; btn.style.display='none';
+    dl.style.display='none';
+    statusEl.textContent='Menyiapkan perekam…';
+    try{ await lockWake(); }catch(e){}
+    try{ await document.documentElement.requestFullscreen(); }catch(e){}
+    try{
+      if(!actx){
+        actx=new (window.AudioContext||window.webkitAudioContext)();
+        var src=actx.createMediaElementSource(audio);
+        mediaDest=actx.createMediaStreamDestination();
+        src.connect(mediaDest);
+        src.connect(actx.destination);
+      }
+      await actx.resume();
+    }catch(e){ statusEl.textContent='Audio gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    var vStream=recC.captureStream(24);
+    var stream=new MediaStream(vStream.getVideoTracks().concat(mediaDest.stream.getAudioTracks()));
+    var mime=pickMime();
+    if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
+    chunks=[];
+    try{
+      var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
+    }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    lastMime=mime;
+    window.__recDebug={mime:mime,actxState:function(){return actx?actx.state:'none';},
+      tracks:function(){return stream.getTracks().map(function(t){return t.kind+':'+t.readyState+(t.muted?':muted':'');});},
+      chunks:function(){return chunks.length;}, recState:function(){return rec?rec.state:'none';},
+      audioT:function(){return audio.currentTime;}, sceneT:function(){return lastT;},
+      frames:function(){return framesDrawn;}, warmed:function(){return warmed;}, errors:[],
+      grab: async function(){
+        try{
+          const t = stream.getVideoTracks()[0];
+          const bmp = await new ImageCapture(t).grabFrame();
+          return bmp.width+'x'+bmp.height;
+        }catch(e){ return 'ERR:'+e.message; }
+      }};
+    rec.onerror=function(ev){ window.__recDebug.errors.push(String((ev.error&&ev.error.name)||ev.error||'unknown')); };
+    rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop=function(){
+      console.log('[rekam] onstop chunks='+chunks.length);
+      var isMp4 = mime.indexOf('mp4')>=0;
+      var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
+      var url=URL.createObjectURL(blob);
+      dl.href=url; dl.download='ekormenekan-rekam-hp.'+(isMp4?'mp4':'webm');
+      dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+      dl.style.display='inline-block';
+      statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
+      infoScene.textContent='Rekaman selesai.';
+      btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
+      document.body.classList.remove('recording');
+      if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+      if(document.fullscreenElement){ try{document.exitFullscreen();}catch(e){} }
+    };
+    document.body.classList.add('recording');
+    audio.currentTime=0; endWall=0;
+    try{ await audio.play(); }catch(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; } }
+    recording=true;
+    mode='rec';
+    playT0=0;
+    playStartWall=performance.now();
+    rec.start(1000);
+    console.log('[rekam] mulai mime='+mime);
+    infoScene.textContent='● MEREKAM — jangan keluar dari halaman ini';
+    infoSentence.textContent='Codec: '+codecLabel(mime);
+    infoTime.textContent='t = 0,0 / '+DUR+' dtk';
+    lastRender=0; lastInfo=0;
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+  };
+
+  window.__sceneDebug={
+    scene:function(){ var si=SCENE_END.findIndex(function(e){return lastT<e;}); return si<0?6:si; },
+    t:function(){ return lastT; },
+    mode:function(){ return mode; },
+    playScene:playScene, playAll:playAll,
+    info:function(){ return infoScene.textContent+' | '+infoSentence.textContent+' | '+infoTime.textContent; },
+    audioT:function(){ return audio.currentTime; },
+    warmed:function(){ return warmed; },
+    sentences:function(){ return SENTENCES.length; }
+  };
+})();
+</script>
+</body></html>
