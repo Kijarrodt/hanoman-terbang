@@ -1,0 +1,1284 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Baterai HP Menggembung — Penonton Adegan</title>
+<script src="./tools/vendor/addons/libs/meshopt_decoder.js"></script>
+<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js","three/addons/":"./tools/vendor/addons/"}}</script>
+<style>
+/* --- PENONTON ADEGAN (8 Des 2026) --- */
+html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
+#info{padding:12px 14px;background:#141a22;border-bottom:1px solid #2a3340}
+#infoScene{font-size:20px;font-weight:800;color:#ffd60a}
+#infoSentence{font-size:15px;line-height:1.5;margin-top:6px;min-height:44px}
+#infoTime{font-size:14px;color:#9fb0c3;margin-top:4px}
+#stage{position:relative;width:min(100vw,56.25vh);max-width:480px;aspect-ratio:9/16;margin:8px auto;background:#000}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+#panel{max-width:720px;margin:0 auto;padding:10px 12px 28px}
+#sceneGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sceneBtn{text-align:left;background:#1a222d;color:#fff;border:2px solid #2a3340;border-radius:12px;padding:10px 12px;font:14px/1.45 monospace;cursor:pointer}
+.sceneBtn b{display:block;font-size:15px;color:#ffd60a}
+.sceneBtn .tm{color:#9fb0c3;font-size:12px}
+.sceneBtn .sent{display:block;margin-top:4px;font-size:12px;color:#dbe4ee;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sceneBtn.active{border-color:#f26b1d;background:#2a2118}
+#controls{display:flex;gap:10px;margin-top:12px}
+#playAllBtn{flex:1;font-size:18px;font-weight:800;padding:16px 10px;background:#1e8e3e;color:#fff;border:0;border-radius:12px}
+#recBtn{font-size:20px;font-weight:800;padding:16px 22px;background:#d21f1f;color:#fff;border:0;border-radius:12px}
+#recBtn:disabled{opacity:.5}
+#status{font-size:14px;margin-top:12px;min-height:20px}
+#dlBtn{display:inline-block;margin-top:10px;font-size:18px;font-weight:700;padding:14px 26px;background:#1e8e3e;color:#fff;border-radius:12px;text-decoration:none}
+body.recording #info,body.recording #panel{display:none}
+body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
+</style>
+</head><body>
+<div id="info"><div id="infoScene">Baterai HP Menggembung — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 61 dtk</div></div>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="ov" width="720" height="1280"></canvas></div>
+<div id="panel">
+<div id="sceneGrid"></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (61 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="status"></div>
+<a id="dlBtn" style="display:none" download="baterai-menggembung-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ===== KITA BEDAH — BATERAI HP MENGGEMBUNG =====
+// Slot SIANG Kamis 17 Des 2026, profil Kiki Rizki.
+// Hook final pilihan Kartika: "HP ini bisa terbakar di kantongmu.
+// Tandanya sudah terlihat."
+// Model: Mint "Modern Smartphone" CC0 1.0 (GLB 1.344.524 byte,
+// 19.648 segitiga, 1 mesh). CACAT MODEL: tekstur sisi layar (+z)
+// ikut menggambar modul kamera; ditutup di shader material mesh
+// itu sendiri (daerah kamera sisi +z diganti kaca layar gelap),
+// sisi belakang (-z) lensa 3D aslinya tetap. Layar terangkat =
+// DEFORMASI vertex mesh HP (panel depan berputar di engsel bawah),
+// kantong baterai di dalam bodi membengkak seperti bantal
+// (deformasi mesh kantong + tekstur label Li-ion), terlihat saat
+// bodi jadi ghost transparan. Interior memang tidak ada di model
+// (mesh tertutup), jadi kantong dibangun di dalam siluet HP.
+// Narasi Kore BERSIH tanpa arahan emosi, satu take 56,24 dtk,
+// atempo 0,92 -> 61,12 dtk agar tempo tiap adegan <=150 kata/mnt
+// (maks 148,8). Whisper small: 125 kata utuh urut (salah dengar:
+// lithium->litium, kantong->kantung, korsleting->korselet,
+// menambah->mendabah, servis->service). DUR 61,2 dtk, 8 adegan.
+// Kuning subtitle TEPAT SATU kata yang diucapkan (Kartika 12 Des).
+
+const SCENE_WORDS = [
+  { t0: 0, t1: 3.91, words: 'HP ini bisa terbakar di kantongmu. Tandanya sudah terlihat.'.split(' ') },
+  { t0: 3.91, t1: 10.87, words: 'Bukan layarnya yang rusak. Baterainya yang menggembung, membengkak seperti bantal kecil.'.split(' ') },
+  { t0: 10.87, t1: 21.22, words: 'Di dalam baterai lithium, reaksi kimia yang menua dan kepanasan menghasilkan gas. Kantong baterainya tertutup rapat, jadi gas itu tidak punya jalan keluar.'.split(' ') },
+  { t0: 21.22, t1: 27.85, words: 'Tekanannya terus naik, sampai layar atau penutup belakang terdorong terangkat dari rangkanya.'.split(' ') },
+  { t0: 27.85, t1: 37.5, words: 'Dan ini bagian berbahayanya: baterai yang menggembung itu baterai yang sudah rusak. Kalau baru tahu, like, share, dan follow dulu ya.'.split(' ') },
+  { t0: 37.5, t1: 44.96, words: 'Kalau ditusuk, ditekan, atau dicongkel, bagian dalamnya bisa korsleting dan terbakar dalam hitungan detik.'.split(' ') },
+  { t0: 44.96, t1: 53.78, words: 'Mengecasnya pun menambah energi ke sel yang sudah rusak. Jadi berhenti pakai, berhenti cas, dan ganti baterainya di servis resmi.'.split(' ') },
+  { t0: 53.78, t1: 61.2, words: 'Layar terangkat itu bukan cacat biasa. Itu peringatan. Video apa yang mau kamu tonton selanjutnya?'.split(' ') },
+];
+const SCENE_END = SCENE_WORDS.map(s => s.t1);
+const WORD_TIMES = [
+  [0.000,0.348], [0.348,0.630], [0.630,0.913], [0.913,1.435], [1.435,1.609], [1.609,2.174], [2.609,3.065], [3.065,3.304], [3.304,3.913], // S1
+  [4.674,5.087], [5.087,5.500], [5.500,5.717], [5.717,6.109], [6.630,7.413], [7.413,7.565], [7.565,8.043], [8.565,9.239], [9.239,9.543], [9.543,10.370], [10.370,10.870], // S2
+  [11.913,12.130], [12.130,12.348], [12.348,12.696], [12.696,13.174], [13.630,13.870], [13.870,14.435], [14.435,14.543], [14.543,14.957], [14.957,15.217], [15.217,15.826], [15.826,16.609], [16.609,16.870], [17.674,18.022], [18.022,18.435], [18.435,18.761], [18.761,19.130], [19.717,19.891], [19.891,20.109], [20.109,20.304], [20.304,20.500], [20.500,20.696], [20.696,20.913], [20.913,21.217], // S3
+  [22.413,23.022], [23.022,23.326], [23.326,23.935], [23.935,24.435], [24.435,24.957], [24.957,25.152], [25.152,25.522], [25.522,25.913], [25.913,26.652], [26.652,27.217], [27.217,27.435], [27.435,27.848], // S4
+  [28.587,29.326], [29.326,29.652], [29.652,30.022], [30.022,30.609], [30.609,31.848], [31.848,31.957], [31.957,32.239], [32.239,32.565], [32.826,33.130], [33.130,33.239], [33.239,33.348], [33.348,33.739], [34.217,34.783], [34.783,35.000], [35.000,35.283], [35.652,35.957], [36.304,36.457], [36.674,36.739], [36.739,36.978], [36.978,37.283], [37.283,37.500], // S5
+  [38.370,38.783], [38.783,39.370], [39.652,40.283], [40.283,40.630], [40.630,41.217], [41.587,41.891], [41.891,42.283], [42.283,42.565], [42.565,43.239], [43.239,43.413], [43.413,43.978], [43.978,44.217], [44.217,44.609], [44.609,44.957], // S6
+  [45.717,46.413], [46.413,46.630], [46.630,47.152], [47.152,47.522], [47.522,47.661], [47.661,47.870], [47.870,48.000], [48.000,48.152], [48.152,48.565], [49.196,49.630], [49.630,50.000], [50.000,50.283], [50.848,51.217], [51.217,51.522], [51.522,52.022], [52.022,52.391], [52.391,52.978], [52.978,53.109], [53.109,53.348], [53.348,53.783], // S7
+  [54.696,55.326], [55.326,55.804], [55.804,56.022], [56.022,56.261], [56.261,56.565], [56.565,56.935], [57.435,57.761], [57.761,58.304], [58.978,59.348], [59.348,59.609], [59.609,59.761], [59.761,59.826], [59.826,60.022], [60.022,60.261], [60.261,60.870], // S8
+];
+const WORDS = [];
+{
+  let gi = 0;
+  SCENE_WORDS.forEach((s, si) => {
+    s.words.forEach((w, wi) => {
+      const [t0, t1] = WORD_TIMES[gi];
+      WORDS.push({ w, t0, t1, si, wi, gi: gi++ });
+    });
+  });
+}
+function wordAt(si, wi) { const f = WORDS.find(w => w.si === si && w.wi === wi); return f ? f.t0 : SCENE_WORDS[si].t0; }
+const CUE_SPLITS = [
+  [[0, 5], [6, 8]],
+  [[0, 3], [4, 6], [7, 10]],
+  [[0, 3], [4, 7], [8, 11], [12, 15], [16, 22]],
+  [[0, 2], [3, 7], [8, 11]],
+  [[0, 3], [4, 7], [8, 11], [12, 15], [16, 20]],
+  [[0, 3], [4, 7], [8, 10], [11, 13]],
+  [[0, 3], [4, 8], [9, 11], [12, 15], [16, 19]],
+  [[0, 5], [6, 7], [8, 11], [12, 14]],
+];
+const CUES = [];
+SCENE_WORDS.forEach((s, si) => {
+  CUE_SPLITS[si].forEach(([a, b]) => {
+    const ws = WORDS.filter(w => w.si === si && w.wi >= a && w.wi <= b);
+    CUES.push({ si, a, b, text: ws.map(w => w.w).join(' '), t0: ws[0].t0, t1: ws[ws.length - 1].t1 });
+  });
+});
+function cueAt(t) {
+  for (let i = 0; i < CUES.length; i++) {
+    const c = CUES[i], next = CUES[i + 1];
+    const end = next ? next.t0 : SCENE_WORDS[c.si].t1 + 0.5; // cue terakhir ditahan sampai akhir
+    if (t >= c.t0 && t < end) return c;
+  }
+  return null;
+}
+window.CUES = CUES; window.cueAt = cueAt;
+function captionStateAt(t) {
+  const c = cueAt(t);
+  if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  let current = cueWords[0];
+  for (const w of cueWords) {
+    if (t >= w.t0) current = w;
+    else break;
+  }
+  return { cue: c, cueWords, current, yellowWords: [current] };
+}
+window.captionStateAt = function (t) {
+  const s = captionStateAt(t);
+  if (!s) return null;
+  return { cueText: s.cue.text, currentWord: s.current.w, currentGi: s.current.gi, yellowWords: s.yellowWords.map(w => w.w), yellowCount: s.yellowWords.length };
+};
+window.cueRenderInfo = function (t) {
+  const c = cueAt(t);
+  if (!c) return null;
+  const cueWords = WORDS.filter(w => w.si === c.si && w.wi >= c.a && w.wi <= c.b);
+  ov.save(); ov.font = 'bold 26px ' + FONT;
+  const maxW = W - 96;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  const out = { text: c.text, t0: c.t0, t1: c.t1, lines: lines.map(l => l.map(x => x.w).join(' ')), widths: lines.map(l => ov.measureText(l.map(x => x.w).join(' ')).width) };
+  ov.restore();
+  return out;
+};
+const SUBS = [
+  { t0: 0, t1: 3.91, headline: ['LAYARNYA TERANGKAT'] },
+  { t0: 3.91, t1: 10.87, headline: ['BATERAI MENGGEMBUNG'] },
+  { t0: 10.87, t1: 21.22, headline: ['GAS TERPERANGKAP'] },
+  { t0: 21.22, t1: 27.85, headline: ['TEKANAN NAIK'] },
+  { t0: 27.85, t1: 37.5, headline: ['BATERAI RUSAK'] },
+  { t0: 37.5, t1: 44.96, headline: ['JANGAN DITUSUK'] },
+  { t0: 44.96, t1: 53.78, headline: ['BERHENTI CAS'] },
+  { t0: 53.78, t1: 61.2, headline: null },
+];
+
+// ---- Renderer / scene ----
+const W = 720, H = 1280, DUR = 61.2;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false); // JANGAN inline style (cacat label 9 Des)
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a2027);
+scene.fog = new THREE.Fog(0x1a2027, 13, 30);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.30;
+const camera = new THREE.PerspectiveCamera(50, W / H, 0.05, 100);
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x2a2f38, 0.55));
+const key = new THREE.DirectionalLight(0xffffff, 2.1); key.position.set(5, 8, 6);
+key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.left = -5; key.shadow.camera.right = 5; key.shadow.camera.top = 6; key.shadow.camera.bottom = -3;
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xbcd4ff, 0.55); fill.position.set(-7, 4, 5); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffe2b0, 0.75); rim.position.set(-2, 5, -8); scene.add(rim);
+const heatLight = new THREE.PointLight(0xff5a1a, 0, 5, 1.8); heatLight.position.set(0, 0.9, 0); scene.add(heatLight);
+
+// ================= HELPERS =================
+function lerp(a, b, u) { return a + (b - a) * u; }
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function smooth(x) { return x * x * (3 - 2 * x); }
+function smoothstep(a, b, x) { return smooth(clamp((x - a) / (b - a), 0, 1)); }
+function valAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) return lerp(a[1], b[1], smooth((t - a[0]) / Math.max(1e-9, b[0] - a[0])));
+  }
+  return keys[keys.length - 1][1];
+}
+const M = (c, r = 0.85, m = 0.0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
+function env(t, t0, t1, fade = 0.45) { return smoothstep(t0, t0 + fade, t) * (1 - smoothstep(t1 - fade, t1, t)); }
+function dotTexture(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+  gr.addColorStop(0, inner); gr.addColorStop(0.55, inner.replace('1)', '0.55)')); gr.addColorStop(1, outer);
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+const TEX_DOT = dotTexture();
+function pointsCloud(n, size, color, opacity, additive = true) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  const mat = new THREE.PointsMaterial({ size, map: TEX_DOT, color, transparent: true, opacity, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, sizeAttenuation: true });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  return pts;
+}
+
+// ================= MEJA + LATAR =================
+// HP terbaring di atas alas denim (isyarat kantong celana), meja
+// kayu, dinding + cahaya jendela, mug, buku catatan, tanaman,
+// charger. Kaya tapi tidak menutupi subjek.
+{
+  // dinding
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const g = c.getContext('2d'); const r = rng(41);
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#39434e'); grad.addColorStop(1, '#232b33');
+  g.fillStyle = grad; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.045})`; g.fillRect(r() * 512, r() * 512, 2, 2); }
+  const wtex = new THREE.CanvasTexture(c); wtex.colorSpace = THREE.SRGBColorSpace;
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(20, 10), M(0xffffff, 0.9, 0, { map: wtex }));
+  wall.position.set(0, 3.6, -3.1); wall.receiveShadow = true; scene.add(wall);
+  // jendela cahaya kiri
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.4),
+    new THREE.MeshBasicMaterial({ color: 0x9fc4e0, transparent: true, opacity: 0.30 }));
+  win.position.set(-3.4, 3.1, -3.05); scene.add(win);
+  const winBar = M(0x14181d, 0.7, 0.2);
+  for (const [x, y, w, h] of [[-3.4, 3.1, 0.09, 3.4], [-3.4, 3.1, 2.6, 0.09]]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), winBar);
+    bar.position.set(x, y, -3.0); scene.add(bar);
+  }
+  // meja kayu
+  const cc = document.createElement('canvas'); cc.width = cc.height = 512;
+  const cg = cc.getContext('2d'); const cr = rng(97);
+  cg.fillStyle = '#5a4632'; cg.fillRect(0, 0, 512, 512);
+  for (let p = 0; p < 4; p++) {
+    cg.fillStyle = `rgba(0,0,0,${0.16 + cr() * 0.1})`; cg.fillRect(0, p * 128, 512, 4);
+    for (let i = 0; i < 46; i++) {
+      cg.strokeStyle = `rgba(${30 + cr() * 60},${20 + cr() * 40},10,${0.14 + cr() * 0.22})`;
+      cg.lineWidth = 1 + cr() * 2; cg.beginPath();
+      const y = p * 128 + cr() * 128; cg.moveTo(0, y);
+      cg.bezierCurveTo(170, y + cr() * 14 - 7, 340, y + cr() * 14 - 7, 512, y); cg.stroke();
+    }
+  }
+  const ctex = new THREE.CanvasTexture(cc);
+  ctex.wrapS = ctex.wrapT = THREE.RepeatWrapping; ctex.repeat.set(2.4, 2); ctex.colorSpace = THREE.SRGBColorSpace;
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(18, 0.24, 10), M(0xb08a62, 0.62, 0.02, { map: ctex }));
+  desk.position.set(0, -0.12, 0.8); desk.receiveShadow = true; scene.add(desk);
+  // alas denim (kantong) di bawah HP + jahitan oranye
+  const dc = document.createElement('canvas'); dc.width = dc.height = 512;
+  const dg = dc.getContext('2d'); const dr = rng(7);
+  dg.fillStyle = '#2c4460'; dg.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 9000; i++) {
+    dg.fillStyle = `rgba(${120 + dr() * 90},${160 + dr() * 70},${210},${dr() * 0.13})`;
+    dg.fillRect(dr() * 512, dr() * 512, 3, 1);
+  }
+  dg.strokeStyle = 'rgba(214,130,52,0.75)'; dg.lineWidth = 4; dg.setLineDash([13, 9]);
+  dg.strokeRect(26, 26, 460, 460);
+  dg.strokeRect(52, 52, 408, 408);
+  const dtex = new THREE.CanvasTexture(dc); dtex.colorSpace = THREE.SRGBColorSpace;
+  const mat1 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.035, 3.9), M(0xffffff, 0.95, 0, { map: dtex }));
+  mat1.position.set(0, 0.018, 0); mat1.receiveShadow = true; scene.add(mat1);
+  // mug kiri belakang
+  const mug = new THREE.Group();
+  const mugBody = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.26, 0.62, 26), M(0xc23b2a, 0.4, 0.05));
+  mugBody.position.y = 0.31; mugBody.castShadow = true; mug.add(mugBody);
+  const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.27, 26), M(0x2a180c, 0.25, 0));
+  coffee.rotation.x = -Math.PI / 2; coffee.position.y = 0.60; mug.add(coffee);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.045, 10, 22), M(0xc23b2a, 0.4, 0.05));
+  handle.position.set(-0.34, 0.32, 0); mug.add(handle);
+  mug.position.set(-1.95, 0, -1.35); scene.add(mug);
+  window.__mug = mug;
+  // buku catatan + pulpen kanan
+  const book = new THREE.Group();
+  const cover = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.07, 1.75), M(0x24507a, 0.65, 0));
+  cover.castShadow = true; cover.receiveShadow = true; book.add(cover);
+  const pages = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.05, 1.68), M(0xf2ead8, 0.9, 0));
+  pages.position.y = 0.045; book.add(pages);
+  const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.05, 12), M(0xf4b63f, 0.45, 0.3));
+  pen.rotation.z = Math.PI / 2; pen.rotation.y = 0.5; pen.position.set(0.1, 0.11, 0.2); pen.castShadow = true; book.add(pen);
+  book.position.set(2.35, 0.04, -1.95); book.rotation.y = -0.42; scene.add(book);
+  // tanaman kecil kanan belakang
+  const plant = new THREE.Group();
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.23, 0.46, 20), M(0xa85f38, 0.8, 0));
+  pot.position.y = 0.23; pot.castShadow = true; plant.add(pot);
+  const leafMat = M(0x3d7a3a, 0.8, 0);
+  window.__leaves = [];
+  for (let i = 0; i < 9; i++) {
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.85, 8), leafMat);
+    const a = (i / 9) * Math.PI * 2;
+    leaf.position.set(Math.cos(a) * 0.13, 0.78, Math.sin(a) * 0.13);
+    leaf.rotation.z = Math.cos(a) * 0.55; leaf.rotation.x = -Math.sin(a) * 0.55;
+    leaf.userData = { ph: i * 1.3, rz: leaf.rotation.z, rx: leaf.rotation.x };
+    plant.add(leaf); __leaves.push(leaf);
+  }
+  plant.position.set(3.15, 0, -1.15); scene.add(plant);
+  // kunci + koin kecil kiri depan (skala meja)
+  const keyRing = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 8, 26), M(0xb9c0c7, 0.3, 0.9));
+  keyRing.rotation.x = Math.PI / 2; keyRing.position.set(-1.85, 0.03, 1.55); keyRing.castShadow = true; scene.add(keyRing);
+}
+
+// ================= HP (model asli) =================
+// Satuan model: x lebar 0,95, y panjang 1,92, z tebal 0,148.
+// +z = sisi layar, -z = belakang (lensa). Skala 1,55, terbaring
+// layar ke atas di alas denim; atas HP menjauhi kamera (-z dunia).
+const PS = 1.55;
+const rockGroup = new THREE.Group(); rockGroup.position.set(0, 0.10, 0); scene.add(rockGroup);
+const phoneGroup = new THREE.Group();
+phoneGroup.rotation.x = -Math.PI / 2;
+phoneGroup.scale.setScalar(PS);
+phoneGroup.position.y = 0.055;
+rockGroup.add(phoneGroup);
+let phoneMat = null, phoneGeo = null, phoneOrig = null;
+window.__phoneLoaded = false;
+new GLTFLoader().load('./model/modern-smartphone.glb', (gltf) => {
+  gltf.scene.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      phoneMat = o.material;
+      phoneMat.transparent = true;
+      phoneMat.roughness = 0.62;
+      phoneMat.metalness = Math.min(phoneMat.metalness ?? 0.4, 0.55);
+      o.renderOrder = 5;
+      phoneGeo = o.geometry;
+      phoneOrig = phoneGeo.attributes.position.array.slice();
+      // Modul kamera palsu di tekstur sisi layar sudah di-inpaint
+      // di file GLB (tools/fix_phone_texture.py); di sini hanya
+      // tint biru tipis kaca layar pada material mesh itu sendiri.
+      phoneMat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vLocalPos;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocalPos = position;');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vLocalPos;')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            if (vLocalPos.z > 0.055) {
+              diffuseColor.rgb *= vec3(0.92, 0.98, 1.10);
+            }`);
+      };
+    }
+  });
+  phoneGroup.add(gltf.scene);
+  window.__phoneLoaded = true;
+}, undefined, (e) => console.error('phone load fail', e));
+
+// deformasi mesh HP: panel layar terangkat (engsel di bawah,
+// y=-0,92) + punggung membengkak seperti bantal
+function deformPhone(lift, bulge, t) {
+  if (!phoneGeo) return;
+  const pos = phoneGeo.attributes.position;
+  const arr = pos.array, orig = phoneOrig;
+  const ang = lift * 0.135; // ~6 derajat di ujung atas
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  const breathe = 1 + 0.012 * Math.sin(t * 2.6);
+  for (let i = 0; i < arr.length; i += 3) {
+    const x = orig[i], y = orig[i + 1], z = orig[i + 2];
+    let nx = x, ny = y, nz = z;
+    // bantal: sisi belakang (-z) + sedikit sisi layar
+    const px = clamp(1 - (x / 0.47) * (x / 0.47), 0, 1);
+    const py = clamp(1 - ((y + 0.05) / 0.95) * ((y + 0.05) / 0.95), 0, 1);
+    const pillow = px * py;
+    if (z < -0.02) nz = z - bulge * 0.085 * pillow * breathe * smoothstep(-0.02, -0.065, z);
+    // layar terangkat: vertex sisi +z berputar di engsel bawah
+    const f = smoothstep(0.038, 0.064, z);
+    if (f > 0) {
+      const dy = y + 0.92;
+      const ry = -0.92 + dy * ca - (z - 0.0) * sa * 0.0;
+      const rz = z + dy * sa + lift * 0.018;
+      ny = lerp(y, ry, f);
+      nz = lerp(nz, rz + bulge * 0.02 * pillow, f);
+    }
+    arr[i] = nx; arr[i + 1] = ny; arr[i + 2] = nz;
+  }
+  pos.needsUpdate = true;
+}
+
+// ================= KANTONG BATERAI DI DALAM =================
+// Di dalam siluet HP (satuan model, ikut phoneGroup): kantong
+// foil Li-ion yang membengkak seperti bantal + gelembung gas.
+const pouchGroup = new THREE.Group(); phoneGroup.add(pouchGroup);
+// interior gelap di bawah panel layar: celah terangkat terbaca
+// gelap (bukan rangka perak meregang). Memudar saat bodi ghost.
+const interiorMat = new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.9, transparent: true, opacity: 1 });
+{
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.80, 0.02), interiorMat);
+  slab.position.set(0, 0, 0.018); slab.renderOrder = 2; phoneGroup.add(slab);
+}
+let pouchGeo = null, pouchOrig = null, pouchMat = null;
+{
+  const c = document.createElement('canvas'); c.width = 512; c.height = 1024;
+  const g = c.getContext('2d'); const r = rng(23);
+  const grad = g.createLinearGradient(0, 0, 512, 0);
+  grad.addColorStop(0, '#8f979e'); grad.addColorStop(0.5, '#d7dde2'); grad.addColorStop(1, '#878f96');
+  g.fillStyle = grad; g.fillRect(0, 0, 512, 1024);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.16})`; g.fillRect(r() * 512, r() * 1024, 14, 2); }
+  for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(40,46,52,${r() * 0.14})`; g.fillRect(r() * 512, r() * 1024, 10, 2); }
+  // label
+  g.fillStyle = '#f4f1e8'; g.fillRect(56, 300, 400, 430);
+  g.strokeStyle = '#333'; g.lineWidth = 4; g.strokeRect(56, 300, 400, 430);
+  g.fillStyle = '#1c2733'; g.textAlign = 'center';
+  g.font = 'bold 92px monospace'; g.fillText('Li-ion', 256, 430);
+  g.font = 'bold 54px monospace'; g.fillText('3.85V', 256, 510);
+  g.font = '36px monospace'; g.fillText('5000 mAh', 256, 575);
+  g.fillStyle = '#c23b2a'; g.font = 'bold 40px monospace';
+  g.fillText('JANGAN DITUSUK', 256, 660);
+  // segitiga peringatan
+  g.beginPath(); g.moveTo(256, 90); g.lineTo(356, 260); g.lineTo(156, 260); g.closePath();
+  g.fillStyle = '#f4b63f'; g.fill(); g.strokeStyle = '#1c2733'; g.lineWidth = 8; g.stroke();
+  g.fillStyle = '#1c2733'; g.font = 'bold 110px monospace'; g.fillText('!', 256, 245);
+  // strip segel atas/bawah
+  g.fillStyle = 'rgba(60,68,76,0.55)'; g.fillRect(0, 0, 512, 46); g.fillRect(0, 978, 512, 46);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  pouchMat = new THREE.MeshStandardMaterial({
+    map: tex, roughness: 0.42, metalness: 0.55, transparent: true, opacity: 0,
+    emissive: 0xff4400, emissiveIntensity: 0,
+  });
+  pouchGeo = new THREE.BoxGeometry(0.60, 1.22, 0.075, 20, 30, 6);
+  pouchOrig = pouchGeo.attributes.position.array.slice();
+  const pouch = new THREE.Mesh(pouchGeo, pouchMat);
+  pouch.position.set(-0.02, -0.08, 0);
+  pouch.renderOrder = 3;
+  pouchGroup.add(pouch);
+  // tab konektor atas kantong
+  const tab = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.16, 0.03), M(0x2e7a4a, 0.6, 0.2, { transparent: true, opacity: 0 }));
+  tab.position.set(-0.02, 0.62, 0); tab.renderOrder = 3; pouchGroup.add(tab);
+  window.__tabMat = tab.material;
+  // papan sirkuit kecil di samping kantong (isi HP lain)
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.20, 1.5, 0.025), M(0x1e5a3a, 0.7, 0.1, { transparent: true, opacity: 0 }));
+  board.position.set(0.36, -0.02, -0.01); board.renderOrder = 2; pouchGroup.add(board);
+  window.__boardMat = board.material;
+  for (let i = 0; i < 5; i++) {
+    const chip = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.18, 0.03), M(0x16181c, 0.5, 0.4, { transparent: true, opacity: 0 }));
+    chip.position.set(0.36, -0.55 + i * 0.28, 0.015); chip.renderOrder = 2; pouchGroup.add(chip);
+    (window.__chipMats = window.__chipMats || []).push(chip.material);
+  }
+}
+function deformPouch(bulge, t) {
+  const pos = pouchGeo.attributes.position;
+  const arr = pos.array, orig = pouchOrig;
+  const breathe = 1 + 0.02 * Math.sin(t * 3.1);
+  for (let i = 0; i < arr.length; i += 3) {
+    const x = orig[i], y = orig[i + 1], z = orig[i + 2];
+    const px = clamp(1 - (x / 0.30) * (x / 0.30), 0, 1);
+    const py = clamp(1 - (y / 0.61) * (y / 0.61), 0, 1);
+    const pillow = Math.pow(px * py, 0.72);
+    arr[i] = x * (1 - bulge * 0.05 * pillow);
+    arr[i + 1] = y * (1 - bulge * 0.03 * pillow);
+    arr[i + 2] = z * (1 + bulge * 3.1 * pillow * breathe) + Math.sign(z || 1) * bulge * 0.012 * pillow;
+  }
+  pos.needsUpdate = true;
+  pouchGeo.computeVertexNormals();
+}
+// gelembung gas di dalam kantong
+const GAS_N = 300;
+const gasBubbles = pointsCloud(GAS_N, 0.030, 0xffe9a8, 0);
+gasBubbles.renderOrder = 4; pouchGroup.add(gasBubbles);
+const gasSeed = [];
+{ const r = rng(4242); for (let i = 0; i < GAS_N; i++) gasSeed.push({ x: (r() * 2 - 1) * 0.24, y: (r() * 2 - 1) * 0.52, ph: r(), sp: 0.5 + r() * 1.1 }); }
+// panah tekanan dari kantong mendorong layar (S3-S4)
+const pressArrows = [];
+{
+  const shaftGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.07, 8);
+  const headGeo = new THREE.ConeGeometry(0.022, 0.045, 12);
+  for (let i = 0; i < 6; i++) {
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffc400, emissive: 0x8a5c00, emissiveIntensity: 0.8, transparent: true, opacity: 0 });
+    const shaft = new THREE.Mesh(shaftGeo, mat); shaft.rotation.x = Math.PI / 2; grp.add(shaft);
+    const head = new THREE.Mesh(headGeo, mat); head.rotation.x = Math.PI / 2; head.position.z = 0.055; grp.add(head);
+    grp.position.set(-0.20 + (i % 3) * 0.18, -0.42 + Math.floor(i / 3) * 0.62, 0.10);
+    grp.userData = { mat, ph: i * 1.1 };
+    grp.renderOrder = 6; pouchGroup.add(grp); pressArrows.push(grp);
+  }
+}
+// partikel panas naik dari HP (S5-S6)
+const HEAT_N = 150;
+const heatPts = pointsCloud(HEAT_N, 0.052, 0xff7a1a, 0);
+heatPts.renderOrder = 9; scene.add(heatPts);
+const heatSeed = [];
+{ const r = rng(31337); for (let i = 0; i < HEAT_N; i++) heatSeed.push({ x: (r() * 2 - 1) * 0.55, z: (r() * 2 - 1) * 1.15, ph: r(), sp: 0.6 + r() * 0.9 }); }
+// debu melayang di cahaya (gerak halus semua adegan)
+const DUST_N = 110;
+const dust = pointsCloud(DUST_N, 0.035, 0xdfeaff, 0.30, false);
+dust.renderOrder = 9; scene.add(dust);
+const dustSeed = [];
+{ const r = rng(808); for (let i = 0; i < DUST_N; i++) dustSeed.push({ x: (r() * 2 - 1) * 2.6, y: 0.2 + r() * 2.4, z: (r() * 2 - 1) * 2.2, ph: r(), sp: 0.4 + r() * 0.8 }); }
+
+// ================= JARUM + SILANG MERAH (S6) =================
+const needleGroup = new THREE.Group(); scene.add(needleGroup);
+{
+  const steel = M(0xd7dde2, 0.22, 0.95);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.002, 1.5, 10), steel);
+  shaft.position.y = 0.75; shaft.castShadow = true; needleGroup.add(shaft);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.30, 16), M(0xc23b2a, 0.5, 0.1));
+  hub.position.y = 1.62; hub.castShadow = true; needleGroup.add(hub);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.55, 14), M(0x2c3138, 0.6, 0.3));
+  grip.position.y = 2.0; needleGroup.add(grip);
+}
+needleGroup.visible = false;
+// silang merah 3D di titik jarum berhenti
+const crossGroup = new THREE.Group(); scene.add(crossGroup);
+{
+  const red = new THREE.MeshStandardMaterial({ color: 0xff2a1a, emissive: 0x8a0d00, emissiveIntensity: 1.1, transparent: true, opacity: 0 });
+  for (const rz of [Math.PI / 4, -Math.PI / 4]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.10, 0.05), red);
+    bar.rotation.z = rz; crossGroup.add(bar);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.038, 10, 40), red);
+  crossGroup.add(ring);
+  window.__crossMat = red;
+}
+crossGroup.visible = false;
+// percikan kecil ilustrasi risiko di ujung jarum (tidak menyentuh)
+const SPARK_N = 90;
+const sparks = pointsCloud(SPARK_N, 0.05, 0xffb03a, 0);
+sparks.renderOrder = 10; scene.add(sparks);
+const sparkSeed = [];
+{ const r = rng(606); for (let i = 0; i < SPARK_N; i++) sparkSeed.push({ a: r() * Math.PI * 2, el: (r() - 0.3) * 1.4, ph: r(), sp: 0.8 + r() * 1.6 }); }
+
+// ================= CHARGER + KABEL + COLOKAN =================
+const BRICK = new THREE.Vector3(2.45, 0, -0.95);
+{
+  const brick = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.30, 0.52), M(0xe8e6e0, 0.5, 0.05));
+  body.position.y = 0.15; body.castShadow = true; body.receiveShadow = true; brick.add(body);
+  const face = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.20, 0.04), M(0xcac6bc, 0.55, 0.05));
+  face.position.set(0, 0.15, -0.27); brick.add(face);
+  for (const sx of [-0.10, 0.10]) {
+    const prong = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.16, 0.02), M(0xb9c0c7, 0.3, 0.9));
+    prong.position.set(sx, 0.15, -0.33); brick.add(prong);
+  }
+  brick.position.copy(BRICK); brick.rotation.y = 0.5; scene.add(brick);
+}
+const plugGroup = new THREE.Group(); scene.add(plugGroup);
+{
+  const plugBody = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.13, 0.34), M(0xe8e6e0, 0.5, 0.05));
+  plugBody.castShadow = true; plugGroup.add(plugBody);
+  const tip = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.045, 0.16), M(0x9aa2a9, 0.3, 0.9));
+  tip.position.z = -0.24; plugGroup.add(tip);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.16, 12), M(0xd8d4ca, 0.6, 0));
+  collar.rotation.x = Math.PI / 2; collar.position.z = 0.24; plugGroup.add(collar);
+}
+let cableMesh = null, cableKey = -1;
+function buildCable(plugPos) {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(BRICK.x - 0.22, 0.16, BRICK.z + 0.18),
+    new THREE.Vector3(2.05, 0.06, 0.55),
+    new THREE.Vector3(1.25, 0.06, 1.95),
+    new THREE.Vector3(0.55, 0.06, 2.30),
+    new THREE.Vector3(plugPos.x + 0.10, 0.10, plugPos.z + 0.55),
+    new THREE.Vector3(plugPos.x, plugPos.y, plugPos.z + 0.30),
+  ]);
+  const geo = new THREE.TubeGeometry(curve, 44, 0.038, 10);
+  if (!cableMesh) {
+    cableMesh = new THREE.Mesh(geo, M(0xe8e6e0, 0.62, 0));
+    cableMesh.castShadow = true; scene.add(cableMesh);
+  } else {
+    cableMesh.geometry.dispose();
+    cableMesh.geometry = geo;
+  }
+}
+
+// ================= OVERLAY 2D =================
+const ov = document.getElementById('ov').getContext('2d');
+const FONT = '"IBM Plex Mono", monospace';
+function project(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * W, y: (-p.y * 0.5 + 0.5) * H, behind: p.z > 1 };
+}
+function headline(lines, t0, t1, t) {
+  if (!lines || t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 22px ' + FONT;
+  ov.fillStyle = 'rgba(16,20,26,0.85)'; ov.fillRect(24, 26, 36 + ov.measureText(lines[0]).width, 40);
+  ov.fillStyle = '#F4B63F'; ov.fillRect(24, 26, 5, 40);
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.fillText(lines[0], 44, 47);
+  ov.restore();
+}
+function bigCard(main, sub, t0, dur, t, color = '#F4B63F', y = 86, w = 600, h = 106, fontMain = 44, fontSub = 19) {
+  if (t < t0 || t > t0 + dur) return;
+  const a = Math.min(1, (t - t0) * 3, (t0 + dur - t) * 1.2);
+  ov.save(); ov.globalAlpha = a;
+  ov.textAlign = 'center'; ov.textBaseline = 'middle';
+  ov.fillStyle = 'rgba(16,20,26,0.95)';
+  const x = (W - w) / 2;
+  ov.beginPath(); ov.roundRect(x, y, w, h, 18); ov.fill();
+  ov.strokeStyle = color; ov.lineWidth = 3; ov.stroke();
+  let fm = fontMain;
+  ov.font = 'bold ' + fm + 'px ' + FONT;
+  while (fm > 26 && ov.measureText(main).width > w - 40) { fm -= 4; ov.font = 'bold ' + fm + 'px ' + FONT; }
+  ov.fillStyle = color;
+  ov.fillText(main, W / 2, y + h * 0.42);
+  if (sub) {
+    let fs = fontSub;
+    ov.font = 'bold ' + fs + 'px ' + FONT;
+    while (fs > 14 && ov.measureText(sub).width > w - 40) { fs -= 2; ov.font = 'bold ' + fs + 'px ' + FONT; }
+    ov.fillStyle = '#FFF';
+    ov.fillText(sub, W / 2, y + h * 0.8);
+  }
+  ov.restore();
+}
+function label(anchorV, text, sub, t0, t1, t, side = 1, dy = 0, opts = {}) {
+  if (t < t0 || t > t1 || !anchorV) return;
+  const p = project(anchorV); if (p.behind) return;
+  const a = Math.min(1, (t - t0) * 4, (t1 - t) * 2);
+  ov.save(); ov.globalAlpha = a;
+  ov.font = 'bold 19px ' + FONT;
+  let tw = ov.measureText(text).width + 24;
+  if (sub) { ov.font = '15px ' + FONT; tw = Math.max(tw, ov.measureText(sub).width + 24); ov.font = 'bold 19px ' + FONT; }
+  const boxH = sub ? 60 : 38;
+  let bx, by;
+  if (opts.pin) {
+    bx = clamp(opts.pin.x, 8, W - tw - 8);
+    by = clamp(opts.pin.y, 70, H - 90);
+  } else {
+    bx = clamp(p.x + 14 * side - (side < 0 ? tw : 0), 8, W - tw - 8);
+    by = clamp(p.y - 46 + dy, 70, H - 90);
+  }
+  if (opts.pin) {
+    const ex = clamp(p.x, 8, W - 8), ey = clamp(p.y, 90, 1040);
+    const sx = clamp(bx + tw / 2, 8, W - 8), sy = by + boxH;
+    ov.lineCap = 'round';
+    for (const [col, w] of [['rgba(16,20,26,0.9)', 5], ['rgba(255,255,255,0.9)', 2]]) {
+      ov.strokeStyle = col; ov.lineWidth = w;
+      ov.beginPath(); ov.moveTo(sx, sy); ov.lineTo(ex, ey); ov.stroke();
+    }
+  }
+  ov.fillStyle = '#FFC400';
+  ov.beginPath(); ov.arc(p.x, p.y, 7, 0, Math.PI * 2); ov.fill();
+  ov.strokeStyle = 'rgba(255,255,255,0.9)'; ov.lineWidth = 2; ov.stroke();
+  ov.fillStyle = 'rgba(16,20,26,0.88)';
+  ov.beginPath(); ov.roundRect(bx, by, tw, boxH, 8); ov.fill();
+  ov.strokeStyle = 'rgba(244,182,63,0.9)'; ov.lineWidth = 1.5; ov.stroke();
+  ov.fillStyle = '#FFF'; ov.textAlign = 'left'; ov.textBaseline = 'middle';
+  ov.font = 'bold 19px ' + FONT;
+  ov.fillText(text, bx + 12, by + 20);
+  if (sub) { ov.fillStyle = '#FFC400'; ov.font = '15px ' + FONT; ov.fillText(sub, bx + 12, by + 46); }
+  ov.restore();
+}
+function captions(t) {
+  const state = captionStateAt(t);
+  if (!state) return;
+  const cur = state.current;
+  const cueWords = state.cueWords;
+  ov.save();
+  ov.textAlign = 'left'; ov.textBaseline = 'alphabetic';
+  const baseY = H - 190, textX = 48, maxW = W - 2 * textX;
+  ov.font = 'bold 26px ' + FONT;
+  let lines = [], line = [];
+  for (const w of cueWords) {
+    const test = line.concat(w).map(x => x.w).join(' ');
+    if (ov.measureText(test).width > maxW && line.length) { lines.push(line); line = [w]; }
+    else line.push(w);
+  }
+  if (line.length) lines.push(line);
+  ov.fillStyle = 'rgba(0,0,0,0.55)';
+  ov.beginPath(); ov.roundRect(20, baseY - 42, W - 40, lines.length * 40 + 26, 12); ov.fill();
+  lines.forEach((l, li) => {
+    let x = textX;
+    l.forEach((w) => {
+      const isCur = w.gi === cur.gi;
+      ov.fillStyle = isCur ? '#FFC400' : '#FFFFFF';
+      ov.fillText(w.w, x, baseY + li * 40);
+      x += ov.measureText(w.w + ' ').width;
+    });
+  });
+  ov.restore();
+}
+function closingText(main, sub, t0, t1, t) {
+  if (t < t0 || t > t1) return;
+  const a = clamp((t - t0) * 8, 0, 1);
+  ov.save(); ov.globalAlpha = a; ov.textAlign = 'center';
+  ov.fillStyle = 'rgba(16,20,26,0.95)';
+  ov.beginPath(); ov.roundRect(30, 96, W - 60, 170, 18); ov.fill();
+  ov.strokeStyle = '#F4B63F'; ov.lineWidth = 3; ov.stroke();
+  ov.fillStyle = '#F4B63F'; ov.font = 'bold 46px ' + FONT;
+  ov.fillText(main, W / 2, 172);
+  ov.fillStyle = '#FFF'; ov.font = 'bold 24px ' + FONT;
+  ov.fillText(sub, W / 2, 232);
+  ov.restore();
+}
+function ctaIcons(t0, t1, t, cy = 800) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 2, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a * 0.9; ov.translate(W - 66, cy);
+  ov.fillStyle = 'rgba(16,20,26,0.75)';
+  ov.beginPath(); ov.roundRect(-26, -26, 52, 132, 14); ov.fill();
+  const drawHeart = (y) => { ov.fillStyle = '#FF5A5A'; ov.beginPath();
+    ov.moveTo(0, y + 8); ov.bezierCurveTo(-14, y - 4, -6, y - 16, 0, y - 6);
+    ov.bezierCurveTo(6, y - 16, 14, y - 4, 0, y + 8); ov.fill(); };
+  const drawShare = (y) => { ov.strokeStyle = '#FFF'; ov.lineWidth = 3; ov.beginPath();
+    ov.arc(-4, y, 4, 0, Math.PI * 2); ov.arc(8, y - 10, 4, 0, Math.PI * 2); ov.arc(8, y + 10, 4, 0, Math.PI * 2);
+    ov.moveTo(0, y - 2); ov.lineTo(5, y - 8); ov.moveTo(0, y + 2); ov.lineTo(5, y + 8); ov.stroke(); };
+  const drawPlus = (y) => { ov.fillStyle = '#FFF'; ov.fillRect(-2, y - 10, 4, 20); ov.fillRect(-10, y - 2, 20, 4); };
+  drawHeart(0); drawShare(44); drawPlus(84);
+  ov.restore();
+}
+// ikon baterai dicoret (S7, cas dicabut)
+function batterySlashIcon(t0, t1, t) {
+  if (t < t0 || t > t1) return;
+  const a = Math.min(1, (t - t0) * 3, (t1 - t) * 1.5);
+  ov.save(); ov.globalAlpha = a;
+  ov.translate(W - 120, 300);
+  ov.fillStyle = 'rgba(16,20,26,0.88)';
+  ov.beginPath(); ov.roundRect(-62, -52, 124, 104, 16); ov.fill();
+  ov.strokeStyle = '#FF5A3C'; ov.lineWidth = 3; ov.stroke();
+  ov.strokeStyle = '#FFF'; ov.lineWidth = 5;
+  ov.beginPath(); ov.roundRect(-38, -18, 64, 36, 6); ov.stroke();
+  ov.fillStyle = '#FFF'; ov.fillRect(30, -8, 8, 16);
+  ov.fillStyle = '#FF5A3C'; ov.fillRect(-32, -12, 20, 24);
+  ov.strokeStyle = '#FF2A1A'; ov.lineWidth = 8; ov.lineCap = 'round';
+  ov.beginPath(); ov.moveTo(-46, 34); ov.lineTo(46, -34); ov.stroke();
+  ov.restore();
+}
+
+// ---- Jalur kamera dunia (satu jalur menerus, tanpa hard cut) ----
+// [t, camX, camY, camZ, lookX, lookY, lookZ, fov]
+// HP terbaring pusat asal, panjang dunia z -1,49..1,49, layar atas.
+const CAM_KEYS = [
+  [0.00, 5.45, 1.85, 3.65, 0, 0.30, -0.15, 50],
+  [2.20, 4.95, 1.60, 3.55, 0, 0.28, -0.25, 50],
+  [3.91, 3.45, 1.85, 3.35, 0, 0.24, -0.20, 50],
+  [7.40, 2.45, 2.90, 3.85, 0, 0.18, 0.05, 50],
+  [10.87, 1.15, 4.35, 3.35, 0, 0.12, 0.10, 50],
+  [15.50, 0.35, 5.05, 2.75, 0, 0.10, 0.05, 50],
+  [21.22, -1.15, 4.45, 3.15, 0, 0.12, 0.05, 50],
+  [24.60, -3.05, 2.45, 3.05, -0.1, 0.28, -0.45, 50],
+  [27.85, -3.25, 2.20, 2.75, -0.1, 0.30, -0.55, 50],
+  [32.00, -1.85, 3.65, 3.55, 0, 0.16, -0.05, 50],
+  [37.50, 0.65, 4.15, 3.85, 0.1, 0.18, 0.10, 50],
+  [41.00, 2.75, 2.65, 3.95, 0.15, 0.30, 0.05, 50],
+  [44.96, 3.05, 2.15, 3.75, 0.1, 0.28, 0.25, 50],
+  [49.00, 2.15, 2.35, 4.65, 0.15, 0.20, 0.75, 50],
+  [53.78, 1.55, 3.15, 4.85, 0, 0.18, 0.35, 50],
+  [57.50, 1.95, 3.05, 5.45, 0, 0.22, 0.10, 51],
+  [61.20, 2.25, 3.25, 5.95, 0, 0.24, 0.05, 51],
+];
+function keysAt(keys, t) {
+  if (t <= keys[0][0]) return keys[0].slice(1);
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a[0] && t <= b[0]) {
+      if (b[0] - a[0] < 1e-9) return b.slice(1);
+      const u = smooth((t - a[0]) / (b[0] - a[0]));
+      return a.slice(1).map((v, k) => lerp(v, b[k + 1], u));
+    }
+  }
+  return keys[keys.length - 1].slice(1);
+}
+window.__keysOk = CAM_KEYS.every(k => k.length === 8);
+if (!window.__keysOk) console.error('KEYS BAD: CAM key length mismatch');
+
+// opasitas ghost bodi HP (1 = pekat, 0,22 = ghost krem pucat)
+const GHOST_KEYS = [
+  [0, 1.0], [10.87, 1.0], [12.70, 0.55], [14.50, 0.24], [21.22, 0.24],
+  [24.00, 0.38], [27.85, 0.30], [37.50, 0.26], [39.50, 0.62],
+  [44.96, 0.78], [47.00, 0.97], [61.2, 0.97],
+];
+// bengkak kantong/punggung 0..1 (sudah terlihat di frame pertama)
+const BULGE_KEYS = [
+  [0, 0.45], [3.91, 0.52], [8.57, 0.72], [10.87, 0.75],
+  [16.61, 0.95], [21.22, 1.0], [61.2, 1.0],
+];
+// layar terangkat 0..1 (celah terlihat detik pertama)
+const LIFT_KEYS = [
+  [0, 0.72], [3.91, 0.78], [10.87, 0.84], [21.22, 0.92],
+  [25.91, 1.0], [61.2, 1.0],
+];
+// panas baterai 0..1
+const HEAT_KEYS = [
+  [0, 0.12], [21.22, 0.25], [30.61, 0.62], [37.50, 0.72],
+  [41.59, 1.0], [44.96, 0.85], [49.20, 0.45], [61.2, 0.30],
+];
+function phoneAnchor(x, y, z) { return phoneGroup.localToWorld(new THREE.Vector3(x, y, z)); }
+
+// ---- renderFrame ----
+function renderFrame(t) {
+  t = clamp(t, 0, DUR - 0.01);
+  window.__lastT = t;
+  const si = SCENE_WORDS.findIndex((s, i) => t >= s.t0 && t < SCENE_END[i]);
+  const ghost = valAt(GHOST_KEYS, t);
+  const bulge = valAt(BULGE_KEYS, t);
+  const lift = valAt(LIFT_KEYS, t);
+  const heat = valAt(HEAT_KEYS, t);
+  // --- goyang di meja rata (S2): punggung bantal bikin HP rock ---
+  const wobble = env(t, wordAt(1, 4), 10.87, 0.8) * 0.045 + 0.006;
+  rockGroup.rotation.z = Math.sin(t * 3.4) * wobble;
+  rockGroup.rotation.x = Math.sin(t * 2.3 + 1.2) * wobble * 0.35;
+  rockGroup.position.y = 0.10 + Math.abs(Math.sin(t * 3.4)) * wobble * 0.35;
+  // --- bodi HP: deformasi + ghost + panas ---
+  deformPhone(lift, bulge, t);
+  if (phoneMat) {
+    phoneMat.opacity = ghost;
+    phoneMat.depthWrite = ghost > 0.85;
+    const pale = clamp(1 - ghost, 0, 1); // ghost krem pucat (referensi Kita Bedah)
+    phoneMat.color.setRGB(lerp(1, 1.32, pale * 0.85), lerp(1, 1.14, pale * 0.85), lerp(1, 0.96, pale * 0.85));
+    phoneMat.emissive = phoneMat.emissive || new THREE.Color(0);
+    phoneMat.emissive.setRGB(0.30 * heat * heat, 0.05 * heat * heat, 0);
+  }
+  // --- kantong baterai ---
+  deformPouch(bulge, t);
+  const inside = clamp(1.12 - ghost, 0, 1);
+  pouchMat.opacity = 0.96 * inside;
+  pouchMat.emissiveIntensity = 0.55 * heat * heat * inside;
+  if (window.__tabMat) __tabMat.opacity = inside;
+  if (window.__boardMat) __boardMat.opacity = 0.95 * inside;
+  if (window.__chipMats) __chipMats.forEach(m => m.opacity = inside);
+  pouchGroup.visible = inside > 0.02;
+  interiorMat.opacity = clamp(ghost - 0.25, 0, 1);
+  // gelembung gas membesar + berputar di kantong
+  {
+    const pos = gasBubbles.geometry.attributes.position;
+    for (let i = 0; i < GAS_N; i++) {
+      const s = gasSeed[i];
+      const u = ((t * 0.10 * s.sp + s.ph) % 1 + 1) % 1;
+      const y = s.y + 0.10 * Math.sin(t * 1.7 * s.sp + s.ph * 30);
+      const zz = (u - 0.5) * 0.16 * bulge + 0.02 * Math.sin(t * 2.4 + s.ph * 40);
+      pos.setXYZ(i, -0.02 + s.x * (0.55 + 0.45 * bulge), -0.08 + y, zz);
+    }
+    pos.needsUpdate = true;
+    gasBubbles.material.opacity = 0.9 * inside * smoothstep(wordAt(2, 4), wordAt(2, 11), t);
+    gasBubbles.material.size = 0.028 + 0.034 * bulge;
+  }
+  // panah tekanan (S3 akhir - S4)
+  {
+    const press = env(t, wordAt(2, 16), 27.85, 0.7);
+    for (const grp of pressArrows) {
+      grp.position.z = 0.10 + 0.035 * (0.5 + 0.5 * Math.sin(t * 4.4 + grp.userData.ph));
+      grp.userData.mat.opacity = 0.95 * press * inside;
+      grp.visible = press > 0.02 && inside > 0.05;
+    }
+  }
+  // --- partikel panas naik ---
+  {
+    const pos = heatPts.geometry.attributes.position;
+    for (let i = 0; i < HEAT_N; i++) {
+      const s = heatSeed[i];
+      const u = ((t * 0.16 * s.sp * (0.4 + heat) + s.ph) % 1 + 1) % 1;
+      pos.setXYZ(i, s.x + 0.14 * Math.sin(t * 2.2 + s.ph * 24 + u * 5), 0.35 + u * 1.5, s.z);
+    }
+    pos.needsUpdate = true;
+    heatPts.material.opacity = 0.5 * smoothstep(0.35, 0.75, heat);
+    heatLight.intensity = 5.5 * heat * heat * (0.85 + 0.3 * Math.sin(t * 7.3));
+  }
+  // --- debu + daun bergoyang ---
+  {
+    const pos = dust.geometry.attributes.position;
+    for (let i = 0; i < DUST_N; i++) {
+      const s = dustSeed[i];
+      pos.setXYZ(i, s.x + 0.22 * Math.sin(t * 0.24 * s.sp + s.ph * 20), s.y + 0.16 * Math.sin(t * 0.31 * s.sp + s.ph * 14), s.z + 0.18 * Math.cos(t * 0.2 * s.sp + s.ph * 17));
+    }
+    pos.needsUpdate = true;
+  }
+  if (window.__leaves) for (const leaf of __leaves) {
+    leaf.rotation.z = leaf.userData.rz + 0.05 * Math.sin(t * 1.6 + leaf.userData.ph);
+    leaf.rotation.x = leaf.userData.rx + 0.04 * Math.cos(t * 1.3 + leaf.userData.ph);
+  }
+  // --- jarum mendekat lalu BERHENTI + silang merah (S6) ---
+  {
+    const tIn = wordAt(5, 1), tStop = wordAt(5, 4), tOut = wordAt(5, 11);
+    const show = t > tIn - 0.6 && t < 44.96;
+    needleGroup.visible = show;
+    crossGroup.visible = show;
+    if (show) {
+      const approach = smoothstep(tIn - 0.6, tStop, t);
+      const retreat = smoothstep(tOut, 44.96, t);
+      const tipY = lerp(2.35, 0.66, approach) + retreat * 1.1;
+      const tipX = lerp(1.55, 0.42, approach) + retreat * 0.9;
+      const tipZ = lerp(-1.35, -0.42, approach) - retreat * 0.5;
+      needleGroup.position.set(tipX, tipY, tipZ);
+      needleGroup.rotation.z = lerp(-0.85, -0.52, approach);
+      needleGroup.rotation.x = lerp(0.55, 0.34, approach);
+      // silang merah muncul saat jarum berhenti
+      const crossIn = smoothstep(tStop, tStop + 0.35, t) * (1 - smoothstep(tOut, 44.96, t));
+      crossGroup.position.set(0.34, 0.68, -0.38);
+      crossGroup.rotation.y = 0.55;
+      const cs = (0.6 + 0.4 * crossIn) * (1 + 0.05 * Math.sin(t * 6));
+      crossGroup.scale.setScalar(Math.max(cs, 0.001));
+      __crossMat.opacity = crossIn;
+      // percikan risiko kecil di ujung jarum setelah berhenti
+      const pos = sparks.geometry.attributes.position;
+      for (let i = 0; i < SPARK_N; i++) {
+        const s = sparkSeed[i];
+        const u = ((t * 0.9 * s.sp + s.ph) % 1 + 1) % 1;
+        const rr = u * 0.42;
+        pos.setXYZ(i,
+          tipX + Math.cos(s.a) * rr,
+          tipY + Math.sin(s.el) * rr - u * u * 0.22,
+          tipZ + Math.sin(s.a) * rr);
+      }
+      pos.needsUpdate = true;
+      sparks.material.opacity = 0.9 * crossIn * smoothstep(wordAt(5, 8), wordAt(5, 10), t);
+    } else {
+      sparks.material.opacity = 0;
+    }
+  }
+  // --- colokan cas: terpasang -> dicabut di S7 ---
+  {
+    const unplug = smoothstep(wordAt(6, 12), wordAt(6, 14), t);
+    const px = lerp(0, 0.38, unplug);
+    const py = lerp(0.24, 0.30, unplug) + 0.012 * Math.sin(t * 2.1);
+    const pz = lerp(1.62, 2.28, unplug);
+    plugGroup.position.set(px, py, pz);
+    plugGroup.rotation.y = lerp(0, 0.65, unplug);
+    plugGroup.rotation.x = lerp(0, -0.18, unplug);
+    const key2 = Math.round(unplug * 40);
+    if (key2 !== cableKey) { cableKey = key2; buildCable(plugGroup.position); }
+  }
+  // --- kamera ---
+  const [cx, cy, cz, lx, ly, lz, fov] = keysAt(CAM_KEYS, t);
+  camera.position.set(cx, cy, cz);
+  camera.lookAt(lx, ly, lz);
+  camera.fov = fov; camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  // ---- overlay ----
+  ov.clearRect(0, 0, W, H);
+  const s = SUBS[si];
+  if (s) headline(s.headline, s.t0 + 0.2, s.t1, t);
+  if (si === 0) {
+    bigCard('BISA TERBAKAR DI KANTONGMU', 'HP INI', 0.25, wordAt(0, 6) - 0.25, t, '#FF5A3C', 86, 640, 106, 40, 19);
+    bigCard('TANDANYA SUDAH TERLIHAT', 'LAYARNYA TERANGKAT DARI RANGKA', wordAt(0, 6), 3.91 - wordAt(0, 6) + 0.4, t, '#F4B63F', 86, 620, 106, 42, 18);
+    label(phoneAnchor(-0.30, 0.78, 0.10), 'CELAH LAYAR', 'terangkat sendiri', wordAt(0, 6), 3.91, t, 1, 0, { pin: { x: 330, y: 800 } });
+  }
+  if (si === 1) {
+    bigCard('BUKAN LAYARNYA', 'YANG RUSAK', wordAt(1, 0), wordAt(1, 4) - wordAt(1, 0), t, '#7fd4ff', 86, 560, 106, 48, 19);
+    bigCard('BATERAINYA MENGGEMBUNG', 'MEMBENGKAK SEPERTI BANTAL KECIL', wordAt(1, 4), 10.87 - wordAt(1, 4) + 0.3, t, '#F4B63F', 86, 620, 106, 42, 18);
+    label(phoneAnchor(0.46, -0.1, 0.0), 'PUNGGUNG MEMBENGKAK', 'HP goyang di meja rata', wordAt(1, 7), 10.87, t, 1, 0, { pin: { x: 300, y: 800 } });
+  }
+  if (si === 2) {
+    bigCard('REAKSI KIMIA MENGHASILKAN GAS', 'BATERAI LITHIUM MENUA + KEPANASAN', wordAt(2, 10), wordAt(2, 16) - wordAt(2, 10), t, '#F4B63F', 86, 640, 106, 38, 18);
+    bigCard('TIDAK PUNYA JALAN KELUAR', 'KANTONG BATERAI TERTUTUP RAPAT', wordAt(2, 16), 21.22 - wordAt(2, 16) + 0.3, t, '#FF5A3C', 86, 620, 106, 42, 18);
+    label(phoneAnchor(-0.02, -0.08, 0.10), 'KANTONG BATERAI', 'gas terperangkap di dalam', wordAt(2, 12), 21.22, t, 1, 0, { pin: { x: 300, y: 800 } });
+    label(phoneAnchor(0.10, 0.35, 0.10), 'GELEMBUNG GAS', 'terus bertambah', wordAt(2, 4), wordAt(2, 12), t, 1, 0, { pin: { x: 330, y: 800 } });
+  }
+  if (si === 3) {
+    bigCard('TEKANANNYA TERUS NAIK', 'GAS TERPERANGKAP DI DALAM', wordAt(3, 0), wordAt(3, 8) - wordAt(3, 0), t, '#F4B63F', 86, 600, 106, 44, 19);
+    bigCard('LAYAR TERDORONG TERANGKAT', 'DARI RANGKANYA', wordAt(3, 8), 27.85 - wordAt(3, 8) + 0.3, t, '#FF5A3C', 86, 620, 106, 42, 19);
+    label(phoneAnchor(-0.32, 0.80, 0.12), 'CELAH MELEBAR', 'gas terperangkap', wordAt(3, 3), 27.85, t, 1, 0, { pin: { x: 300, y: 800 } });
+  }
+  if (si === 4) {
+    bigCard('BAGIAN BERBAHAYANYA', 'BATERAI MENGGEMBUNG = BATERAI RUSAK', wordAt(4, 0), wordAt(4, 12) - wordAt(4, 0) - 0.3, t, '#FF5A3C', 86, 640, 106, 44, 18);
+    label(phoneAnchor(-0.02, -0.08, 0.12), 'KANTONG PENUH GAS', 'seperti bantal, sudah rusak', wordAt(4, 4), wordAt(4, 12), t, 1, 0, { pin: { x: 290, y: 800 } });
+    ctaIcons(wordAt(4, 15), 37.5, t, 800);
+  }
+  if (si === 5) {
+    bigCard('JANGAN DITUSUK', 'JANGAN DITEKAN / DICONGKEL', wordAt(5, 1), wordAt(5, 8) - wordAt(5, 1), t, '#FF2A1A', 86, 560, 106, 52, 19);
+    bigCard('BISA KORSLETING + TERBAKAR', 'DALAM HITUNGAN DETIK', wordAt(5, 8), 44.96 - wordAt(5, 8) + 0.3, t, '#FF5A3C', 86, 620, 106, 42, 19);
+    label(phoneAnchor(0.05, 0.30, 0.10), 'JARUM BERHENTI', 'jangan sampai menyentuh', wordAt(5, 4), 44.96, t, 1, 0, { pin: { x: 300, y: 800 } });
+  }
+  if (si === 6) {
+    bigCard('MENGECAS MENAMBAH ENERGI', 'KE SEL YANG SUDAH RUSAK', wordAt(6, 0), wordAt(6, 9) - wordAt(6, 0), t, '#ffa63d', 86, 620, 106, 42, 19);
+    bigCard('BERHENTI PAKAI, BERHENTI CAS', 'GANTI DI SERVIS RESMI', wordAt(6, 9), 53.78 - wordAt(6, 9) + 0.3, t, '#3ddc5a', 86, 640, 106, 40, 19);
+    batterySlashIcon(wordAt(6, 12), 53.78, t);
+    label(new THREE.Vector3(0.38, 0.30, 2.28), 'CAS DICABUT', 'jauhkan dari bahan mudah terbakar', wordAt(6, 12), 53.78, t, 1, 0, { pin: { x: 40, y: 868 } });
+  }
+  if (si === 7) {
+    bigCard('BUKAN CACAT BIASA', 'LAYAR TERANGKAT ITU PERINGATAN', wordAt(7, 0), wordAt(7, 8) - wordAt(7, 0), t, '#F4B63F', 86, 600, 106, 48, 18);
+    closingText('VIDEO APA SELANJUTNYA?', 'Tulis di komentar', wordAt(7, 8), 61.2, t);
+  }
+  captions(t);
+}
+window.renderFrame = renderFrame;
+window.__ready = true;
+window.WORDS = WORDS;
+window.SCENE_END = SCENE_END;
+window.DUR = DUR;
+renderFrame(0);
+</script>
+<audio id="nar" src="narasi-baterai-v2.mp3" preload="auto"></audio>
+<canvas id="rec" width="720" height="1280" style="display:none"></canvas>
+<script>
+(function(){
+  var infoScene=document.getElementById('infoScene'),
+      infoSentence=document.getElementById('infoSentence'),
+      infoTime=document.getElementById('infoTime'),
+      stage=document.getElementById('stage'),
+      grid=document.getElementById('sceneGrid'),
+      playAllBtn=document.getElementById('playAllBtn'),
+      btn=document.getElementById('recBtn'),
+      statusEl=document.getElementById('status'), dl=document.getElementById('dlBtn'),
+      audio=document.getElementById('nar'),
+      glC=document.getElementById('gl'), ovC=document.getElementById('ov'),
+      recC=document.getElementById('rec'), rctx=recC.getContext('2d');
+  var DUR=61.2, CODEC='', PARAM_SCENE=-1, PARAM_T=-1;
+  try{ var q=new URLSearchParams(location.search); var d=parseFloat(q.get('dur')); if(d>0) DUR=d; CODEC=q.get('codec')||'';
+    var s=parseInt(q.get('scene'),10); if(s>=1&&s<=8) PARAM_SCENE=s-1;
+    var tt=parseFloat(q.get('t')); if(tt>=0&&tt<=DUR) PARAM_T=tt; }catch(e){}
+  var SCENE_END=[3.91,10.87,21.22,27.85,37.5,44.96,53.78,61.2];
+  var SCENE_START=[0,3.91,10.87,21.22,27.85,37.5,44.96,53.78];
+  var SCENES=[
+    {title:'Hook — bisa terbakar di kantongmu', sent:'HP ini bisa terbakar di kantongmu. Tandanya sudah terlihat.'},
+    {title:'Baterainya menggembung', sent:'Bukan layarnya yang rusak. Baterainya yang menggembung, membengkak seperti bantal kecil.'},
+    {title:'Gas terperangkap', sent:'Di dalam baterai lithium, reaksi kimia yang menua dan kepanasan menghasilkan gas. Kantong baterainya tertutup rapat, jadi gas itu tidak punya jalan keluar.'},
+    {title:'Layar terdorong terangkat', sent:'Tekanannya terus naik, sampai layar atau penutup belakang terdorong terangkat dari rangkanya.'},
+    {title:'Baterai rusak + CTA', sent:'Dan ini bagian berbahayanya: baterai yang menggembung itu baterai yang sudah rusak. Kalau baru tahu, like, share, dan follow dulu ya.'},
+    {title:'Jangan ditusuk', sent:'Kalau ditusuk, ditekan, atau dicongkel, bagian dalamnya bisa korsleting dan terbakar dalam hitungan detik.'},
+    {title:'Berhenti cas', sent:'Mengecasnya pun menambah energi ke sel yang sudah rusak. Jadi berhenti pakai, berhenti cas, dan ganti baterainya di servis resmi.'},
+    {title:'Penutup — itu peringatan', sent:'Layar terangkat itu bukan cacat biasa. Itu peringatan. Video apa yang mau kamu tonton selanjutnya?'}
+  ];
+  // Kalimat per kalimat dari WORDS (timing Whisper asli) — untuk bar info.
+  // Dibangun LAZY di warmup(): IIFE ini jalan SEBELUM module script, jadi
+  // window.WORDS belum ada saat file ini di-parse.
+  var SENTENCES=[];
+  function buildSentences(){
+    if(SENTENCES.length) return;
+    try{
+      var cur=null;
+      (window.WORDS||[]).forEach(function(w){
+        if(!cur) cur={t0:w.t0,t1:w.t1,text:w.w};
+        else { cur.t1=w.t1; cur.text+=' '+w.w; }
+        if(/[.!?]$/.test(w.w)){ SENTENCES.push(cur); cur=null; }
+      });
+      if(cur) SENTENCES.push(cur);
+    }catch(e){}
+  }
+  function sentenceAt(t){
+    buildSentences();
+    for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
+    return '';
+  }
+  function fmt(t){ var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+  SCENES.forEach(function(sc,i){
+    var b=document.createElement('button');
+    b.className='sceneBtn'; b.id='sceneBtn'+i;
+    b.innerHTML='<b>Adegan '+(i+1)+' · '+sc.title+'</b><span class="tm">'+fmt(SCENE_START[i])+'–'+fmt(SCENE_END[i])+' · '+(SCENE_END[i]-SCENE_START[i]).toFixed(1)+' dtk</span><span class="sent">'+sc.sent+'</span>';
+    b.onclick=function(){ if(recording) return; playScene(i); };
+    grid.appendChild(b);
+  });
+  // Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan — VP9
+  // software di HP hanya sanggup ~14,5 fps), lalu VP8, terakhir VP9.
+  // ?codec=vp8 / ?codec=vp9 memaksa codec tertentu (untuk tes).
+  function pickMime(){
+    var prefs = CODEC==='vp9'
+      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+      : CODEC==='vp8'
+      ? ['video/webm;codecs=vp8,opus','video/webm']
+      : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+         'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+    for(var i=0;i<prefs.length;i++){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+    }
+    return '';
+  }
+  function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
+  var actx=null, mediaDest=null, wakeLock=null, rec=null, chunks=[], recording=false,
+      endWall=0, lastRender=0, lastInfo=0, lastT=0, framesDrawn=0,
+      mode='idle', playEnd=DUR, playStartWall=0, playT0=0, rafRunning=false, lastMime='', lastScene=-1, warmed=false;
+
+  function rendererInfo(){
+    try{
+      var gl=glC.getContext('webgl2')||glC.getContext('webgl');
+      var ext=gl.getExtension('WEBGL_debug_renderer_info');
+      return ext? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    }catch(e){ return 'n/a'; }
+  }
+  var iv=setInterval(function(){
+    if(window.__ready){
+      clearInterval(iv);
+      warmup();
+    }
+  },200);
+
+  // Pemanasan: render 3 frame representatif (awal / interior / rumble) supaya
+  // shader terkompilasi SEBELUM REC ditekan — di HP ~instan, di SwiftShader
+  // beberapa detik. Preview akhir di t=0.
+  async function warmup(){
+    statusEl.textContent='Memuat scene Baterai HP…';
+    for (let wi=0; wi<200 && !window.__phoneLoaded; wi++) { await new Promise(function(r){ setTimeout(r, 100); }); }
+    for (const wt of [0, 30, 60]) {
+      window.renderFrame(wt);
+      rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+    window.renderFrame(0);
+    rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0);
+    warmed=true;
+    buildSentences();
+    statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
+    btn.disabled=false;
+    if(PARAM_SCENE>=0){ seekPreview(SCENE_START[PARAM_SCENE]); }
+    else if(PARAM_T>=0){ seekPreview(PARAM_T); }
+    else { updateInfo(0); }
+  }
+
+  function updateInfo(t){
+    var si=SCENE_END.findIndex(function(e){return t<e;}); if(si<0) si=7;
+    if(mode!=='idle') lastScene=si;
+    infoScene.textContent='Adegan '+(si+1)+' · '+SCENES[si].title;
+    var s=sentenceAt(t); if(s) infoSentence.textContent='“'+s+'”';
+    infoTime.textContent='t = '+t.toFixed(1)+' / '+DUR+' dtk';
+    for(var i=0;i<8;i++){ var b=document.getElementById('sceneBtn'+i); if(b) b.classList.toggle('active', i===lastScene); }
+  }
+  function seekPreview(t){ lastT=t; window.renderFrame(t); updateInfo(t); }
+
+  // Waktu scene = audio.currentTime (audio = patokan sinkron subtitle).
+  // Narasi Kore bersih 61,12 dtk: setelah audio habis, t jalan dari jam dinding.
+  // PENGAMAN JAM: t tidak boleh lebih dari (titik mulai + wall-clock + 0,5 dtk).
+  // Playback SELALU mulai dari t0 (loncat adegan) — tanpa +playT0, t akan mulai
+  // dari 0 padahal audio sudah di tengah (cacat smoke test 8 Des). Di headless
+  // Chrome (tanpa output audio) jam audio bisa lari ~6x lebih cepat dari waktu
+  // nyata — tanpa pengaman ini rekaman berhenti prematur. Di HP asli jam audio
+  // = jam hardware (real-time) sehingga pengaman ini tidak pernah aktif.
+  function wallT(now){ return (now-playStartWall)/1000; }
+  audio.addEventListener('ended', function(){ if(!endWall) endWall=performance.now(); });
+
+  // FASE 1 (tanpa narasi): bila audio gagal dimuat, t didorong jam dinding.
+  var NO_AUDIO=false;
+  audio.addEventListener('error', function(){ NO_AUDIO=true; });
+  setTimeout(function(){ if(audio.readyState===0) NO_AUDIO=true; }, 4000);
+  function audioTime(now){
+    if(NO_AUDIO) return Math.min(playT0 + wallT(now), DUR);
+    if(audio.ended && endWall) return Math.min(audio.duration + (now-endWall)/1000, DUR);
+    return Math.min(audio.currentTime, DUR);
+  }
+  // Seek yang tahan banting: currentTime yang dipasang SEBELUM metadata
+  // termuat diabaikan diam-diam oleh browser — tunggu metadata dulu, lalu
+  // pasang, lalu verifikasi; bila meleset, pasang ulang sekali.
+  async function seekAudio(t0){
+    if(NO_AUDIO) return;
+    if(audio.readyState<1){
+      await new Promise(function(res){
+        var done=false;
+        function fin(){ if(!done){ done=true; res(); } }
+        try{ audio.addEventListener('loadedmetadata', fin, {once:true}); }catch(e){}
+        setTimeout(fin, 3000);
+      });
+    }
+    try{ audio.currentTime=t0; }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 120); });
+    try{ if(Math.abs(audio.currentTime-t0)>0.5) audio.currentTime=t0; }catch(e){}
+  }
+  async function lockWake(){
+    try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='visible' && recording && !wakeLock) lockWake();
+  });
+
+  function stopPlayback(){ mode='idle'; try{ audio.pause(); }catch(e){} }
+  async function playFrom(t0, end, newMode){
+    if(recording) return;
+    stopPlayback();
+    endWall=0;
+    await seekAudio(t0);
+    mode=newMode; playEnd=end; playT0=t0; playStartWall=performance.now();
+    lastRender=0; lastInfo=0;
+    var p=audio.play();
+    if(p && p.catch) p.catch(function(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; mode='idle'; } });
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+    updateInfo(t0);
+    try{ stage.scrollIntoView({block:'start'}); }catch(e){}
+  }
+  function playScene(i){ playFrom(SCENE_START[i], SCENE_END[i], 'scene'); }
+  function playAll(){ playFrom(0, DUR, 'all'); }
+  playAllBtn.onclick=function(){ playAll(); };
+
+  function tick(now){
+    if(mode==='idle' && !recording){ rafRunning=false; return; }
+    var t=Math.min(audioTime(now), playT0 + wallT(now)+0.5);
+    lastT=t;
+    var endT=recording?DUR:playEnd;
+    if(t>=endT){
+      if(recording){ recording=false; mode='idle'; audio.pause(); try{ rec.stop(); }catch(e){} }
+      else { window.renderFrame(Math.min(endT,DUR)); updateInfo(Math.min(endT,DUR)); mode='idle'; audio.pause(); }
+      rafRunning=false; return;
+    }
+    if(now-lastRender>=33){ // render ~30 fps cukup untuk capture 24 fps
+      lastRender=now;
+      window.renderFrame(t);
+      if(recording){ rctx.drawImage(glC,0,0); rctx.drawImage(ovC,0,0); framesDrawn++; }
+    }
+    if(now-lastInfo>150){
+      lastInfo=now; updateInfo(t);
+      if(recording){ statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(lastMime); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  btn.onclick=async function(){
+    if(recording) return;
+    stopPlayback();
+    btn.disabled=true; btn.style.display='none';
+    dl.style.display='none';
+    statusEl.textContent='Menyiapkan perekam…';
+    try{ await lockWake(); }catch(e){}
+    try{ await document.documentElement.requestFullscreen(); }catch(e){}
+    try{
+      if(!actx){
+        actx=new (window.AudioContext||window.webkitAudioContext)();
+        var src=actx.createMediaElementSource(audio);
+        mediaDest=actx.createMediaStreamDestination();
+        src.connect(mediaDest);
+        src.connect(actx.destination);
+      }
+      await actx.resume();
+    }catch(e){ statusEl.textContent='Audio gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    var vStream=recC.captureStream(24);
+    var stream=new MediaStream(vStream.getVideoTracks().concat(mediaDest.stream.getAudioTracks()));
+    var mime=pickMime();
+    if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
+    chunks=[];
+    try{
+      var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
+    }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+    lastMime=mime;
+    window.__recDebug={mime:mime,actxState:function(){return actx?actx.state:'none';},
+      tracks:function(){return stream.getTracks().map(function(t){return t.kind+':'+t.readyState+(t.muted?':muted':'');});},
+      chunks:function(){return chunks.length;}, recState:function(){return rec?rec.state:'none';},
+      audioT:function(){return audio.currentTime;}, sceneT:function(){return lastT;},
+      frames:function(){return framesDrawn;}, warmed:function(){return warmed;}, errors:[],
+      grab: async function(){
+        try{
+          const t = stream.getVideoTracks()[0];
+          const bmp = await new ImageCapture(t).grabFrame();
+          return bmp.width+'x'+bmp.height;
+        }catch(e){ return 'ERR:'+e.message; }
+      }};
+    rec.onerror=function(ev){ window.__recDebug.errors.push(String((ev.error&&ev.error.name)||ev.error||'unknown')); };
+    rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop=function(){
+      console.log('[rekam] onstop chunks='+chunks.length);
+      var isMp4 = mime.indexOf('mp4')>=0;
+      var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
+      var url=URL.createObjectURL(blob);
+      dl.href=url; dl.download='ekormenekan-rekam-hp.'+(isMp4?'mp4':'webm');
+      dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+      dl.style.display='inline-block';
+      statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
+      infoScene.textContent='Rekaman selesai.';
+      btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
+      document.body.classList.remove('recording');
+      if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+      if(document.fullscreenElement){ try{document.exitFullscreen();}catch(e){} }
+    };
+    document.body.classList.add('recording');
+    audio.currentTime=0; endWall=0;
+    try{ await audio.play(); }catch(e){ if(!NO_AUDIO){ statusEl.textContent='Audio tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; } }
+    recording=true;
+    mode='rec';
+    playT0=0;
+    playStartWall=performance.now();
+    rec.start(1000);
+    console.log('[rekam] mulai mime='+mime);
+    infoScene.textContent='● MEREKAM — jangan keluar dari halaman ini';
+    infoSentence.textContent='Codec: '+codecLabel(mime);
+    infoTime.textContent='t = 0,0 / '+DUR+' dtk';
+    lastRender=0; lastInfo=0;
+    if(!rafRunning){ rafRunning=true; requestAnimationFrame(tick); }
+  };
+
+  window.__sceneDebug={
+    scene:function(){ var si=SCENE_END.findIndex(function(e){return lastT<e;}); return si<0?6:si; },
+    t:function(){ return lastT; },
+    mode:function(){ return mode; },
+    playScene:playScene, playAll:playAll,
+    info:function(){ return infoScene.textContent+' | '+infoSentence.textContent+' | '+infoTime.textContent; },
+    audioT:function(){ return audio.currentTime; },
+    warmed:function(){ return warmed; },
+    sentences:function(){ return SENTENCES.length; }
+  };
+})();
+</script>
+</body></html>
