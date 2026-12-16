@@ -45,15 +45,23 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Hook final pilihan Kartika: "HP ini bisa terbakar di kantongmu.
 // Tandanya sudah terlihat."
 // Model: Mint "Modern Smartphone" CC0 1.0 (GLB 1.344.524 byte,
-// 19.648 segitiga, 1 mesh). CACAT MODEL: tekstur sisi layar (+z)
-// ikut menggambar modul kamera; ditutup di shader material mesh
-// itu sendiri (daerah kamera sisi +z diganti kaca layar gelap),
-// sisi belakang (-z) lensa 3D aslinya tetap. Layar terangkat =
-// DEFORMASI vertex mesh HP (panel depan berputar di engsel bawah),
-// kantong baterai di dalam bodi membengkak seperti bantal
-// (deformasi mesh kantong + tekstur label Li-ion), terlihat saat
-// bodi jadi ghost transparan. Interior memang tidak ada di model
-// (mesh tertutup), jadi kantong dibangun di dalam siluet HP.
+// 19.648 segitiga, 1 mesh tertutup, tanpa interior).
+// Pencarian model asli lebih bagus 16 Des 2026: Sketchfab punya
+// iPhone multi-bagian + kantong LiPo CC BY, tapi unduhan API-nya
+// 401 tanpa login OAuth (tidak ada akun/token); Poly Haven tidak
+// punya smartphone/baterai; Mint hanya HP 1-mesh (Modern/Mobile/
+// Low Poly/Blank Case, semua 1 mesh); Gazebo Fuel Samsung J8 CC0
+// hanya 716 segitiga; Quaternius/Poly Pizza low-poly. Jadi model
+// lama diperbaiki maksimal: mesh model DIBELAH dari segitiganya
+// sendiri jadi panel layar (muka +z) + bodi (rangka + punggung);
+// panel berputar RIGID di engsel bawah (tidak ada lagi deformasi
+// meregang = baji putih v1 hilang), ketebalan panel dari kulit
+// bawah + pita tepi segitiga batas panel itu sendiri. Interior
+// dibangun di dalam siluet: midframe, kantong foil Li-ion
+// berlabel + flange segel + tab/flex, logic board + shield +
+// modul kamera, speaker, sekrup. Layar digelapkan di shader
+// material mesh itu sendiri (tekstur atlas menggambar modul
+// kamera palsu di sisi layar + pantulan cokelat emas v1).
 // Narasi Kore BERSIH tanpa arahan emosi, satu take 56,24 dtk,
 // atempo 0,92 -> 61,12 dtk agar tempo tiap adegan <=150 kata/mnt
 // (maks 148,8). Whisper small: 125 kata utuh urut (salah dengar:
@@ -185,7 +193,7 @@ key.shadow.camera.left = -5; key.shadow.camera.right = 5; key.shadow.camera.top 
 scene.add(key);
 const fill = new THREE.DirectionalLight(0xbcd4ff, 0.55); fill.position.set(-7, 4, 5); scene.add(fill);
 const rim = new THREE.DirectionalLight(0xffe2b0, 0.75); rim.position.set(-2, 5, -8); scene.add(rim);
-const heatLight = new THREE.PointLight(0xff5a1a, 0, 5, 1.8); heatLight.position.set(0, 0.9, 0); scene.add(heatLight);
+const heatLight = new THREE.PointLight(0xff5a1a, 0, 5, 1.8); heatLight.position.set(0.9, 1.7, 0.6); scene.add(heatLight);
 
 // ================= HELPERS =================
 function lerp(a, b, u) { return a + (b - a) * u; }
@@ -297,7 +305,7 @@ function pointsCloud(n, size, color, opacity, additive = true) {
   pages.position.y = 0.045; book.add(pages);
   const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.05, 12), M(0xf4b63f, 0.45, 0.3));
   pen.rotation.z = Math.PI / 2; pen.rotation.y = 0.5; pen.position.set(0.1, 0.11, 0.2); pen.castShadow = true; book.add(pen);
-  book.position.set(2.35, 0.04, -1.95); book.rotation.y = -0.42; scene.add(book);
+  book.position.set(2.75, 0.04, -2.45); book.rotation.y = -0.42; scene.add(book);
   // tanaman kecil kanan belakang
   const plant = new THREE.Group();
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.23, 0.46, 20), M(0xa85f38, 0.8, 0));
@@ -312,16 +320,17 @@ function pointsCloud(n, size, color, opacity, additive = true) {
     leaf.userData = { ph: i * 1.3, rz: leaf.rotation.z, rx: leaf.rotation.x };
     plant.add(leaf); __leaves.push(leaf);
   }
-  plant.position.set(3.15, 0, -1.15); scene.add(plant);
+  plant.position.set(3.45, 0, -0.55); scene.add(plant);
   // kunci + koin kecil kiri depan (skala meja)
   const keyRing = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 8, 26), M(0xb9c0c7, 0.3, 0.9));
   keyRing.rotation.x = Math.PI / 2; keyRing.position.set(-1.85, 0.03, 1.55); keyRing.castShadow = true; scene.add(keyRing);
 }
 
-// ================= HP (model asli) =================
+// ================= HP (model asli, dibelah) =================
 // Satuan model: x lebar 0,95, y panjang 1,92, z tebal 0,148.
-// +z = sisi layar, -z = belakang (lensa). Skala 1,55, terbaring
-// layar ke atas di alas denim; atas HP menjauhi kamera (-z dunia).
+// +z = sisi layar (muka datar z~0,067), -z = belakang (punggung
+// z~-0,041, modul kamera sampai -0,076 di x~0,24 y~0,67).
+// Skala 1,55, terbaring layar ke atas di alas denim.
 const PS = 1.55;
 const rockGroup = new THREE.Group(); rockGroup.position.set(0, 0.10, 0); scene.add(rockGroup);
 const phoneGroup = new THREE.Group();
@@ -329,129 +338,409 @@ phoneGroup.rotation.x = -Math.PI / 2;
 phoneGroup.scale.setScalar(PS);
 phoneGroup.position.y = 0.055;
 rockGroup.add(phoneGroup);
-let phoneMat = null, phoneGeo = null, phoneOrig = null;
+const HINGE_Y = -0.90, HINGE_Z = 0.052;
+let bodyMat = null, panelMat = null, bodyGeo = null, bodyOrig = null, panelGroup = null;
 window.__phoneLoaded = false;
+function phoneMaterial(src) {
+  const m = src.clone();
+  m.transparent = true;
+  m.metalness = 0.16;          // v1: 0,55 -> pantulan cokelat emas
+  m.roughness = 0.40;
+  m.envMapIntensity = 0.75;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLocalPos;\nvarying vec3 vLocalNor;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocalPos = position;\nvLocalNor = normal;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLocalPos;\nvarying vec3 vLocalNor;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        if (vLocalPos.z > 0.040 && vLocalNor.z > 0.35) {
+          // kaca layar: gelap biru-hitam, menutup modul kamera
+          // palsu yang digambar tekstur atlas di sisi layar
+          float grad = smoothstep(-0.95, 0.95, vLocalPos.y);
+          vec3 glass = mix(vec3(0.010, 0.016, 0.028), vec3(0.045, 0.070, 0.105), grad);
+          diffuseColor.rgb = mix(diffuseColor.rgb, glass, 0.93);
+        }
+        if (vLocalPos.z < -0.034 && vLocalNor.z < -0.62) {
+          diffuseColor.rgb *= 0.72; // punggung kaca hitam pekat
+        }`);
+  };
+  return m;
+}
 new GLTFLoader().load('./model/modern-smartphone.glb', (gltf) => {
   gltf.scene.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true; o.receiveShadow = true;
-      phoneMat = o.material;
-      phoneMat.transparent = true;
-      phoneMat.roughness = 0.62;
-      phoneMat.metalness = Math.min(phoneMat.metalness ?? 0.4, 0.55);
-      o.renderOrder = 5;
-      phoneGeo = o.geometry;
-      phoneOrig = phoneGeo.attributes.position.array.slice();
-      // Modul kamera palsu di tekstur sisi layar sudah di-inpaint
-      // di file GLB (tools/fix_phone_texture.py); di sini hanya
-      // tint biru tipis kaca layar pada material mesh itu sendiri.
-      phoneMat.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vLocalPos;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocalPos = position;');
-        sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vLocalPos;')
-          .replace('#include <map_fragment>', `#include <map_fragment>
-            if (vLocalPos.z > 0.055) {
-              diffuseColor.rgb *= vec3(0.92, 0.98, 1.10);
-            }`);
-      };
+    if (!o.isMesh) return;
+    const src = o.geometry;
+    const pos = src.attributes.position.array;
+    const nor = src.attributes.normal.array;
+    const idx = src.index.array;
+    const panelTris = [], bodyTris = [];
+    for (let t = 0; t < idx.length; t += 3) {
+      const i0 = idx[t], i1 = idx[t + 1], i2 = idx[t + 2];
+      const cz = (pos[i0 * 3 + 2] + pos[i1 * 3 + 2] + pos[i2 * 3 + 2]) / 3;
+      let nx = nor[i0 * 3] + nor[i1 * 3] + nor[i2 * 3];
+      let ny = nor[i0 * 3 + 1] + nor[i1 * 3 + 1] + nor[i2 * 3 + 1];
+      let nz = nor[i0 * 3 + 2] + nor[i1 * 3 + 2] + nor[i2 * 3 + 2];
+      const nl = Math.hypot(nx, ny, nz) || 1; nz /= nl;
+      // panel layar = segitiga muka depan model itu sendiri
+      if (cz > 0.042 && nz > 0.30) panelTris.push(t / 3); else bodyTris.push(t / 3);
+    }
+    window.__splitInfo = { panel: panelTris.length, body: bodyTris.length };
+    function buildGeo(tris) {
+      const g = new THREE.BufferGeometry();
+      for (const name of Object.keys(src.attributes)) {
+        const at = src.attributes[name], item = at.itemSize;
+        const arr = new Float32Array(tris.length * 9 * item / 3);
+        let w = 0;
+        for (const t of tris) for (let k = 0; k < 3; k++) {
+          const vi = idx[t * 3 + k];
+          for (let c = 0; c < item; c++) arr[w++] = at.array[vi * item + c];
+        }
+        g.setAttribute(name, new THREE.BufferAttribute(arr, item));
+      }
+      return g;
+    }
+    // --- bodi: rangka + punggung (deformasi bantal di punggung) ---
+    bodyGeo = buildGeo(bodyTris);
+    bodyOrig = bodyGeo.attributes.position.array.slice();
+    bodyMat = phoneMaterial(o.material);
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    body.castShadow = true; body.receiveShadow = true; body.renderOrder = 5;
+    phoneGroup.add(body);
+    // --- panel layar: rigid, engsel di bawah ---
+    panelGroup = new THREE.Group();
+    panelGroup.position.set(0, HINGE_Y, HINGE_Z);
+    phoneGroup.add(panelGroup);
+    const panelGeo = buildGeo(panelTris);
+    panelMat = phoneMaterial(o.material);
+    const panel = new THREE.Mesh(panelGeo, panelMat);
+    panel.position.set(0, -HINGE_Y, -HINGE_Z);
+    panel.castShadow = true; panel.renderOrder = 6;
+    panelGroup.add(panel);
+    // kulit bawah panel (sisi belakang segitiga panel yg sama)
+    const underMat = new THREE.MeshStandardMaterial({
+      color: 0x14181d, roughness: 0.65, metalness: 0.35,
+      side: THREE.BackSide, transparent: true,
+    });
+    const under = new THREE.Mesh(panelGeo, underMat);
+    under.position.set(0, -HINGE_Y, -HINGE_Z - 0.016);
+    under.renderOrder = 6;
+    panelGroup.add(under);
+    window.__underMat = underMat;
+    // pita tepi: segitiga batas panel -> ketebalan panel nyata
+    {
+      const edgeCount = new Map();
+      const key = (a2, b2) => a2 < b2 ? a2 + '_' + b2 : b2 + '_' + a2;
+      for (const t of panelTris) {
+        const vs = [idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]];
+        for (let k = 0; k < 3; k++) {
+          const e = key(vs[k], vs[(k + 1) % 3]);
+          edgeCount.set(e, (edgeCount.get(e) || 0) + 1);
+        }
+      }
+      const rp = [];
+      const P = (vi, dz) => [pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2] + dz];
+      for (const t of panelTris) {
+        const vs = [idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]];
+        for (let k = 0; k < 3; k++) {
+          const va = vs[k], vb = vs[(k + 1) % 3];
+          if (edgeCount.get(key(va, vb)) !== 1) continue;
+          rp.push(...P(va, 0), ...P(vb, 0), ...P(vb, -0.016));
+          rp.push(...P(va, 0), ...P(vb, -0.016), ...P(va, -0.016));
+        }
+      }
+      const rimGeo = new THREE.BufferGeometry();
+      rimGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(rp), 3));
+      rimGeo.computeVertexNormals();
+      const rimMat = new THREE.MeshStandardMaterial({
+        color: 0x1b2026, roughness: 0.45, metalness: 0.55,
+        side: THREE.DoubleSide, transparent: true,
+      });
+      const rim = new THREE.Mesh(rimGeo, rimMat);
+      rim.position.set(0, -HINGE_Y, -HINGE_Z);
+      rim.renderOrder = 6;
+      panelGroup.add(rim);
+      window.__rimMat = rimMat;
     }
   });
-  phoneGroup.add(gltf.scene);
   window.__phoneLoaded = true;
 }, undefined, (e) => console.error('phone load fail', e));
 
-// deformasi mesh HP: panel layar terangkat (engsel di bawah,
-// y=-0,92) + punggung membengkak seperti bantal
-function deformPhone(lift, bulge, t) {
-  if (!phoneGeo) return;
-  const pos = phoneGeo.attributes.position;
-  const arr = pos.array, orig = phoneOrig;
-  const ang = lift * 0.135; // ~6 derajat di ujung atas
-  const ca = Math.cos(ang), sa = Math.sin(ang);
+// punggung bodi membengkak seperti bantal (panel TIDAK dideformasi)
+function deformBody(bulge, t) {
+  if (!bodyGeo) return;
+  const pos = bodyGeo.attributes.position;
+  const arr = pos.array, orig = bodyOrig;
   const breathe = 1 + 0.012 * Math.sin(t * 2.6);
   for (let i = 0; i < arr.length; i += 3) {
     const x = orig[i], y = orig[i + 1], z = orig[i + 2];
-    let nx = x, ny = y, nz = z;
-    // bantal: sisi belakang (-z) + sedikit sisi layar
-    const px = clamp(1 - (x / 0.47) * (x / 0.47), 0, 1);
-    const py = clamp(1 - ((y + 0.05) / 0.95) * ((y + 0.05) / 0.95), 0, 1);
+    const px = clamp(1 - (x / 0.46) * (x / 0.46), 0, 1);
+    const py = clamp(1 - ((y + 0.05) / 0.94) * ((y + 0.05) / 0.94), 0, 1);
     const pillow = px * py;
-    if (z < -0.02) nz = z - bulge * 0.085 * pillow * breathe * smoothstep(-0.02, -0.065, z);
-    // layar terangkat: vertex sisi +z berputar di engsel bawah
-    const f = smoothstep(0.038, 0.064, z);
-    if (f > 0) {
-      const dy = y + 0.92;
-      const ry = -0.92 + dy * ca - (z - 0.0) * sa * 0.0;
-      const rz = z + dy * sa + lift * 0.018;
-      ny = lerp(y, ry, f);
-      nz = lerp(nz, rz + bulge * 0.02 * pillow, f);
-    }
-    arr[i] = nx; arr[i + 1] = ny; arr[i + 2] = nz;
+    let nx = x, nz = z;
+    if (z < -0.012) nz = z - bulge * 0.070 * pillow * breathe * smoothstep(-0.012, -0.040, z);
+    if (Math.abs(x) > 0.40) nx = x + Math.sign(x) * bulge * 0.010 * py;
+    arr[i] = nx; arr[i + 1] = y; arr[i + 2] = nz;
   }
   pos.needsUpdate = true;
 }
 
-// ================= KANTONG BATERAI DI DALAM =================
-// Di dalam siluet HP (satuan model, ikut phoneGroup): kantong
-// foil Li-ion yang membengkak seperti bantal + gelembung gas.
-const pouchGroup = new THREE.Group(); phoneGroup.add(pouchGroup);
-// interior gelap di bawah panel layar: celah terangkat terbaca
-// gelap (bukan rangka perak meregang). Memudar saat bodi ghost.
-const interiorMat = new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.9, transparent: true, opacity: 1 });
-{
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.80, 0.02), interiorMat);
-  slab.position.set(0, 0, 0.018); slab.renderOrder = 2; phoneGroup.add(slab);
+// ================= INTERIOR DI DALAM SILUET HP =================
+// Terlihat lewat celah panel terangkat + saat bodi ghost.
+// Semua pekat (opaque): midframe, kantong foil, logic board,
+// modul kamera, speaker, sekrup — posisi mengikuti HP asli.
+const interiorGroup = new THREE.Group(); phoneGroup.add(interiorGroup);
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return tex;
 }
+{
+  // midframe grafit + pelat detail (sekrup, perisai, label)
+  const frameShape = new THREE.Shape();
+  const fw = 0.86, fh = 1.84, fr = 0.10;
+  frameShape.moveTo(-fw / 2 + fr, -fh / 2);
+  frameShape.lineTo(fw / 2 - fr, -fh / 2); frameShape.quadraticCurveTo(fw / 2, -fh / 2, fw / 2, -fh / 2 + fr);
+  frameShape.lineTo(fw / 2, fh / 2 - fr); frameShape.quadraticCurveTo(fw / 2, fh / 2, fw / 2 - fr, fh / 2);
+  frameShape.lineTo(-fw / 2 + fr, fh / 2); frameShape.quadraticCurveTo(-fw / 2, fh / 2, -fw / 2, fh / 2 - fr);
+  frameShape.lineTo(-fw / 2, -fh / 2 + fr); frameShape.quadraticCurveTo(-fw / 2, -fh / 2, -fw / 2 + fr, -fh / 2);
+  const frame = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(frameShape, { depth: 0.020, bevelEnabled: false }),
+    M(0x2b3036, 0.5, 0.65));
+  frame.position.z = -0.030;
+  interiorGroup.add(frame);
+  const plateTex = canvasTex(512, 1096, (g, w, h) => {
+    const r = rng(55);
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#23282e';
+    g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 56); g.fill();
+    for (let i = 0; i < 2200; i++) {
+      g.fillStyle = `rgba(255,255,255,${r() * 0.05})`;
+      g.fillRect(r() * w, r() * h, 3, 1);
+    }
+    g.strokeStyle = 'rgba(150,160,170,0.35)'; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(26, 26, w - 52, h - 52, 44); g.stroke();
+    // lubang sekrup keliling
+    g.fillStyle = '#3a4149';
+    for (let i = 0; i < 12; i++) {
+      const a2 = i / 12 * Math.PI * 2;
+      const x = w / 2 + Math.cos(a2) * (w / 2 - 44), y = h / 2 + Math.sin(a2) * (h / 2 - 44);
+      g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#12151a'; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(x - 8, y); g.lineTo(x + 8, y); g.moveTo(x, y - 8); g.lineTo(x, y + 8); g.stroke();
+    }
+    g.fillStyle = 'rgba(200,208,216,0.5)';
+    g.font = 'bold 25px monospace'; g.textAlign = 'center';
+    g.fillText('MIDFRAME · Mg-ALLOY', w / 2, h - 66);
+  });
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 1.80),
+    new THREE.MeshStandardMaterial({ map: plateTex, transparent: true, roughness: 0.55, metalness: 0.5 }));
+  plate.position.z = -0.008;
+  interiorGroup.add(plate);
+
+  // ---- logic board atas + shield + chip + modul kamera ----
+  const pcbTex = canvasTex(640, 320, (g, w, h) => {
+    const r = rng(91);
+    g.fillStyle = '#123524'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 240; i++) {
+      g.strokeStyle = `rgba(64,160,96,${0.25 + r() * 0.4})`; g.lineWidth = 2;
+      g.beginPath();
+      let x = r() * w, y = r() * h; g.moveTo(x, y);
+      for (let k = 0; k < 4; k++) { if (r() < 0.5) x += (r() - 0.5) * 190; else y += (r() - 0.5) * 120; g.lineTo(x, y); }
+      g.stroke();
+      g.fillStyle = '#c8a83c'; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
+    }
+    for (let i = 0; i < 90; i++) {
+      g.fillStyle = r() < 0.5 ? '#1a1d20' : '#8a929a';
+      g.fillRect(r() * w, r() * h, 8 + r() * 22, 6 + r() * 12);
+    }
+  });
+  const pcbSide = M(0x0e2a1c, 0.7, 0.1);
+  const pcbTop = new THREE.MeshStandardMaterial({ map: pcbTex, roughness: 0.62, metalness: 0.25 });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.42, 0.020),
+    [pcbSide, pcbSide, pcbSide, pcbSide, pcbTop, pcbSide]);
+  board.position.set(0, 0.69, 0.004);
+  interiorGroup.add(board);
+  const shieldMat = M(0xb9c0c7, 0.32, 0.9);
+  for (const [x, y, w2, h2] of [[-0.24, 0.70, 0.30, 0.30], [0.02, 0.80, 0.20, 0.16]]) {
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, 0.030), shieldMat);
+    sh.position.set(x, y, 0.028); interiorGroup.add(sh);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(w2 * 0.86, h2 * 0.86, 0.006), M(0x9aa2a9, 0.4, 0.85));
+    lid.position.set(x, y, 0.045); interiorGroup.add(lid);
+  }
+  const socTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#14161a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#d7dde2'; g.textAlign = 'center';
+    g.font = 'bold 44px monospace'; g.fillText('SoC', w / 2, 104);
+    g.font = '26px monospace'; g.fillText('OCTACORE', w / 2, 152);
+    g.fillStyle = '#c8a83c'; g.beginPath(); g.arc(38, 38, 12, 0, Math.PI * 2); g.fill();
+  });
+  const soc = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.022),
+    [pcbSide, pcbSide, pcbSide, pcbSide,
+     new THREE.MeshStandardMaterial({ map: socTex, roughness: 0.45, metalness: 0.3 }), pcbSide]);
+  soc.position.set(-0.24, 0.70, 0.056);
+  interiorGroup.add(soc);
+  // modul kamera sejajar bump belakang (x 0,24 y 0,67)
+  const camBase = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.035), M(0x1b1e22, 0.55, 0.4));
+  camBase.position.set(0.24, 0.67, 0.020); interiorGroup.add(camBase);
+  for (const [dx, dy] of [[-0.085, 0.085], [0.085, 0.085], [-0.085, -0.085]]) {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.055, 24), M(0x101216, 0.4, 0.6));
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0.24 + dx, 0.67 + dy, 0.010);
+    interiorGroup.add(barrel);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.040, 24),
+      new THREE.MeshStandardMaterial({ color: 0x1a3a6b, roughness: 0.12, metalness: 0.4, emissive: 0x0a1e40, emissiveIntensity: 0.7 }));
+    lens.position.set(0.24 + dx, 0.67 + dy, -0.019);
+    lens.rotation.y = Math.PI;
+    interiorGroup.add(lens);
+  }
+  const flash = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.03, 18), M(0xf4e3b0, 0.35, 0.2));
+  flash.rotation.x = Math.PI / 2; flash.position.set(0.325, 0.585, 0.012); interiorGroup.add(flash);
+
+  // ---- papan strip kanan + chip + konektor emas ----
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.17, 1.10, 0.018),
+    [pcbSide, pcbSide, pcbSide, pcbSide, pcbTop, pcbSide]);
+  strip.position.set(0.335, -0.10, 0.002);
+  interiorGroup.add(strip);
+  for (let i = 0; i < 5; i++) {
+    const chip = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.15, 0.024), M(0x16181c, 0.5, 0.4));
+    chip.position.set(0.335, -0.52 + i * 0.22, 0.022);
+    interiorGroup.add(chip);
+  }
+  for (let i = 0; i < 4; i++) {
+    const conn = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.045, 0.020), M(0xc8a83c, 0.3, 0.95));
+    conn.position.set(0.335, -0.42 + i * 0.22, 0.020);
+    interiorGroup.add(conn);
+  }
+  // ---- bawah: speaker, taptic, port USB-C ----
+  const speaker = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.045), M(0x22262c, 0.6, 0.3));
+  speaker.position.set(-0.20, -0.81, 0.012); interiorGroup.add(speaker);
+  for (let i = 0; i < 6; i++) {
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.01, 10), M(0x0b0d10, 0.8, 0));
+    hole.rotation.x = Math.PI / 2;
+    hole.position.set(-0.32 + i * 0.048, -0.81, 0.038);
+    interiorGroup.add(hole);
+  }
+  const taptic = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.13, 0.040), M(0x3a4048, 0.45, 0.7));
+  taptic.position.set(0.22, -0.81, 0.010); interiorGroup.add(taptic);
+  const usb = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.035), M(0x14161a, 0.5, 0.6));
+  usb.position.set(0, -0.905, 0.0); interiorGroup.add(usb);
+  // strip perekat putih di samping kantong
+  for (const sx of [-0.385, 0.205]) {
+    const tape = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.05, 0.006),
+      M(0xe8e4da, 0.85, 0, { transparent: true, opacity: 0.9 }));
+    tape.position.set(sx, -0.12, 0.0);
+    interiorGroup.add(tape);
+  }
+  // sekrup keliling midframe
+  const screwMat = M(0xc9cfd6, 0.28, 0.95);
+  for (let i = 0; i < 12; i++) {
+    const a2 = i / 12 * Math.PI * 2;
+    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.012, 12), screwMat);
+    screw.rotation.x = Math.PI / 2;
+    screw.position.set(Math.cos(a2) * 0.385, Math.sin(a2) * 0.845, 0.0);
+    interiorGroup.add(screw);
+  }
+}
+
+// ---- kantong baterai foil Li-ion (membengkak seperti bantal) ----
+const pouchGroup = new THREE.Group();
+pouchGroup.position.set(-0.075, -0.12, 0.004);
+interiorGroup.add(pouchGroup);
 let pouchGeo = null, pouchOrig = null, pouchMat = null;
 {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 1024;
-  const g = c.getContext('2d'); const r = rng(23);
-  const grad = g.createLinearGradient(0, 0, 512, 0);
-  grad.addColorStop(0, '#8f979e'); grad.addColorStop(0.5, '#d7dde2'); grad.addColorStop(1, '#878f96');
-  g.fillStyle = grad; g.fillRect(0, 0, 512, 1024);
-  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.16})`; g.fillRect(r() * 512, r() * 1024, 14, 2); }
-  for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(40,46,52,${r() * 0.14})`; g.fillRect(r() * 512, r() * 1024, 10, 2); }
-  // label
-  g.fillStyle = '#f4f1e8'; g.fillRect(56, 300, 400, 430);
-  g.strokeStyle = '#333'; g.lineWidth = 4; g.strokeRect(56, 300, 400, 430);
-  g.fillStyle = '#1c2733'; g.textAlign = 'center';
-  g.font = 'bold 92px monospace'; g.fillText('Li-ion', 256, 430);
-  g.font = 'bold 54px monospace'; g.fillText('3.85V', 256, 510);
-  g.font = '36px monospace'; g.fillText('5000 mAh', 256, 575);
-  g.fillStyle = '#c23b2a'; g.font = 'bold 40px monospace';
-  g.fillText('JANGAN DITUSUK', 256, 660);
-  // segitiga peringatan
-  g.beginPath(); g.moveTo(256, 90); g.lineTo(356, 260); g.lineTo(156, 260); g.closePath();
-  g.fillStyle = '#f4b63f'; g.fill(); g.strokeStyle = '#1c2733'; g.lineWidth = 8; g.stroke();
-  g.fillStyle = '#1c2733'; g.font = 'bold 110px monospace'; g.fillText('!', 256, 245);
-  // strip segel atas/bawah
-  g.fillStyle = 'rgba(60,68,76,0.55)'; g.fillRect(0, 0, 512, 46); g.fillRect(0, 978, 512, 46);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const labelTex = canvasTex(640, 1232, (g, w, h) => {
+    const r = rng(23);
+    const grad = g.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, '#7e868e'); grad.addColorStop(0.28, '#c9d1d8');
+    grad.addColorStop(0.55, '#eef2f5'); grad.addColorStop(0.8, '#aeb7bf');
+    grad.addColorStop(1, '#767f87');
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    // serat foil + kerut halus
+    for (let i = 0; i < 5200; i++) {
+      g.fillStyle = `rgba(255,255,255,${r() * 0.20})`;
+      g.fillRect(r() * w, r() * h, 16 + r() * 30, 1.6);
+    }
+    for (let i = 0; i < 3200; i++) {
+      g.fillStyle = `rgba(38,44,52,${r() * 0.16})`;
+      g.fillRect(r() * w, r() * h, 12 + r() * 24, 1.6);
+    }
+    for (let i = 0; i < 26; i++) {
+      g.strokeStyle = `rgba(70,78,88,${0.10 + r() * 0.16})`; g.lineWidth = 2 + r() * 3;
+      g.beginPath();
+      const x = r() * w, y = r() * h;
+      g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 260, y + (r() - 0.5) * 420); g.stroke();
+    }
+    // flange segel keliling (crimp)
+    g.fillStyle = 'rgba(84,92,100,0.85)';
+    g.fillRect(0, 0, w, 44); g.fillRect(0, h - 44, w, 44);
+    g.fillRect(0, 0, 40, h); g.fillRect(w - 40, 0, 40, h);
+    g.strokeStyle = 'rgba(40,46,54,0.55)'; g.lineWidth = 3;
+    for (let x = 8; x < w; x += 18) {
+      g.beginPath(); g.moveTo(x, 4); g.lineTo(x, 40); g.stroke();
+      g.beginPath(); g.moveTo(x, h - 40); g.lineTo(x, h - 4); g.stroke();
+    }
+    for (let y = 8; y < h; y += 18) {
+      g.beginPath(); g.moveTo(4, y); g.lineTo(36, y); g.stroke();
+      g.beginPath(); g.moveTo(w - 36, y); g.lineTo(w - 4, y); g.stroke();
+    }
+    // label cetak
+    g.fillStyle = '#f5f2e9';
+    g.beginPath(); g.roundRect(64, 300, w - 128, 600, 18); g.fill();
+    g.strokeStyle = '#2c333c'; g.lineWidth = 5; g.stroke();
+    g.fillStyle = '#18222e'; g.textAlign = 'center';
+    g.font = 'bold 96px monospace'; g.fillText('Li-ion', w / 2, 452);
+    g.font = 'bold 44px monospace'; g.fillText('POLYMER BATTERY', w / 2, 516);
+    g.font = 'bold 58px monospace'; g.fillText('3.85V  5000mAh', w / 2, 606);
+    g.font = '38px monospace'; g.fillText('19.25Wh · Model BP-5000', w / 2, 668);
+    g.fillStyle = '#c23b2a'; g.font = 'bold 46px monospace';
+    g.fillText('JANGAN DITUSUK', w / 2, 756);
+    g.font = 'bold 38px monospace';
+    g.fillText('JANGAN DIBAKAR / DITEKAN', w / 2, 812);
+    // QR + serial
+    const qx = w / 2 - 62, qy = 952;
+    g.fillStyle = '#fff'; g.fillRect(qx - 8, qy - 8, 140, 140);
+    const qr = rng(777);
+    g.fillStyle = '#14181e';
+    for (let yy = 0; yy < 12; yy++) for (let xx = 0; xx < 12; xx++)
+      if (qr() < 0.46) g.fillRect(qx + xx * 10.4, qy + yy * 10.4, 9.4, 9.4);
+    g.fillStyle = '#39424c'; g.font = '30px monospace';
+    g.fillText('SN 2026-BP5000-8841', w / 2, 1146);
+    // segitiga peringatan di atas label
+    g.beginPath(); g.moveTo(w / 2, 96); g.lineTo(w / 2 + 104, 268); g.lineTo(w / 2 - 104, 268); g.closePath();
+    g.fillStyle = '#f4b63f'; g.fill();
+    g.strokeStyle = '#18222e'; g.lineWidth = 9; g.stroke();
+    g.fillStyle = '#18222e'; g.font = 'bold 118px monospace'; g.fillText('!', w / 2, 252);
+  });
+  const foilSide = new THREE.MeshStandardMaterial({ color: 0xaeb7bf, roughness: 0.38, metalness: 0.72 });
   pouchMat = new THREE.MeshStandardMaterial({
-    map: tex, roughness: 0.42, metalness: 0.55, transparent: true, opacity: 0,
+    map: labelTex, roughness: 0.42, metalness: 0.55,
     emissive: 0xff4400, emissiveIntensity: 0,
   });
-  pouchGeo = new THREE.BoxGeometry(0.60, 1.22, 0.075, 20, 30, 6);
+  pouchGeo = new THREE.BoxGeometry(0.60, 1.16, 0.038, 26, 40, 4);
   pouchOrig = pouchGeo.attributes.position.array.slice();
-  const pouch = new THREE.Mesh(pouchGeo, pouchMat);
-  pouch.position.set(-0.02, -0.08, 0);
-  pouch.renderOrder = 3;
+  const pouch = new THREE.Mesh(pouchGeo,
+    [foilSide, foilSide, foilSide, foilSide, pouchMat, foilSide]);
+  pouch.castShadow = true;
   pouchGroup.add(pouch);
-  // tab konektor atas kantong
-  const tab = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.16, 0.03), M(0x2e7a4a, 0.6, 0.2, { transparent: true, opacity: 0 }));
-  tab.position.set(-0.02, 0.62, 0); tab.renderOrder = 3; pouchGroup.add(tab);
-  window.__tabMat = tab.material;
-  // papan sirkuit kecil di samping kantong (isi HP lain)
-  const board = new THREE.Mesh(new THREE.BoxGeometry(0.20, 1.5, 0.025), M(0x1e5a3a, 0.7, 0.1, { transparent: true, opacity: 0 }));
-  board.position.set(0.36, -0.02, -0.01); board.renderOrder = 2; pouchGroup.add(board);
-  window.__boardMat = board.material;
-  for (let i = 0; i < 5; i++) {
-    const chip = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.18, 0.03), M(0x16181c, 0.5, 0.4, { transparent: true, opacity: 0 }));
-    chip.position.set(0.36, -0.55 + i * 0.28, 0.015); chip.renderOrder = 2; pouchGroup.add(chip);
-    (window.__chipMats = window.__chipMats || []).push(chip.material);
+  // tab terminal + pita hitam + flex ke logic board
+  for (const dx of [-0.10, 0.02]) {
+    const tab = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.10, 0.012), M(0xd7dde2, 0.3, 0.95));
+    tab.position.set(dx, 0.615, 0.0);
+    pouchGroup.add(tab);
   }
+  const tapeTop = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.046), M(0x171a1e, 0.7, 0.1));
+  tapeTop.position.set(-0.04, 0.565, 0.0);
+  pouchGroup.add(tapeTop);
+  const flexMat = M(0xb06a28, 0.55, 0.35);
+  const flex1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.20, 0.008), flexMat);
+  flex1.position.set(0.16, 0.66, 0.012); flex1.rotation.z = -0.35;
+  pouchGroup.add(flex1);
+  const flexConn = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.055, 0.026), M(0x22262c, 0.55, 0.4));
+  flexConn.position.set(0.26, 0.755, 0.016);
+  pouchGroup.add(flexConn);
 }
 function deformPouch(bulge, t) {
   const pos = pouchGeo.attributes.position;
@@ -459,23 +748,26 @@ function deformPouch(bulge, t) {
   const breathe = 1 + 0.02 * Math.sin(t * 3.1);
   for (let i = 0; i < arr.length; i += 3) {
     const x = orig[i], y = orig[i + 1], z = orig[i + 2];
-    const px = clamp(1 - (x / 0.30) * (x / 0.30), 0, 1);
-    const py = clamp(1 - (y / 0.61) * (y / 0.61), 0, 1);
-    const pillow = Math.pow(px * py, 0.72);
-    arr[i] = x * (1 - bulge * 0.05 * pillow);
-    arr[i + 1] = y * (1 - bulge * 0.03 * pillow);
-    arr[i + 2] = z * (1 + bulge * 3.1 * pillow * breathe) + Math.sign(z || 1) * bulge * 0.012 * pillow;
+    const u = Math.abs(x) / 0.30, v = Math.abs(y) / 0.58;
+    // bantal: tengah membengkak, flange tepi tetap pipih tersegel
+    const pillow = (1 - smoothstep(0.58, 0.97, u)) * (1 - smoothstep(0.66, 0.97, v));
+    arr[i] = x * (1 - bulge * 0.045 * pillow);
+    arr[i + 1] = y * (1 - bulge * 0.028 * pillow);
+    let nz = z * (1 + bulge * 2.7 * pillow * breathe);
+    if (z > 0) nz += bulge * 0.020 * pillow + bulge * 0.0028 * pillow * Math.sin(x * 42 + y * 25);
+    arr[i + 2] = nz;
   }
   pos.needsUpdate = true;
   pouchGeo.computeVertexNormals();
 }
-// gelembung gas di dalam kantong
+// gelembung gas di dalam kantong (terlihat saat bodi ghost)
 const GAS_N = 300;
 const gasBubbles = pointsCloud(GAS_N, 0.030, 0xffe9a8, 0);
+gasBubbles.material.depthTest = false;
 gasBubbles.renderOrder = 4; pouchGroup.add(gasBubbles);
 const gasSeed = [];
-{ const r = rng(4242); for (let i = 0; i < GAS_N; i++) gasSeed.push({ x: (r() * 2 - 1) * 0.24, y: (r() * 2 - 1) * 0.52, ph: r(), sp: 0.5 + r() * 1.1 }); }
-// panah tekanan dari kantong mendorong layar (S3-S4)
+{ const r = rng(4242); for (let i = 0; i < GAS_N; i++) gasSeed.push({ x: (r() * 2 - 1) * 0.24, y: (r() * 2 - 1) * 0.50, ph: r(), sp: 0.5 + r() * 1.1 }); }
+// panah tekanan dari kantong mendorong panel layar (S3-S4)
 const pressArrows = [];
 {
   const shaftGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.07, 8);
@@ -485,9 +777,9 @@ const pressArrows = [];
     const mat = new THREE.MeshStandardMaterial({ color: 0xffc400, emissive: 0x8a5c00, emissiveIntensity: 0.8, transparent: true, opacity: 0 });
     const shaft = new THREE.Mesh(shaftGeo, mat); shaft.rotation.x = Math.PI / 2; grp.add(shaft);
     const head = new THREE.Mesh(headGeo, mat); head.rotation.x = Math.PI / 2; head.position.z = 0.055; grp.add(head);
-    grp.position.set(-0.20 + (i % 3) * 0.18, -0.42 + Math.floor(i / 3) * 0.62, 0.10);
+    grp.position.set(-0.24 + (i % 3) * 0.17, -0.42 + Math.floor(i / 3) * 0.60, 0.12);
     grp.userData = { mat, ph: i * 1.1 };
-    grp.renderOrder = 6; pouchGroup.add(grp); pressArrows.push(grp);
+    grp.renderOrder = 6; interiorGroup.add(grp); pressArrows.push(grp);
   }
 }
 // partikel panas naik dari HP (S5-S6)
@@ -536,7 +828,7 @@ const sparkSeed = [];
 { const r = rng(606); for (let i = 0; i < SPARK_N; i++) sparkSeed.push({ a: r() * Math.PI * 2, el: (r() - 0.3) * 1.4, ph: r(), sp: 0.8 + r() * 1.6 }); }
 
 // ================= CHARGER + KABEL + COLOKAN =================
-const BRICK = new THREE.Vector3(2.45, 0, -0.95);
+const BRICK = new THREE.Vector3(2.95, 0, -1.70);
 {
   const brick = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.30, 0.52), M(0xe8e6e0, 0.5, 0.05));
@@ -561,9 +853,9 @@ const plugGroup = new THREE.Group(); scene.add(plugGroup);
 let cableMesh = null, cableKey = -1;
 function buildCable(plugPos) {
   const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(BRICK.x - 0.22, 0.16, BRICK.z + 0.18),
-    new THREE.Vector3(2.05, 0.06, 0.55),
-    new THREE.Vector3(1.25, 0.06, 1.95),
+    new THREE.Vector3(BRICK.x - 0.24, 0.16, BRICK.z + 0.20),
+    new THREE.Vector3(2.35, 0.06, -0.15),
+    new THREE.Vector3(1.45, 0.06, 1.75),
     new THREE.Vector3(0.55, 0.06, 2.30),
     new THREE.Vector3(plugPos.x + 0.10, 0.10, plugPos.z + 0.55),
     new THREE.Vector3(plugPos.x, plugPos.y, plugPos.z + 0.30),
@@ -598,7 +890,7 @@ function headline(lines, t0, t1, t) {
 }
 function bigCard(main, sub, t0, dur, t, color = '#F4B63F', y = 86, w = 600, h = 106, fontMain = 44, fontSub = 19) {
   if (t < t0 || t > t0 + dur) return;
-  const a = Math.min(1, (t - t0) * 3, (t0 + dur - t) * 1.2);
+  const a = clamp(Math.min(1, (t - t0) * 3, (t0 + dur - t) * 1.2), 0, 1);
   ov.save(); ov.globalAlpha = a;
   ov.textAlign = 'center'; ov.textBaseline = 'middle';
   ov.fillStyle = 'rgba(16,20,26,0.95)';
@@ -737,8 +1029,8 @@ function batterySlashIcon(t0, t1, t) {
 // [t, camX, camY, camZ, lookX, lookY, lookZ, fov]
 // HP terbaring pusat asal, panjang dunia z -1,49..1,49, layar atas.
 const CAM_KEYS = [
-  [0.00, 5.45, 1.85, 3.65, 0, 0.30, -0.15, 50],
-  [2.20, 4.95, 1.60, 3.55, 0, 0.28, -0.25, 50],
+  [0.00, 4.95, 2.00, 4.15, 0, 0.30, -0.15, 50],
+  [2.20, 4.55, 1.75, 3.95, 0, 0.28, -0.25, 50],
   [3.91, 3.45, 1.85, 3.35, 0, 0.24, -0.20, 50],
   [7.40, 2.45, 2.90, 3.85, 0, 0.18, 0.05, 50],
   [10.87, 1.15, 4.35, 3.35, 0, 0.12, 0.10, 50],
@@ -807,26 +1099,29 @@ function renderFrame(t) {
   rockGroup.rotation.z = Math.sin(t * 3.4) * wobble;
   rockGroup.rotation.x = Math.sin(t * 2.3 + 1.2) * wobble * 0.35;
   rockGroup.position.y = 0.10 + Math.abs(Math.sin(t * 3.4)) * wobble * 0.35;
-  // --- bodi HP: deformasi + ghost + panas ---
-  deformPhone(lift, bulge, t);
-  if (phoneMat) {
-    phoneMat.opacity = ghost;
-    phoneMat.depthWrite = ghost > 0.85;
-    const pale = clamp(1 - ghost, 0, 1); // ghost krem pucat (referensi Kita Bedah)
-    phoneMat.color.setRGB(lerp(1, 1.32, pale * 0.85), lerp(1, 1.14, pale * 0.85), lerp(1, 0.96, pale * 0.85));
-    phoneMat.emissive = phoneMat.emissive || new THREE.Color(0);
-    phoneMat.emissive.setRGB(0.30 * heat * heat, 0.05 * heat * heat, 0);
+  // --- bodi + panel layar rigid: ghost + panas ---
+  deformBody(bulge, t);
+  if (panelGroup) {
+    // panel berputar di engsel bawah, didorong kantong membengkak
+    panelGroup.rotation.x = lift * 0.155 + 0.004 * Math.sin(t * 9.0) * heat * smoothstep(0.5, 0.9, heat);
+    panelGroup.position.z = HINGE_Z + lift * 0.012;
   }
-  // --- kantong baterai ---
+  const pale = clamp(1 - ghost, 0, 1); // ghost krem pucat (referensi Kita Bedah)
+  for (const [mat, op] of [[bodyMat, ghost], [panelMat, clamp(ghost + 0.14, 0, 1)]]) {
+    if (!mat) continue;
+    mat.opacity = op;
+    mat.depthWrite = op > 0.85;
+    mat.color.setRGB(lerp(1, 1.30, pale * 0.85), lerp(1, 1.13, pale * 0.85), lerp(1, 0.97, pale * 0.85));
+    mat.emissive = mat.emissive || new THREE.Color(0);
+    mat.emissive.setRGB(0.10 * heat * heat, 0.02 * heat * heat, 0);
+  }
+  if (window.__underMat) __underMat.opacity = clamp(ghost + 0.14, 0, 1);
+  if (window.__rimMat) __rimMat.opacity = clamp(ghost + 0.14, 0, 1);
+  // --- kantong baterai (pekat, terlihat lewat celah + ghost) ---
   deformPouch(bulge, t);
+  pouchGroup.position.z = 0.004 + bulge * 0.018;
   const inside = clamp(1.12 - ghost, 0, 1);
-  pouchMat.opacity = 0.96 * inside;
-  pouchMat.emissiveIntensity = 0.55 * heat * heat * inside;
-  if (window.__tabMat) __tabMat.opacity = inside;
-  if (window.__boardMat) __boardMat.opacity = 0.95 * inside;
-  if (window.__chipMats) __chipMats.forEach(m => m.opacity = inside);
-  pouchGroup.visible = inside > 0.02;
-  interiorMat.opacity = clamp(ghost - 0.25, 0, 1);
+  pouchMat.emissiveIntensity = 0.26 * heat * heat;
   // gelembung gas membesar + berputar di kantong
   {
     const pos = gasBubbles.geometry.attributes.position;
@@ -835,17 +1130,17 @@ function renderFrame(t) {
       const u = ((t * 0.10 * s.sp + s.ph) % 1 + 1) % 1;
       const y = s.y + 0.10 * Math.sin(t * 1.7 * s.sp + s.ph * 30);
       const zz = (u - 0.5) * 0.16 * bulge + 0.02 * Math.sin(t * 2.4 + s.ph * 40);
-      pos.setXYZ(i, -0.02 + s.x * (0.55 + 0.45 * bulge), -0.08 + y, zz);
+      pos.setXYZ(i, s.x * (0.55 + 0.45 * bulge), y, 0.03 + zz);
     }
     pos.needsUpdate = true;
-    gasBubbles.material.opacity = 0.9 * inside * smoothstep(wordAt(2, 4), wordAt(2, 11), t);
-    gasBubbles.material.size = 0.028 + 0.034 * bulge;
+    gasBubbles.material.opacity = 0.55 * inside * smoothstep(wordAt(2, 4), wordAt(2, 11), t);
+    gasBubbles.material.size = 0.020 + 0.020 * bulge;
   }
   // panah tekanan (S3 akhir - S4)
   {
     const press = env(t, wordAt(2, 16), 27.85, 0.7);
     for (const grp of pressArrows) {
-      grp.position.z = 0.10 + 0.035 * (0.5 + 0.5 * Math.sin(t * 4.4 + grp.userData.ph));
+      grp.position.z = 0.12 + 0.035 * (0.5 + 0.5 * Math.sin(t * 4.4 + grp.userData.ph));
       grp.userData.mat.opacity = 0.95 * press * inside;
       grp.visible = press > 0.02 && inside > 0.05;
     }
@@ -860,7 +1155,7 @@ function renderFrame(t) {
     }
     pos.needsUpdate = true;
     heatPts.material.opacity = 0.5 * smoothstep(0.35, 0.75, heat);
-    heatLight.intensity = 5.5 * heat * heat * (0.85 + 0.3 * Math.sin(t * 7.3));
+    heatLight.intensity = 1.1 * heat * heat * (0.85 + 0.3 * Math.sin(t * 7.3));
   }
   // --- debu + daun bergoyang ---
   {
@@ -939,32 +1234,32 @@ function renderFrame(t) {
   if (si === 0) {
     bigCard('BISA TERBAKAR DI KANTONGMU', 'HP INI', 0.25, wordAt(0, 6) - 0.25, t, '#FF5A3C', 86, 640, 106, 40, 19);
     bigCard('TANDANYA SUDAH TERLIHAT', 'LAYARNYA TERANGKAT DARI RANGKA', wordAt(0, 6), 3.91 - wordAt(0, 6) + 0.4, t, '#F4B63F', 86, 620, 106, 42, 18);
-    label(phoneAnchor(-0.30, 0.78, 0.10), 'CELAH LAYAR', 'terangkat sendiri', wordAt(0, 6), 3.91, t, 1, 0, { pin: { x: 330, y: 800 } });
+    label(phoneAnchor(-0.30, 0.78, 0.32), 'CELAH LAYAR', 'terangkat sendiri', wordAt(0, 6), 3.91, t, 1, 0, { pin: { x: 330, y: 800 } });
   }
   if (si === 1) {
     bigCard('BUKAN LAYARNYA', 'YANG RUSAK', wordAt(1, 0), wordAt(1, 4) - wordAt(1, 0), t, '#7fd4ff', 86, 560, 106, 48, 19);
-    bigCard('BATERAINYA MENGGEMBUNG', 'MEMBENGKAK SEPERTI BANTAL KECIL', wordAt(1, 4), 10.87 - wordAt(1, 4) + 0.3, t, '#F4B63F', 86, 620, 106, 42, 18);
+    bigCard('BATERAINYA MENGGEMBUNG', 'MEMBENGKAK SEPERTI BANTAL KECIL', wordAt(1, 4), 10.87 - wordAt(1, 4), t, '#F4B63F', 86, 620, 106, 42, 18);
     label(phoneAnchor(0.46, -0.1, 0.0), 'PUNGGUNG MEMBENGKAK', 'HP goyang di meja rata', wordAt(1, 7), 10.87, t, 1, 0, { pin: { x: 300, y: 800 } });
   }
   if (si === 2) {
     bigCard('REAKSI KIMIA MENGHASILKAN GAS', 'BATERAI LITHIUM MENUA + KEPANASAN', wordAt(2, 10), wordAt(2, 16) - wordAt(2, 10), t, '#F4B63F', 86, 640, 106, 38, 18);
-    bigCard('TIDAK PUNYA JALAN KELUAR', 'KANTONG BATERAI TERTUTUP RAPAT', wordAt(2, 16), 21.22 - wordAt(2, 16) + 0.3, t, '#FF5A3C', 86, 620, 106, 42, 18);
-    label(phoneAnchor(-0.02, -0.08, 0.10), 'KANTONG BATERAI', 'gas terperangkap di dalam', wordAt(2, 12), 21.22, t, 1, 0, { pin: { x: 300, y: 800 } });
-    label(phoneAnchor(0.10, 0.35, 0.10), 'GELEMBUNG GAS', 'terus bertambah', wordAt(2, 4), wordAt(2, 12), t, 1, 0, { pin: { x: 330, y: 800 } });
+    bigCard('TIDAK PUNYA JALAN KELUAR', 'KANTONG BATERAI TERTUTUP RAPAT', wordAt(2, 16), 21.22 - wordAt(2, 16), t, '#FF5A3C', 86, 620, 106, 42, 18);
+    label(phoneAnchor(-0.075, -0.12, 0.14), 'KANTONG BATERAI', 'gas terperangkap di dalam', wordAt(2, 12), 21.22, t, 1, 0, { pin: { x: 300, y: 800 } });
+    label(phoneAnchor(0.02, 0.25, 0.14), 'GELEMBUNG GAS', 'terus bertambah', wordAt(2, 4), wordAt(2, 12), t, 1, 0, { pin: { x: 330, y: 800 } });
   }
   if (si === 3) {
     bigCard('TEKANANNYA TERUS NAIK', 'GAS TERPERANGKAP DI DALAM', wordAt(3, 0), wordAt(3, 8) - wordAt(3, 0), t, '#F4B63F', 86, 600, 106, 44, 19);
-    bigCard('LAYAR TERDORONG TERANGKAT', 'DARI RANGKANYA', wordAt(3, 8), 27.85 - wordAt(3, 8) + 0.3, t, '#FF5A3C', 86, 620, 106, 42, 19);
-    label(phoneAnchor(-0.32, 0.80, 0.12), 'CELAH MELEBAR', 'gas terperangkap', wordAt(3, 3), 27.85, t, 1, 0, { pin: { x: 300, y: 800 } });
+    bigCard('LAYAR TERDORONG TERANGKAT', 'DARI RANGKANYA', wordAt(3, 8), 27.85 - wordAt(3, 8), t, '#FF5A3C', 86, 620, 106, 42, 19);
+    label(phoneAnchor(-0.32, 0.80, 0.36), 'CELAH MELEBAR', 'gas terperangkap', wordAt(3, 3), 27.85, t, 1, 0, { pin: { x: 300, y: 800 } });
   }
   if (si === 4) {
     bigCard('BAGIAN BERBAHAYANYA', 'BATERAI MENGGEMBUNG = BATERAI RUSAK', wordAt(4, 0), wordAt(4, 12) - wordAt(4, 0) - 0.3, t, '#FF5A3C', 86, 640, 106, 44, 18);
-    label(phoneAnchor(-0.02, -0.08, 0.12), 'KANTONG PENUH GAS', 'seperti bantal, sudah rusak', wordAt(4, 4), wordAt(4, 12), t, 1, 0, { pin: { x: 290, y: 800 } });
+    label(phoneAnchor(-0.075, -0.12, 0.15), 'KANTONG PENUH GAS', 'seperti bantal, sudah rusak', wordAt(4, 4), wordAt(4, 12), t, 1, 0, { pin: { x: 290, y: 800 } });
     ctaIcons(wordAt(4, 15), 37.5, t, 800);
   }
   if (si === 5) {
     bigCard('JANGAN DITUSUK', 'JANGAN DITEKAN / DICONGKEL', wordAt(5, 1), wordAt(5, 8) - wordAt(5, 1), t, '#FF2A1A', 86, 560, 106, 52, 19);
-    bigCard('BISA KORSLETING + TERBAKAR', 'DALAM HITUNGAN DETIK', wordAt(5, 8), 44.96 - wordAt(5, 8) + 0.3, t, '#FF5A3C', 86, 620, 106, 42, 19);
+    bigCard('BISA KORSLETING + TERBAKAR', 'DALAM HITUNGAN DETIK', wordAt(5, 8), 44.96 - wordAt(5, 8), t, '#FF5A3C', 86, 620, 106, 42, 19);
     label(phoneAnchor(0.05, 0.30, 0.10), 'JARUM BERHENTI', 'jangan sampai menyentuh', wordAt(5, 4), 44.96, t, 1, 0, { pin: { x: 300, y: 800 } });
   }
   if (si === 6) {
