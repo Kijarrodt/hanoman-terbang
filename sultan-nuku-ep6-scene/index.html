@@ -1,0 +1,299 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sultan Nuku Ep 6 — Pangeran yang Kabur — Penonton Adegan</title>
+<style>
+/* --- PENONTON ADEGAN — Sultan Nuku Ep 6 (video 06 Ep 6, 16 Des 2026) --- */
+/* Pola halaman Sri Baduga (sri-baduga-scene/): info bar + grid adegan + Putar Semua + REC */
+html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
+#info{padding:12px 14px;background:#141a22;border-bottom:1px solid #2a3340}
+#infoScene{font-size:20px;font-weight:800;color:#ffd60a}
+#infoSentence{font-size:15px;line-height:1.5;margin-top:6px;min-height:44px}
+#infoTime{font-size:14px;color:#9fb0c3;margin-top:4px}
+#stage{position:relative;width:min(100vw,56.25vh);max-width:480px;aspect-ratio:9/16;margin:8px auto;background:#000}
+#vid{position:absolute;inset:0;width:100%;height:100%;display:block;background:#000}
+#panel{max-width:720px;margin:0 auto;padding:10px 12px 28px}
+#sceneGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sceneBtn{text-align:left;background:#1a222d;color:#fff;border:2px solid #2a3340;border-radius:12px;padding:10px 12px;font:14px/1.45 monospace;cursor:pointer}
+.sceneBtn b{display:block;font-size:15px;color:#ffd60a}
+.sceneBtn .tm{color:#9fb0c3;font-size:12px}
+.sceneBtn .sent{display:block;margin-top:4px;font-size:12px;color:#dbe4ee;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sceneBtn.active{border-color:#f26b1d;background:#2a2118}
+#controls{display:flex;gap:10px;margin-top:12px}
+#playAllBtn{flex:1;font-size:18px;font-weight:800;padding:16px 10px;background:#1e8e3e;color:#fff;border:0;border-radius:12px;cursor:pointer}
+#recBtn{font-size:20px;font-weight:800;padding:16px 22px;background:#d21f1f;color:#fff;border:0;border-radius:12px;cursor:pointer}
+#recBtn:disabled{opacity:.5}
+#status{font-size:14px;margin-top:12px;min-height:20px}
+#dlBtn{display:inline-block;margin-top:10px;font-size:18px;font-weight:700;padding:14px 26px;background:#1e8e3e;color:#fff;border-radius:12px;text-decoration:none}
+#foot{font-size:12px;color:#9fb0c3;margin-top:16px;line-height:1.6}
+body.recording #info,body.recording #panel{display:none}
+body.recording #stage{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,56.25dvh);height:100dvh;max-width:none;margin:0;z-index:30}
+</style>
+</head><body>
+<div id="info"><div id="infoScene">Sultan Nuku Ep 6 — Pangeran yang Kabur — Penonton Adegan</div><div id="infoSentence">Pilih adegan di bawah, atau tekan Putar Semua.</div><div id="infoTime">t = 0,0 / 222,8 dtk</div></div>
+<div id="stage"><video id="vid" src="sultan-nuku-ep6-hd2d-v1.mp4" playsinline preload="metadata" controls></video></div>
+<div id="panel">
+<div id="sceneGrid"></div>
+<div id="controls"><button id="playAllBtn">&#9654; Putar Semua (222,8 dtk)</button><button id="recBtn" disabled>&#9679; REC</button></div>
+<div id="status"></div>
+<a id="dlBtn" style="display:none" download="sultan-nuku-ep6-rekam-hp.webm">UNDUH VIDEO (WebM)</a>
+<div id="foot">Video 06 Ep 6 — Stickman King's Story · Lemo 2.5D Pixel Art (hd-2d) · 720×1280, 60 fps, 222,77 dtk · narasi Charon, satu take · subtitle Indonesia · foley lembut, tanpa musik.<br>Batas adegan = batas shot story.js (timing Whisper dari master narasi). Klik adegan untuk loncat &amp; memainkan adegan itu saja. REC merekam video dari awal sampai akhir, lalu unduh hasilnya.</div>
+</div>
+<script>
+(function(){
+'use strict';
+// ===== SULTAN NUKU EP 6 — video 06 Ep 6, 22 adegan, DUR 222.77 dtk =====
+// Batas adegan (story.js 22 adegan, timing Whisper): S1 0.00-10.62, S2 10.62-21.14, S3 21.14-31.21, S4 31.21-40.12, S5 40.12-52.45, S6 52.45-59.84, S7 59.84-68.28, S8 68.28-82.12, S9 82.12-91.21, S10 91.21-103.41, S11 103.41-108.24, S12 108.24-118.74, S13 118.74-131.51, S14 131.51-139.53, S15 139.53-150.04, S16 150.04-161.33, S17 161.33-174.45, S18 174.45-185.37, S19 185.37-194.83, S20 194.83-203.63, S21 203.63-215.13, S22 215.13-222.77.
+// Kalimat per kata waktu (alignment.json Whisper, batas kalimat — presisi 2 desimal).
+var DUR = 222.77;
+var SCENES = [
+  {title:'Hook — Kabur dari Istana', sent:'Pangeran ini kabur dari istananya sendiri. Bagaimana tujuh belas tahun kemudian ia kembali dengan tujuh puluh sembilan perahu perang?'},
+  {title:'Pelabuhan Cengkih Tidore', sent:'Namanya Nuku Muhammad Amiruddin, pangeran Tidore di Maluku. Ayahnya Sultan Jamaluddin, penguasa pulau cengkih itu.'},
+  {title:'Meja Perjanjian — Seram 1768', sent:'1768, Belanda memaksa ayahnya menyerahkan hak atas Seram. Nuku muda menyimpan dendam itu.'},
+  {title:'Penangkapan 1779', sent:'1779, VOC menangkap ayahnya dan dua saudaranya. Mereka diasingkan jauh ke Batavia.'},
+  {title:'Takhta Boneka 1780', sent:'1780, Tidore resmi jadi negara bawahan Belanda. Sultan di takhta adalah pilihan VOC, bukan pilihan Tidore. Nuku menolak tunduk.'},
+  {title:'Berlayar Malam ke Patani', sent:'Ia berlayar pergi, meninggalkan istananya sendiri. Ia membangun basis di Patani, Halmahera.'},
+  {title:'Api Panggilan Perang', sent:'Dari sana ia memanggil semua yang muak dijajah. Pelaut Halmahera datang. Pedagang Seram Timur datang.'},
+  {title:'Kora-kora Papua — Jou Barakati', sent:'Orang Papua dari Raja Ampat datang membawa kora-kora. Armada itu tumbuh di laut yang tidak bisa dijaga Belanda. Rakyat menjulukinya Jou Barakati: Tuan Keberuntungan.'},
+  {title:'Kemenangan Laut 1783', sent:'1783, ia menang besar melawan VOC. Ia memaksa Sultan Patra Alam menyatakan perang kepada Belanda.'},
+  {title:'Sambutan → Kota Terbakar', sent:'Tidore menyambutnya pulang dengan gegap gempita. Tapi Belanda kembali bersama pasukan Ternate. Lebih dari seribu orang Tidore tewas. Nuku terpaksa kabur lagi.'},
+  {title:'Kamaluddin Sultan Boneka', sent:'Patra Alam dibuang. Kamaluddin diangkat jadi sultan boneka.'},
+  {title:'Peta Hidup Pinggiran', sent:'Bertahun-tahun ia bertahan di pinggiran: Seram, Raja Ampat, Kei, Aru. Belanda memburu. Nuku selalu lolos.'},
+  {title:'Kapal Inggris — Ambon/Banda 1796', sent:'Lalu musuh Belanda datang: Inggris. 1796, Ambon dan Banda jatuh, dibantu dua kapal Inggris. Satu demi satu pos VOC di Maluku tumbang.'},
+  {title:'Ternate Bertahan', sent:'Tinggal Ternate yang masih bertahan. April 1797, armada Nuku bergerak ke Tidore.'},
+  {title:'Puncak — 79 Kora-kora Fajar 1797', sent:'Tujuh puluh sembilan kora-kora mengepung pulau itu. Ditambah satu kapal Inggris di belakangnya. Sultan Kamaluddin lari ke Ternate sebelum pertempuran dimulai.'},
+  {title:'Naik Takhta → Benteng Oranje', sent:'Setelah tujuh belas tahun, Nuku pulang ke takhtanya. Tapi ia tidak berhenti di Tidore. Ia menyerang Benteng Oranje di Ternate, jantung kekuasaan Belanda.'},
+  {title:'Blokade → Bendera Turun 1801', sent:'Benteng itu terlalu kuat. Nuku memblokade lautnya. Bersama Inggris, ia menyerang Ternate lagi. 21 Juni 1801, Belanda di Ternate akhirnya menyerah.'},
+  {title:'Pengakuan Inggris → 1803', sent:'Inggris resmi mengakui Nuku Sultan Tidore. Padahal ia sudah memerintah empat tahun. 1803, Inggris pergi karena perdamaian di Eropa.'},
+  {title:'Union Jack Tetap Berkibar', sent:'Nuku tetap mengibarkan bendera Inggris di kediamannya. Belanda menuntut ia tunduk sebagai anak, Nuku menuntut diperlakukan sebagai saudara.'},
+  {title:'Wafat 1805', sent:'14 November 1805, Nuku wafat, di ambang perang baru. Setahun kemudian Belanda merebut Tidore kembali.'},
+  {title:'Legenda + Pahlawan Nasional 1995', sent:'Tapi dua puluh lima tahun, satu pangeran yang kabur membuat VOC tidak pernah tidur nyenyak. 1995, ia diakui Pahlawan Nasional.'},
+  {title:'Penutup Fajar', sent:'Semua berawal dari pangeran yang menolak tunduk. Raja mana selanjutnya yang harus kita kupas? Tulis di komentar.'}
+];
+var SCENE_START = [0.00, 10.62, 21.14, 31.21, 40.12, 52.45, 59.84, 68.28, 82.12, 91.21, 103.41, 108.24, 118.74, 131.51, 139.53, 150.04, 161.33, 174.45, 185.37, 194.83, 203.63, 215.13];
+var SCENE_END   = [10.62, 21.14, 31.21, 40.12, 52.45, 59.84, 68.28, 82.12, 91.21, 103.41, 108.24, 118.74, 131.51, 139.53, 150.04, 161.33, 174.45, 185.37, 194.83, 203.63, 215.13, 222.77];
+// Kalimat per kata waktu (alignment.json Whisper, batas kalimat — presisi 2 desimal).
+var SENTENCES = [
+  {t0:0.00, t1:3.64, text:'Pangeran ini kabur dari istananya sendiri.'},
+  {t0:4.28, t1:10.62, text:'Bagaimana tujuh belas tahun kemudian ia kembali dengan tujuh puluh sembilan perahu perang?'},
+  {t0:10.62, t1:15.94, text:'Namanya Nuku Muhammad Amiruddin, pangeran Tidore di Maluku.'},
+  {t0:16.32, t1:20.88, text:'Ayahnya Sultan Jamaluddin, penguasa pulau cengkih itu.'},
+  {t0:21.40, t1:27.64, text:'1768, Belanda memaksa ayahnya menyerahkan hak atas Seram.'},
+  {t0:27.64, t1:30.50, text:'Nuku muda menyimpan dendam itu.'},
+  {t0:31.92, t1:36.80, text:'1779, VOC menangkap ayahnya dan dua saudaranya.'},
+  {t0:37.24, t1:39.48, text:'Mereka diasingkan jauh ke Batavia.'},
+  {t0:40.76, t1:45.14, text:'1780, Tidore resmi jadi negara bawahan Belanda.'},
+  {t0:45.74, t1:50.06, text:'Sultan di takhta adalah pilihan VOC, bukan pilihan Tidore.'},
+  {t0:50.06, t1:52.20, text:'Nuku menolak tunduk.'},
+  {t0:52.70, t1:56.20, text:'Ia berlayar pergi, meninggalkan istananya sendiri.'},
+  {t0:56.90, t1:59.56, text:'Ia membangun basis di Patani, Halmahera.'},
+  {t0:60.12, t1:63.56, text:'Dari sana ia memanggil semua yang muak dijajah.'},
+  {t0:64.00, t1:68.04, text:'Pelaut Halmahera datang. Pedagang Seram Timur datang.'},
+  {t0:68.52, t1:72.14, text:'Orang Papua dari Raja Ampat datang membawa kora-kora.'},
+  {t0:72.14, t1:76.40, text:'Armada itu tumbuh di laut yang tidak bisa dijaga Belanda.'},
+  {t0:76.84, t1:81.44, text:'Rakyat menjulukinya Jou Barakati: Tuan Keberuntungan.'},
+  {t0:82.80, t1:86.60, text:'1783, ia menang besar melawan VOC.'},
+  {t0:87.10, t1:90.96, text:'Ia memaksa Sultan Patra Alam menyatakan perang kepada Belanda.'},
+  {t0:91.46, t1:94.40, text:'Tidore menyambutnya pulang dengan gegap gempita.'},
+  {t0:94.80, t1:97.86, text:'Tapi Belanda kembali bersama pasukan Ternate.'},
+  {t0:97.86, t1:103.18, text:'Lebih dari seribu orang Tidore tewas. Nuku terpaksa kabur lagi.'},
+  {t0:103.64, t1:108.00, text:'Patra Alam dibuang. Kamaluddin diangkat jadi sultan boneka.'},
+  {t0:108.48, t1:115.12, text:'Bertahun-tahun ia bertahan di pinggiran: Seram, Raja Ampat, Kei, Aru.'},
+  {t0:115.68, t1:118.52, text:'Belanda memburu. Nuku selalu lolos.'},
+  {t0:118.96, t1:121.60, text:'Lalu musuh Belanda datang: Inggris.'},
+  {t0:122.90, t1:128.06, text:'1796, Ambon dan Banda jatuh, dibantu dua kapal Inggris.'},
+  {t0:128.46, t1:131.32, text:'Satu demi satu pos VOC di Maluku tumbang.'},
+  {t0:131.70, t1:133.82, text:'Tinggal Ternate yang masih bertahan.'},
+  {t0:134.36, t1:139.30, text:'April 1797, armada Nuku bergerak ke Tidore.'},
+  {t0:139.76, t1:142.88, text:'Tujuh puluh sembilan kora-kora mengepung pulau itu.'},
+  {t0:143.16, t1:145.74, text:'Ditambah satu kapal Inggris di belakangnya.'},
+  {t0:145.74, t1:149.88, text:'Sultan Kamaluddin lari ke Ternate sebelum pertempuran dimulai.'},
+  {t0:150.20, t1:153.78, text:'Setelah tujuh belas tahun, Nuku pulang ke takhtanya.'},
+  {t0:154.28, t1:156.34, text:'Tapi ia tidak berhenti di Tidore.'},
+  {t0:156.72, t1:161.12, text:'Ia menyerang Benteng Oranje di Ternate, jantung kekuasaan Belanda.'},
+  {t0:161.54, t1:165.30, text:'Benteng itu terlalu kuat. Nuku memblokade lautnya.'},
+  {t0:165.74, t1:168.56, text:'Bersama Inggris, ia menyerang Ternate lagi.'},
+  {t0:168.56, t1:174.28, text:'21 Juni 1801, Belanda di Ternate akhirnya menyerah.'},
+  {t0:174.62, t1:177.36, text:'Inggris resmi mengakui Nuku Sultan Tidore.'},
+  {t0:177.54, t1:180.14, text:'Padahal ia sudah memerintah empat tahun.'},
+  {t0:181.26, t1:185.20, text:'1803, Inggris pergi karena perdamaian di Eropa.'},
+  {t0:185.54, t1:188.54, text:'Nuku tetap mengibarkan bendera Inggris di kediamannya.'},
+  {t0:188.96, t1:194.64, text:'Belanda menuntut ia tunduk sebagai anak, Nuku menuntut diperlakukan sebagai saudara.'},
+  {t0:195.02, t1:200.24, text:'14 November 1805, Nuku wafat, di ambang perang baru.'},
+  {t0:200.54, t1:203.44, text:'Setahun kemudian Belanda merebut Tidore kembali.'},
+  {t0:203.82, t1:210.00, text:'Tapi dua puluh lima tahun, satu pangeran yang kabur membuat VOC tidak pernah tidur nyenyak.'},
+  {t0:210.52, t1:214.88, text:'1995, ia diakui Pahlawan Nasional.'},
+  {t0:215.38, t1:218.22, text:'Semua berawal dari pangeran yang menolak tunduk.'},
+  {t0:218.22, t1:221.20, text:'Raja mana selanjutnya yang harus kita kupas?'},
+  {t0:221.48, t1:222.46, text:'Tulis di komentar.'}
+];
+var vid = document.getElementById('vid');
+var grid = document.getElementById('sceneGrid');
+var playAllBtn = document.getElementById('playAllBtn');
+var btn = document.getElementById('recBtn');
+var dl = document.getElementById('dlBtn');
+var statusEl = document.getElementById('status');
+var infoScene = document.getElementById('infoScene');
+var infoSentence = document.getElementById('infoSentence');
+var infoTime = document.getElementById('infoTime');
+var stage = document.getElementById('stage');
+var qs = new URLSearchParams(location.search);
+var CODEC = qs.get('codec') || '';
+var PARAM_SCENE = parseInt(qs.get('scene') || '-1', 10);
+var PARAM_T = parseFloat(qs.get('t') || '-1');
+
+function fmt(t){ var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+function sceneAt(t){ var si=SCENE_END.findIndex(function(e){return t<e;}); return si<0 ? SCENES.length-1 : si; }
+function sentenceAt(t){
+  for(var i=0;i<SENTENCES.length;i++){ if(t>=SENTENCES[i].t0-0.05 && t<SENTENCES[i].t1+0.5) return SENTENCES[i].text; }
+  return '';
+}
+SCENES.forEach(function(sc,i){
+  var b=document.createElement('button');
+  b.className='sceneBtn'; b.id='sceneBtn'+i;
+  b.innerHTML='<b>Adegan '+(i+1)+' · '+sc.title+'</b><span class="tm">'+fmt(SCENE_START[i])+'–'+fmt(SCENE_END[i])+' · '+(SCENE_END[i]-SCENE_START[i]).toFixed(1)+' dtk</span><span class="sent">'+sc.sent+'</span>';
+  b.onclick=function(){ if(recording) return; playScene(i); };
+  grid.appendChild(b);
+});
+// Pemilihan codec: H.264 hardware dulu (encoder HP paling ringan), lalu VP8, terakhir VP9.
+function pickMime(){
+  var prefs = CODEC==='vp9'
+    ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+    : CODEC==='vp8'
+    ? ['video/webm;codecs=vp8,opus','video/webm']
+    : ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4;codecs="avc1.42E01E"','video/mp4',
+       'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+  for(var i=0;i<prefs.length;i++){
+    if(window.MediaRecorder && MediaRecorder.isTypeSupported(prefs[i])) return prefs[i];
+  }
+  return '';
+}
+function codecLabel(m){ return m.indexOf('avc1')>=0 ? 'H.264 (hardware)' : m.indexOf('vp8')>=0 ? 'VP8' : m.indexOf('vp9')>=0 ? 'VP9' : (m||'tidak ada'); }
+var rec=null, chunks=[], recording=false, mode='idle', playEnd=DUR, lastScene=-1, lastMime='';
+var wakeLock=null;
+
+function updateInfo(t){
+  var si=sceneAt(t);
+  if(mode!=='idle') lastScene=si;
+  infoScene.textContent='Adegan '+(si+1)+' · '+SCENES[si].title;
+  var s=sentenceAt(t); if(s) infoSentence.textContent='“'+s+'”';
+  infoTime.textContent='t = '+t.toFixed(1)+' / '+DUR+' dtk';
+  for(var i=0;i<SCENES.length;i++){ var b=document.getElementById('sceneBtn'+i); if(b) b.classList.toggle('active', i===lastScene); }
+}
+// Seek yang tahan banting: currentTime yang dipasang SEBELUM metadata
+// termuat diabaikan diam-diam oleh browser — tunggu metadata dulu.
+function seekVideo(t0){
+  return new Promise(function(res){
+    if(vid.readyState>=1){ doSeek(); return; }
+    var done=false;
+    function fin(){ if(!done){ done=true; doSeek(); } }
+    function doSeek(){
+      try{ vid.currentTime=t0; }catch(e){}
+      setTimeout(function(){
+        try{ if(Math.abs(vid.currentTime-t0)>0.5) vid.currentTime=t0; }catch(e){}
+        res();
+      }, 120);
+    }
+    try{ vid.addEventListener('loadedmetadata', fin, {once:true}); }catch(e){}
+    setTimeout(fin, 3000);
+  });
+}
+function stopPlayback(){ mode='idle'; try{ vid.pause(); }catch(e){} }
+async function playFrom(t0, end, newMode){
+  if(recording) return;
+  stopPlayback();
+  await seekVideo(t0);
+  mode=newMode; playEnd=end;
+  var p=vid.play();
+  if(p && p.catch) p.catch(function(e){ statusEl.textContent='Video tidak bisa diputar: '+e.message; mode='idle'; });
+  updateInfo(t0);
+  try{ stage.scrollIntoView({block:'start'}); }catch(e){}
+}
+function playScene(i){ playFrom(SCENE_START[i], SCENE_END[i], 'scene'); }
+function playAll(){ playFrom(0, DUR, 'all'); }
+playAllBtn.onclick=function(){ playAll(); };
+vid.addEventListener('timeupdate', function(){
+  var t=vid.currentTime;
+  updateInfo(t);
+  if(mode!=='idle' && !recording && t>=playEnd){
+    vid.pause(); mode='idle'; updateInfo(Math.min(playEnd, DUR));
+  }
+  if(recording){
+    statusEl.textContent='Merekam… '+t.toFixed(1)+' / '+DUR+' detik — codec: '+codecLabel(lastMime);
+  }
+});
+vid.addEventListener('ended', function(){
+  if(recording){ recording=false; mode='idle'; try{ rec.stop(); }catch(e){} }
+  else { mode='idle'; }
+});
+vid.addEventListener('pause', function(){
+  if(!recording && mode!=='idle' && vid.currentTime<playEnd-0.05){ mode='idle'; }
+});
+vid.addEventListener('loadedmetadata', function(){
+  if(btn.disabled){
+    statusEl.textContent='Siap. Pilih adegan, atau tekan Putar Semua. Codec: '+codecLabel(pickMime())+'.';
+    btn.disabled=false;
+    if(PARAM_SCENE>=0 && PARAM_SCENE<SCENES.length){ seekVideo(SCENE_START[PARAM_SCENE]).then(function(){ updateInfo(SCENE_START[PARAM_SCENE]); }); }
+    else if(PARAM_T>=0){ seekVideo(PARAM_T).then(function(){ updateInfo(PARAM_T); }); }
+    else { updateInfo(0); }
+  }
+});
+async function lockWake(){
+  try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){ wakeLock=null; }
+}
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState==='visible' && recording && !wakeLock) lockWake();
+});
+btn.onclick=async function(){
+  if(recording) return;
+  stopPlayback();
+  btn.disabled=true; btn.style.display='none';
+  dl.style.display='none';
+  statusEl.textContent='Menyiapkan perekam…';
+  try{ await lockWake(); }catch(e){}
+  try{ await document.documentElement.requestFullscreen(); }catch(e){}
+  var stream=null;
+  try{ stream=vid.captureStream(); }catch(e){ statusEl.textContent='captureStream gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+  if(!stream || !stream.getVideoTracks().length){ statusEl.textContent='Browser ini tidak bisa merekam video ini.'; btn.disabled=false; btn.style.display=''; return; }
+  var mime=pickMime();
+  if(!mime){ statusEl.textContent='Browser ini tidak mendukung MediaRecorder.'; btn.disabled=false; btn.style.display=''; return; }
+  chunks=[];
+  try{
+    var vbps = mime.indexOf('avc1')>=0 ? 2500000 : 2000000; // H.264 2,5 Mbps; VP8/VP9 2 Mbps
+    rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:vbps,audioBitsPerSecond:128000});
+  }catch(e){ statusEl.textContent='MediaRecorder gagal: '+e.message; btn.disabled=false; btn.style.display=''; return; }
+  lastMime=mime;
+  rec.onerror=function(ev){ console.log('[rekam] error', (ev.error&&ev.error.name)||ev.error); };
+  rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+  rec.onstop=function(){
+    var isMp4 = mime.indexOf('mp4')>=0;
+    var blob=new Blob(chunks,{type: isMp4 ? 'video/mp4' : 'video/webm'});
+    var url=URL.createObjectURL(blob);
+    dl.href=url; dl.download='sultan-nuku-ep6-rekam-hp.'+(isMp4?'mp4':'webm');
+    dl.textContent='UNDUH VIDEO ('+(isMp4?'MP4':'WebM')+')';
+    dl.style.display='inline-block';
+    statusEl.textContent='Selesai — '+(blob.size/1048576).toFixed(1)+' MB. Codec: '+codecLabel(mime)+'. Tekan UNDUH VIDEO.';
+    infoScene.textContent='Rekaman selesai.';
+    btn.textContent='REKAM ULANG'; btn.disabled=false; btn.style.display='';
+    document.body.classList.remove('recording');
+    if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+    if(document.fullscreenElement){ try{document.exitFullscreen();}catch(e){} }
+  };
+  document.body.classList.add('recording');
+  await seekVideo(0);
+  try{ await vid.play(); }catch(e){ statusEl.textContent='Video tidak bisa diputar: '+e.message; btn.disabled=false; btn.style.display=''; document.body.classList.remove('recording'); return; }
+  recording=true;
+  mode='rec';
+  rec.start(1000);
+  infoScene.textContent='● MEREKAM — jangan keluar dari halaman ini';
+  infoSentence.textContent='Codec: '+codecLabel(mime);
+  infoTime.textContent='t = 0,0 / '+DUR+' dtk';
+};
+window.__sceneDebug={
+  scene:function(){ return sceneAt(vid.currentTime); },
+  t:function(){ return vid.currentTime; },
+  mode:function(){ return mode; },
+  playScene:playScene, playAll:playAll,
+  info:function(){ return infoScene.textContent+' | '+infoSentence.textContent+' | '+infoTime.textContent; },
+  sentences:function(){ return SENTENCES.length; }
+};
+})();
+</script>
+</body></html>
