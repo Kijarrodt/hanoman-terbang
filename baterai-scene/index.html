@@ -161,7 +161,7 @@ window.cueRenderInfo = function (t) {
   return out;
 };
 const SUBS = [
-  { t0: 0, t1: 3.91, headline: ['LAYARNYA TERANGKAT'] },
+  { t0: 0, t1: 3.91, headline: ['BISA TERBAKAR'] },
   { t0: 3.91, t1: 10.87, headline: ['BATERAI MENGGEMBUNG'] },
   { t0: 10.87, t1: 21.22, headline: ['GAS TERPERANGKAP'] },
   { t0: 21.22, t1: 27.85, headline: ['TEKANAN NAIK'] },
@@ -1068,15 +1068,22 @@ const GHOST_KEYS = [
   [24.00, 0.38], [27.85, 0.30], [37.50, 0.26], [39.50, 0.62],
   [44.96, 0.78], [47.00, 0.97], [61.2, 0.97],
 ];
-// bengkak kantong/punggung 0..1 (sudah terlihat di frame pertama)
+// bengkak kantong/punggung 0..1 mengikuti narasi (16 Des: keluhan
+// Kartika layar sudah membuka dari detik 00) — mulai hampir rata,
+// membengkak saat "menggembung" (6,63) + gas (15,83-16,61)
 const BULGE_KEYS = [
-  [0, 0.45], [3.91, 0.52], [8.57, 0.72], [10.87, 0.75],
-  [16.61, 0.95], [21.22, 1.0], [61.2, 1.0],
+  [0, 0.12], [2.61, 0.18], [3.91, 0.24], [6.63, 0.38],
+  [8.57, 0.58], [10.87, 0.66], [16.61, 0.90], [21.22, 1.0],
+  [61.2, 1.0],
 ];
-// layar terangkat 0..1 (celah terlihat detik pertama)
+// layar terangkat 0..1 mengikuti narasi: detik 0 rapat (celah
+// rambut saja), mulai menganga di "Tandanya sudah terlihat"
+// (2,61-3,91), naik bertahap S2-S3, terdorong terangkat penuh
+// di S4 "terdorong terangkat" (25,15-26,65)
 const LIFT_KEYS = [
-  [0, 0.72], [3.91, 0.78], [10.87, 0.84], [21.22, 0.92],
-  [25.91, 1.0], [61.2, 1.0],
+  [0, 0.03], [2.61, 0.05], [3.91, 0.12], [6.63, 0.18],
+  [8.57, 0.26], [10.87, 0.32], [16.61, 0.48], [21.22, 0.60],
+  [24.44, 0.72], [25.91, 0.88], [27.85, 1.0], [61.2, 1.0],
 ];
 // panas baterai 0..1
 const HEAT_KEYS = [
@@ -1233,8 +1240,8 @@ function renderFrame(t) {
   if (s) headline(s.headline, s.t0 + 0.2, s.t1, t);
   if (si === 0) {
     bigCard('BISA TERBAKAR DI KANTONGMU', 'HP INI', 0.25, wordAt(0, 6) - 0.25, t, '#FF5A3C', 86, 640, 106, 40, 19);
-    bigCard('TANDANYA SUDAH TERLIHAT', 'LAYARNYA TERANGKAT DARI RANGKA', wordAt(0, 6), 3.91 - wordAt(0, 6) + 0.4, t, '#F4B63F', 86, 620, 106, 42, 18);
-    label(phoneAnchor(-0.30, 0.78, 0.32), 'CELAH LAYAR', 'terangkat sendiri', wordAt(0, 6), 3.91, t, 1, 0, { pin: { x: 330, y: 800 } });
+    bigCard('TANDANYA SUDAH TERLIHAT', 'CELAH TIPIS DI TEPI LAYAR', wordAt(0, 6), 3.91 - wordAt(0, 6) + 0.4, t, '#F4B63F', 86, 620, 106, 42, 18);
+    label(phoneAnchor(-0.30, 0.78, 0.32), 'CELAH LAYAR', 'mulai menganga', wordAt(0, 6), 3.91, t, 1, 0, { pin: { x: 330, y: 800 } });
   }
   if (si === 1) {
     bigCard('BUKAN LAYARNYA', 'YANG RUSAK', wordAt(1, 0), wordAt(1, 4) - wordAt(1, 0), t, '#7fd4ff', 86, 560, 106, 48, 19);
