@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset="utf-8"><title>Baterai HP Menggembung — Penonton Adegan</title>
-<script src="./tools/vendor/addons/libs/meshopt_decoder.js"></script>
-<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js","three/addons/":"./tools/vendor/addons/"}}</script>
+<script src="./tools/vendor/addons/libs/meshopt_decoder.js?v=4"></script>
+<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js?v=4","three/addons/":"./tools/vendor/addons/"}}</script>
 <style>
 /* --- PENONTON ADEGAN (8 Des 2026) --- */
 html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
@@ -367,7 +367,7 @@ function phoneMaterial(src) {
   };
   return m;
 }
-new GLTFLoader().load('./model/modern-smartphone.glb', (gltf) => {
+new GLTFLoader().load('./model/modern-smartphone.glb?v=4', (gltf) => {
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     const src = o.geometry;
@@ -1072,7 +1072,7 @@ const GHOST_KEYS = [
 // Kartika layar sudah membuka dari detik 00) — mulai hampir rata,
 // membengkak saat "menggembung" (6,63) + gas (15,83-16,61)
 const BULGE_KEYS = [
-  [0, 0.12], [2.61, 0.18], [3.91, 0.24], [6.63, 0.38],
+  [0, 0.0], [2.61, 0.0], [3.91, 0.10], [6.63, 0.38],
   [8.57, 0.58], [10.87, 0.66], [16.61, 0.90], [21.22, 1.0],
   [61.2, 1.0],
 ];
@@ -1081,7 +1081,7 @@ const BULGE_KEYS = [
 // (2,61-3,91), naik bertahap S2-S3, terdorong terangkat penuh
 // di S4 "terdorong terangkat" (25,15-26,65)
 const LIFT_KEYS = [
-  [0, 0.03], [2.61, 0.05], [3.91, 0.12], [6.63, 0.18],
+  [0, 0.0], [2.61, 0.0], [3.91, 0.08], [6.63, 0.18],
   [8.57, 0.26], [10.87, 0.32], [16.61, 0.48], [21.22, 0.60],
   [24.44, 0.72], [25.91, 0.88], [27.85, 1.0], [61.2, 1.0],
 ];
@@ -1288,7 +1288,7 @@ window.SCENE_END = SCENE_END;
 window.DUR = DUR;
 renderFrame(0);
 </script>
-<audio id="nar" src="narasi-baterai-v2.mp3" preload="auto"></audio>
+<audio id="nar" src="narasi-baterai-v2.mp3?v=4" preload="auto"></audio>
 <canvas id="rec" width="720" height="1280" style="display:none"></canvas>
 <script>
 (function(){
