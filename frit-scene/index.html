@@ -42,10 +42,20 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ===== KITA BEDAH — TITIK HITAM PINGGIR KACA MOBIL (FRIT KERAMIK) =====
 // Slot MALAM Kamis 17 Des 2026, profil Kiki Rizki.
-// Model Mint Silver Sedan CC0 (1 mesh 1 material). Segitiga kaca depan
-// dipisah dari mesh modelnya sendiri (klasifikasi posisi+normal+warna
-// tekstur), frit digambar SHADER di material kaca itu (pita hitam +
-// gradasi titik + third visor), bukan geometri tempelan.
+// Model Mint Silver Sedan CC0 (1 mesh 1 material). Pencarian model asli
+// lebih bagus 16 Des: Vinish Executive/Sport Sedan CC BY (material Glass
+// terpisah, interior penuh) hanya bisa diunduh lewat klik tombol JS di
+// vinish.dev (file di models.vinish.dev, tanpa tautan langsung);
+// Grab3D 1990s/1980s Sedan CC0 + 3DAssets Executive Sedan CC0 kaca
+// terpisah tapi visual stylized/mainan, kalah realistis dari Mint;
+// Khronos CarConcept CC BY kaca per panel tapi coupe konsep 213rb tris;
+// Sketchfab sedan CC BY butuh login; Poly Haven hanya mobil tertutup.
+// Jadi perbaikan maksimal di model lama: SEMUA panel kaca (depan,
+// samping pintu depan/belakang+quarter, belakang) dipisah dari mesh
+// modelnya sendiri (klasifikasi posisi+normal+warna tekstur), jarak
+// ke tepi tiap panel dihitung dari segmen batas mesh, frit digambar
+// SHADER di material kaca itu (pita hitam + gradasi titik + third
+// visor), bukan geometri tempelan.
 // Narasi Kore BERSIH tanpa arahan emosi, satu take (take 2),
 // atempo per adegan -> tempo tiap adegan <=144 kata/mnt.
 // DUR 60,2 dtk, 8 adegan, 131 kata.
@@ -300,12 +310,18 @@ new GLTFLoader().load('./silver-sedan.glb', (gltf) => {
   const cv = document.createElement('canvas'); cv.width = cv.height = 1024;
   const cg = cv.getContext('2d'); cg.drawImage(img, 0, 0, 1024, 1024);
   const px = cg.getImageData(0, 0, 1024, 1024).data;
-  const glassIdx = [], bodyIdx = [];
+  // Klasifikasi SEMUA panel kaca dari mesh modelnya sendiri:
+  // panel 0 = kaca depan, 1 = samping (pintu depan/belakang + quarter),
+  // 2 = kaca belakang. panelKey membedakan sub-panel samping agar
+  // pita frit mengikuti tepi tiap panel (termasuk garis pilar B/C).
+  const bodyIdx = [], glassTris = [];
+  const panelCount = [0, 0, 0];
   for (let t = 0; t < idx.length / 3; t++) {
     const a = idx[t * 3], b = idx[t * 3 + 1], c = idx[t * 3 + 2];
     const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
     const cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3;
     const cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
+    const nx = (nor.getX(a) + nor.getX(b) + nor.getX(c)) / 3;
     const ny = (nor.getY(a) + nor.getY(b) + nor.getY(c)) / 3;
     const nz = (nor.getZ(a) + nor.getZ(b) + nor.getZ(c)) / 3;
     const cu = (uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3;
@@ -313,12 +329,98 @@ new GLTFLoader().load('./silver-sedan.glb', (gltf) => {
     const ix = clamp(Math.floor(cu * 1024), 0, 1023), iy = clamp(Math.floor(cvv * 1024), 0, 1023);
     const o = (iy * 1024 + ix) * 4;
     const lum = (px[o] + px[o + 1] + px[o + 2]) / 3;
+    const sat = Math.max(px[o], px[o + 1], px[o + 2]) - Math.min(px[o], px[o + 1], px[o + 2]);
     const planeY = 0.325 - 0.453 * cz;
-    const isGlass = cz > 0.0 && cz < 0.44 && cy > 0.11 && Math.abs(cx) < 0.37 &&
+    const isFront = cz > 0.0 && cz < 0.44 && cy > 0.11 && Math.abs(cx) < 0.37 &&
       ny > 0.18 && nz > 0.02 && Math.abs(cy - planeY) < 0.04 && lum > 25 && lum < 245;
-    (isGlass ? glassIdx : bodyIdx).push(a, b, c);
+    const rearPlaneY = 0.30 + 0.48 * (cz + 0.43);
+    const isRear = !isFront && nz < -0.22 && cz < -0.18 && cz > -0.70 && cy > 0.13 &&
+      Math.abs(cx) < 0.37 && Math.abs(cy - rearPlaneY) < 0.045 && lum > 50 && lum < 185 && sat < 45;
+    const isSide = !isFront && !isRear && Math.abs(nx) > 0.40 && Math.abs(cx) > 0.23 && Math.abs(cx) < 0.40 &&
+      cy > 0.09 && cy < 0.305 && cz > -0.55 && cz < 0.24 && lum > 50 && lum < 175 && sat < 45;
+    if (isFront || isRear || isSide) {
+      const panel = isFront ? 0 : (isRear ? 2 : 1);
+      let key;
+      if (panel === 0) key = 'F';
+      else if (panel === 2) key = 'R';
+      else key = (cx > 0 ? 'SR' : 'SL') + (cz > -0.10 ? '1' : (cz > -0.38 ? '2' : '3'));
+      glassTris.push({ a, b, c, panel, key });
+      panelCount[panel]++;
+    } else {
+      bodyIdx.push(a, b, c);
+    }
   }
-  window.__glassTris = glassIdx.length / 3;
+  // Bersihkan segitiga kaca liar (gigi hitam di tepi panel): segitiga
+  // kaca yang <2 tepinya berbagi dengan segitiga kaca lain dikembalikan
+  // ke bodi. Dua putaran.
+  {
+    const wk = (i) => Math.round(pos.getX(i) / 0.0015) + ',' + Math.round(pos.getY(i) / 0.0015) + ',' + Math.round(pos.getZ(i) / 0.0015);
+    for (let pass = 0; pass < 2; pass++) {
+      const em = new Map();
+      glassTris.forEach((tri, ti) => {
+        const vs = [tri.a, tri.b, tri.c];
+        for (let e = 0; e < 3; e++) {
+          const k0 = wk(vs[e]), k1 = wk(vs[(e + 1) % 3]);
+          const ek = k0 < k1 ? k0 + '|' + k1 : k1 + '|' + k0;
+          if (!em.has(ek)) em.set(ek, []);
+          em.get(ek).push(ti);
+        }
+      });
+      const keep = [];
+      glassTris.forEach((tri, ti) => {
+        const vs = [tri.a, tri.b, tri.c];
+        let shared = 0;
+        for (let e = 0; e < 3; e++) {
+          const k0 = wk(vs[e]), k1 = wk(vs[(e + 1) % 3]);
+          const ek = k0 < k1 ? k0 + '|' + k1 : k1 + '|' + k0;
+          if ((em.get(ek) || []).length > 1) shared++;
+        }
+        if (shared >= 2) keep.push(tri);
+        else { bodyIdx.push(tri.a, tri.b, tri.c); panelCount[tri.panel]--; }
+      });
+      glassTris.length = 0; glassTris.push(...keep);
+    }
+  }
+  window.__glassTris = glassTris.length;
+  window.__glassPanels = panelCount;
+  // Jarak tiap sudut segitiga kaca ke tepi panelnya (segmen batas mesh:
+  // tepi yang hanya milik satu segitiga kaca, atau berbatasan panel lain).
+  const weldKey = (i) => Math.round(pos.getX(i) / 0.0015) + ',' + Math.round(pos.getY(i) / 0.0015) + ',' + Math.round(pos.getZ(i) / 0.0015);
+  const edgeMap = new Map();
+  for (const tri of glassTris) {
+    const vs = [tri.a, tri.b, tri.c];
+    for (let e = 0; e < 3; e++) {
+      const i0 = vs[e], i1 = vs[(e + 1) % 3];
+      const k0 = weldKey(i0), k1 = weldKey(i1);
+      const ek = k0 < k1 ? k0 + '|' + k1 : k1 + '|' + k0;
+      if (!edgeMap.has(ek)) edgeMap.set(ek, []);
+      edgeMap.get(ek).push({ i0, i1, key: tri.key });
+    }
+  }
+  const boundary = new Map(); // panelKey -> [[x0,y0,z0,x1,y1,z1],...]
+  for (const list of edgeMap.values()) {
+    const keys = new Set(list.map((e) => e.key));
+    if (list.length === 1 || keys.size > 1) {
+      for (const e of list) {
+        if (!boundary.has(e.key)) boundary.set(e.key, []);
+        boundary.get(e.key).push([pos.getX(e.i0), pos.getY(e.i0), pos.getZ(e.i0), pos.getX(e.i1), pos.getY(e.i1), pos.getZ(e.i1)]);
+      }
+    }
+  }
+  function distToBoundary(key, x, y, z) {
+    const segs = boundary.get(key) || [];
+    let best = 1e9;
+    for (const s of segs) {
+      const dx = s[3] - s[0], dy = s[4] - s[1], dz = s[5] - s[2];
+      const len2 = dx * dx + dy * dy + dz * dz || 1e-12;
+      let u = ((x - s[0]) * dx + (y - s[1]) * dy + (z - s[2]) * dz) / len2;
+      u = clamp(u, 0, 1);
+      const ex = x - (s[0] + dx * u), ey = y - (s[1] + dy * u), ez = z - (s[2] + dz * u);
+      const d = ex * ex + ey * ey + ez * ez;
+      if (d < best) best = d;
+    }
+    return Math.sqrt(best);
+  }
   const bodyMat = mesh.material;
   bodyMat.metalness = 0.15; bodyMat.roughness = 0.5;
   const bodyGeo = new THREE.BufferGeometry();
@@ -327,6 +429,38 @@ new GLTFLoader().load('./silver-sedan.glb', (gltf) => {
   const body = new THREE.Mesh(bodyGeo, bodyMat);
   body.castShadow = true; body.receiveShadow = true;
   carGroup.add(body);
+  // Geometri kaca non-indexed + atribut frit per sudut:
+  // aEdge = jarak ke tepi panel, aLocal = koordinat lokal panel (grid titik),
+  // aPanel = 0 depan / 1 samping / 2 belakang, aVisor = zona third visor.
+  const nC = glassTris.length * 3;
+  const gPos = new Float32Array(nC * 3), gNor = new Float32Array(nC * 3), gUv = new Float32Array(nC * 2);
+  const gEdge = new Float32Array(nC), gLocal = new Float32Array(nC * 2);
+  const gPanel = new Float32Array(nC), gVisor = new Float32Array(nC);
+  let ci = 0;
+  for (const tri of glassTris) {
+    for (const vi of [tri.a, tri.b, tri.c]) {
+      const x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
+      gPos.set([x, y, z], ci * 3);
+      gNor.set([nor.getX(vi), nor.getY(vi), nor.getZ(vi)], ci * 3);
+      gUv.set([uv.getX(vi), uv.getY(vi)], ci * 2);
+      gEdge[ci] = distToBoundary(tri.key, x, y, z);
+      gPanel[ci] = tri.panel;
+      if (tri.panel === 0) {
+        const vRaw = ((z - 0.045) * 0.320 + (y - 0.300) * -0.142) / (0.320 * 0.320 + 0.142 * 0.142);
+        const v = clamp(vRaw, 0, 1);
+        gLocal.set([x, v * 0.362], ci * 2);
+        gVisor[ci] = clamp(1 - v / 0.17, 0, 1) * clamp(1 - Math.abs(x) / 0.095, 0, 1);
+      } else if (tri.panel === 2) {
+        const v = clamp((-0.43 - z) / 0.27, 0, 1);
+        gLocal.set([x, v * 0.30], ci * 2);
+        gVisor[ci] = 0;
+      } else {
+        gLocal.set([z, y], ci * 2);
+        gVisor[ci] = 0;
+      }
+      ci++;
+    }
+  }
   // material kaca: klon material model + shader frit di permukaannya
   glassMat = mesh.material.clone();
   glassMat.metalness = 0.1; glassMat.roughness = 0.32;
@@ -334,42 +468,42 @@ new GLTFLoader().load('./silver-sedan.glb', (gltf) => {
   glassMat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, fritUniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vModelPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvModelPos = position;');
+      .replace('#include <common>', `#include <common>
+        attribute float aEdge; attribute vec2 aLocal;
+        attribute float aPanel; attribute float aVisor;
+        varying vec3 vModelPos; varying float vEdge; varying vec2 vLocal;
+        varying float vPanel; varying float vVisor;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vModelPos = position; vEdge = aEdge; vLocal = aLocal;
+        vPanel = aPanel; vVisor = aVisor;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vModelPos;
+        varying vec3 vModelPos; varying float vEdge; varying vec2 vLocal;
+        varying float vPanel; varying float vVisor;
         uniform float uGhost; uniform float uSweep; uniform float uSweepAmt;
         uniform float uUV; uniform float uTime;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       {
-        vec2 T = vec2(0.045, 0.300); vec2 B = vec2(0.365, 0.158);
-        vec2 p = vec2(vModelPos.z, vModelPos.y);
-        float vRaw = dot(p - T, B - T) / dot(B - T, B - T);
-        float v = clamp(vRaw, 0.0, 1.0);
-        float hw = mix(0.245, 0.292, smoothstep(0.0, 1.0, v));
-        float dx = hw - abs(vModelPos.x);
-        float dy = min(v, 1.0 - v) * 0.362;
-        float d = min(dx, dy);
-        float band = 1.0 - smoothstep(0.026, 0.030, d);
-        vec2 q = vec2(vModelPos.x, v * 0.362);
-        vec2 qr = mat2(0.7071, -0.7071, 0.7071, 0.7071) * q;
-        vec2 grid = fract(qr / 0.012) - 0.5;
-        float gdist = length(grid) * 0.012;
-        float radius = mix(0.0048, 0.0008, smoothstep(0.028, 0.078, d));
+        float d = vEdge;
+        float band = 1.0 - smoothstep(0.015, 0.018, d);
+        vec2 qr = mat2(0.7071, -0.7071, 0.7071, 0.7071) * vLocal;
+        vec2 grid = fract(qr / 0.008) - 0.5;
+        float gdist = length(grid) * 0.008;
+        float radius = mix(0.0032, 0.0006, smoothstep(0.017, 0.046, d));
         float dotMask = (1.0 - smoothstep(radius - 0.0007, radius + 0.0007, gdist))
-          * step(0.028, d) * (1.0 - smoothstep(0.068, 0.082, d));
-        float tvZone = step(v, 0.17) * step(abs(vModelPos.x), 0.095);
-        float tvRadius = 0.0038 * (1.0 - v / 0.17 * 0.55);
-        float tvDot = (1.0 - smoothstep(tvRadius - 0.0007, tvRadius + 0.0007, gdist)) * tvZone;
-        float fritMask = max(band, max(dotMask, tvDot)) * smoothstep(-0.05, -0.01, vRaw) * (1.0 - smoothstep(1.01, 1.09, vRaw));
-        diffuseColor.rgb = mix(mix(diffuseColor.rgb * vec3(0.34, 0.40, 0.48), vec3(0.09, 0.13, 0.17), 0.38),
+          * step(0.017, d) * (1.0 - smoothstep(0.040, 0.050, d));
+        float tvRadius = 0.0028 * vVisor;
+        float tvDot = (1.0 - smoothstep(tvRadius - 0.0007, tvRadius + 0.0007, gdist))
+          * step(0.15, vVisor);
+        float fritMask = max(band, max(dotMask, tvDot));
+        diffuseColor.rgb = mix(mix(diffuseColor.rgb * vec3(0.30, 0.36, 0.44), vec3(0.07, 0.10, 0.14), 0.55),
           vec3(0.010, 0.010, 0.014), fritMask);
-        float hl = uSweepAmt * exp(-pow((vModelPos.x - uSweep) * 17.0, 2.0)) * fritMask;
+        float hl = uSweepAmt * exp(-pow((vModelPos.x - uSweep) * 17.0, 2.0)) * fritMask
+          * (1.0 - step(0.5, vPanel));
         diffuseColor.rgb += hl * vec3(1.0, 0.72, 0.08) * 0.20;
-        float bead = smoothstep(0.010, 0.016, d) * (1.0 - smoothstep(0.030, 0.038, d));
-        float frame = 1.0 - smoothstep(0.008, 0.012, d);
-        float ghostZone = 1.0 - smoothstep(0.045, 0.075, d);
+        float bead = smoothstep(0.006, 0.010, d) * (1.0 - smoothstep(0.018, 0.024, d));
+        float frame = 1.0 - smoothstep(0.005, 0.008, d);
+        float ghostZone = 1.0 - smoothstep(0.032, 0.055, d);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.89, 0.79), uGhost * ghostZone * 0.55);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.52, 0.10), uGhost * bead * 0.95);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.62, 0.74), uGhost * frame * 0.85);
@@ -379,8 +513,13 @@ new GLTFLoader().load('./silver-sedan.glb', (gltf) => {
       }`);
   };
   const glassGeo = new THREE.BufferGeometry();
-  glassGeo.setAttribute('position', pos); glassGeo.setAttribute('normal', nor); glassGeo.setAttribute('uv', uv);
-  glassGeo.setIndex(glassIdx);
+  glassGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
+  glassGeo.setAttribute('normal', new THREE.BufferAttribute(gNor, 3));
+  glassGeo.setAttribute('uv', new THREE.BufferAttribute(gUv, 2));
+  glassGeo.setAttribute('aEdge', new THREE.BufferAttribute(gEdge, 1));
+  glassGeo.setAttribute('aLocal', new THREE.BufferAttribute(gLocal, 2));
+  glassGeo.setAttribute('aPanel', new THREE.BufferAttribute(gPanel, 1));
+  glassGeo.setAttribute('aVisor', new THREE.BufferAttribute(gVisor, 1));
   const glass = new THREE.Mesh(glassGeo, glassMat);
   glass.castShadow = true; glass.renderOrder = 5;
   carGroup.add(glass);
@@ -785,7 +924,7 @@ function renderFrame(t) {
     pos.needsUpdate = true;
   }
   // --- kamera ---
-  const [cx, cy, cz, lx, ly, lz, fov] = keysAt(CAM_KEYS, t);
+  const [cx, cy, cz, lx, ly, lz, fov] = window.__camOverride || keysAt(CAM_KEYS, t);
   camera.position.set(cx, cy, cz);
   camera.lookAt(lx, ly, lz);
   camera.fov = fov; camera.updateProjectionMatrix();
