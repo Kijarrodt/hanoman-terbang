@@ -275,7 +275,18 @@ const crate = new THREE.Group();
   const strap2 = strap.clone(); strap2.position.y = -0.4; crate.add(strap2);
 }
 scene.add(crate);
-new GLTFLoader().load('./tower-crane.glb?v=1', (gltf) => {
+// debu runtuh: partikel deterministik, aktif saat crane jatuh
+const DUST_N = 260, dustPos = new Float32Array(DUST_N * 3), dustSeed = [];
+{
+  const r = rng(1234);
+  for (let i = 0; i < DUST_N; i++) dustSeed.push({ x: r() * 34, y: r(), z: (r() - 0.5) * 14, sp: 0.5 + r(), ph: r() * 6.28 });
+}
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xcbb99a, size: 0.72, transparent: true, opacity: 0, depthWrite: false }));
+dust.visible = false; scene.add(dust);
+
+new GLTFLoader().load('./tower-crane.glb?v=2', (gltf) => {
   craneRoot = gltf.scene;
   craneRoot.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   slew = craneRoot.getObjectByName('Slew');
@@ -471,7 +482,8 @@ const CAM_KEYS = [
   [32.30, 34, 20, 48, 3, 15.5, 2, 55],
   [36.50, 26, 22, 44, 2, 16, 3, 55],
   [40.85, 30, 19, 50, 2, 15, 3, 55],
-  [44.50, 36, 17, 54, 2, 14.5, 3, 56],
+  [44.50, 40, 20, 60, 6, 13, 3, 57],
+  [46.80, 44, 21, 64, 9, 11, 3, 57],
   [47.59, 38, 18, 52, 4, 15, 2, 55],
   [52.00, 44, 19, 44, 7, 15, 0, 55],
   [56.71, 40, 20, 50, 6, 15, 1, 55],
@@ -558,10 +570,35 @@ function renderFrame(t) {
   const slewDeg = valAt(SLEW_KEYS, t) + Math.sin(t * 0.9) * 0.8 * storm;
   const sway = valAt(SWAY_KEYS, t);
   if (slew) slew.rotation.y = THREE.MathUtils.degToRad(slewDeg);
+  // RUNTUH sinkron kata "runtuh" (44,49 dtk): menekuk -> jatuh -> debu -> fade kembali utuh
+  const bend = smoothstep(45.05, 45.67, t) * 0.055;                 // mast menekuk sebelum patah
+  const fallU = clamp((t - 45.67) / 1.65, 0, 1);
+  const fall = fallU * fallU * (3 - 2 * fallU);                    // percepatan jatuh
+  const reset = smoothstep(47.59, 48.15, t);                       // fade: kembali utuh utk penutup
+  const collapse = Math.max(bend, fall) * (1 - reset);
+  window.__collapse = collapse;
   if (craneRoot) {
-    craneRoot.rotation.z = Math.sin(t * 1.35) * 0.006 * sway * 3;
-    craneRoot.rotation.x = Math.cos(t * 1.1) * 0.004 * sway * 3;
+    craneRoot.rotation.z = Math.sin(t * 1.35) * 0.006 * sway * 3 - collapse * 1.28;
+    craneRoot.rotation.x = Math.cos(t * 1.1) * 0.004 * sway * 3 + collapse * 0.10;
+    craneRoot.position.y = -collapse * collapse * 2.2;
+    craneRoot.position.x = collapse * 2.5;
   }
+  if (slew) slew.rotation.z = -collapse * 0.35;                    // jib ikut ambruk
+  // debu menyembur saat menghantam tanah (fall>0,6), mengendap sampai fade
+  const dustA = smoothstep(0.55, 0.95, fall) * (1 - reset);
+  dust.visible = dustA > 0.01;
+  if (dust.visible) {
+    dust.material.opacity = 0.55 * dustA;
+    const age = Math.max(0, t - 46.75);
+    for (let i = 0; i < DUST_N; i++) {
+      const sd = dustSeed[i];
+      dustPos[i*3]   = 2 + sd.x * (0.35 + 0.65 * fall) + Math.sin(sd.ph + age) * 1.2;
+      dustPos[i*3+1] = 0.4 + sd.y * (1.5 + age * 1.6 * sd.sp);
+      dustPos[i*3+2] = sd.z * (0.4 + 0.6 * fall) + Math.cos(sd.ph) * age * 0.8;
+    }
+    dustGeo.attributes.position.needsUpdate = true;
+  }
+  brakeRing.visible = collapse < 0.25;
   if (trolley) trolley.position.z = valAt(TROLLEY_KEYS, t);
   const hookY = valAt(HOOK_KEYS, t);
   if (hook) hook.position.y = hookY;
@@ -608,6 +645,9 @@ function renderFrame(t) {
   label(new THREE.Vector3(0, 25.85, 0), 'RING PUTAR', 'menahan seluruh puntiran', wordAt(5, 13), 40.85, t, 1, 0, { pin: { x: 380, y: 300 } });
   ctaIcons(wordAt(4, 13), wordAt(4, 20) + 0.8, t, 760);
   closingText('MENGALAH, BUKAN', 'MELAWAN BADAI', wordAt(7, 8), DUR, t);
+  // fade transisi runtuh -> crane utuh penutup
+  const fadeA = smoothstep(47.35, 47.85, t) * (1 - smoothstep(48.15, 48.75, t));
+  if (fadeA > 0.01) { ov.save(); ov.fillStyle = 'rgba(10,14,20,' + fadeA.toFixed(3) + ')'; ov.fillRect(0, 0, W, H); ov.restore(); }
   captions(t);
 }
 window.renderFrame = renderFrame;
@@ -615,7 +655,7 @@ window.__DUR = DUR; window.DUR = DUR;
 window.__ready = true;
 renderFrame(0);
 </script>
-<audio id="nar" src="narasi-crane-v1.mp3?v=1" preload="auto"></audio>
+<audio id="nar" src="narasi-crane-v1.mp3?v=2" preload="auto"></audio>
 <canvas id="rec" width="720" height="1280" style="display:none"></canvas>
 <script>
 (function(){
