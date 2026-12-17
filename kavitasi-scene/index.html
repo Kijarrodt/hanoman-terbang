@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset="utf-8"><title>Kavitasi Baling-Baling Kapal — Penonton Adegan</title>
-<script src="./tools/vendor/addons/libs/meshopt_decoder.js?v=1"></script>
-<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js?v=1","three/addons/":"./tools/vendor/addons/"}}</script>
+<script src="./tools/vendor/addons/libs/meshopt_decoder.js?v=2"></script>
+<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js?v=2","three/addons/":"./tools/vendor/addons/"}}</script>
 <style>
 /* --- PENONTON ADEGAN (8 Des 2026) --- */
 html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
@@ -258,34 +258,72 @@ const rays = [];
     scene.add(kelp); window.__kelp.push(kelp);
   }
 }
-// lambung kapal di atas + poros ke hub (konteks kapal, S7 terlihat)
+// ===== BURITAN KAPAL: lambung + poros + strut + kemudi =====
+// Sumbu baling-baling = Z. Hub di (0,0.05,0). Poros horizontal
+// masuk hub dari depan (z<0) keluar lambung buritan; kemudi di
+// belakang baling-baling (z>0) tergantung skeg dari lambung.
+// Semua tersambung fisik, tidak ada yang melayang.
 const shipGroup = new THREE.Group(); scene.add(shipGroup);
 {
-  const hullMat = M(0x5a2e22, 0.72, 0.25);
-  const hull = new THREE.Mesh(new THREE.CapsuleGeometry(1.35, 6.5, 8, 20), hullMat);
-  hull.rotation.z = Math.PI / 2; hull.rotation.y = 0.5;
-  hull.scale.set(1, 0.72, 1.15);
-  hull.position.set(-0.6, 3.95, -3.4);
-  hull.castShadow = true;
-  shipGroup.add(hull);
-  const stripe = new THREE.Mesh(new THREE.CapsuleGeometry(1.37, 6.5, 8, 20), M(0x22262b, 0.8, 0.2));
-  stripe.rotation.copy(hull.rotation); stripe.scale.set(1, 0.30, 1.16);
-  stripe.position.set(-0.6, 4.5, -3.4);
-  shipGroup.add(stripe);
-  // poros miring dari lambung ke hub baling-baling
-  const shaftMat = M(0x8a8f96, 0.35, 0.9);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 3.4, 20), shaftMat);
-  shaft.rotation.x = Math.PI / 2 - 0.42;
-  shaft.position.set(0, 0.85, -1.55);
-  shaft.castShadow = true;
-  shipGroup.add(shaft);
-  const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 0.34), shaftMat);
-  bracket.position.set(0, 1.15, -2.35); bracket.rotation.x = 0.35;
-  shipGroup.add(bracket);
-  // daun kemudi di belakang baling-baling
-  const rudder = new THREE.Mesh(new THREE.BoxGeometry(0.10, 2.5, 0.95), hullMat);
-  rudder.position.set(0, 0.55, -3.35);
-  shipGroup.add(rudder);
+  const hullMat = M(0x7a3226, 0.62, 0.28);       // merah antifouling
+  const darkMat = M(0x23272d, 0.75, 0.25);       // hitam di atas garis air
+  const steelMat = M(0x9aa1a9, 0.32, 0.9);       // poros baja
+  const brassMat = M(0x8a6a35, 0.4, 0.85);
+  const add = (geo, mat, x, y, z) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+    shipGroup.add(m); return m;
+  };
+  // tabung antara dua titik (poros, strut, stock kemudi)
+  const tube = (a, b, r, mat) => {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+    const len = A.distanceTo(B);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 18), mat);
+    m.position.copy(A).add(B).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+    m.castShadow = true; shipGroup.add(m); return m;
+  };
+  // --- lambung buritan: badan memanjang ke depan (z<0), dasar
+  // melengkung turun ke poros. Bukan massa gelap: merah bawah,
+  // pita hitam garis air, lunas, pelat buritan. ---
+  const hull = add(new THREE.SphereGeometry(1, 36, 24), hullMat, 0, 2.35, -3.55);
+  hull.scale.set(1.62, 1.32, 4.35);               // dasar y~1.03, ujung buritan z~0.8
+  const topside = add(new THREE.SphereGeometry(1, 36, 24), darkMat, 0, 3.05, -3.55);
+  topside.scale.set(1.64, 0.72, 4.37);            // pita hitam atas
+  const deck = add(new THREE.BoxGeometry(2.5, 0.16, 6.4), M(0x4a4238, 0.9, 0.05), 0, 3.72, -3.9);
+  // lunas memanjang di dasar lambung menuju sternpost
+  const keel = add(new THREE.BoxGeometry(0.16, 0.34, 5.6), hullMat, 0, 1.12, -3.3);
+  keel.rotation.x = 0.045;
+  // --- sternpost/skeg: tiang buritan dari dasar lambung turun
+  // persis ke bantalan poros di depan baling-baling ---
+  const sternpost = add(new THREE.BoxGeometry(0.20, 1.75, 0.52), hullMat, 0, 0.78, -1.28);
+  sternpost.rotation.x = -0.10;
+  // bos poros (stern tube boss) tempat poros keluar lambung
+  const boss = add(new THREE.CylinderGeometry(0.30, 0.36, 0.62, 22), hullMat, 0, 0.05, -1.22);
+  boss.rotation.x = Math.PI / 2;
+  // --- POROS: dari dalam lambung (z=-1.55) lurus masuk hub
+  // baling-baling (z=+0.12, tertanam di hub) ---
+  tube([0, 0.05, -1.55], [0, 0.05, 0.12], 0.145, steelMat);
+  // flensa kopling di poros
+  const flange = add(new THREE.CylinderGeometry(0.26, 0.26, 0.13, 24), brassMat, 0, 0.05, -0.52);
+  flange.rotation.x = Math.PI / 2;
+  // bantalan strut (bearing) mengelilingi poros
+  const bearing = add(new THREE.CylinderGeometry(0.24, 0.24, 0.34, 22), brassMat, 0, 0.05, -0.82);
+  bearing.rotation.x = Math.PI / 2;
+  // --- strut V: dua lengan dari dasar lambung ke bantalan poros ---
+  tube([-0.92, 1.28, -0.82], [0, 0.10, -0.82], 0.06, darkMat);
+  tube([0.92, 1.28, -0.82], [0, 0.10, -0.82], 0.06, darkMat);
+  // --- skeg atas: balok dari lambung memanjang ke belakang di
+  // atas baling-baling, menahan stock kemudi ---
+  const skeg = add(new THREE.BoxGeometry(0.16, 0.30, 2.3), hullMat, 0, 1.50, -0.20);
+  skeg.rotation.x = 0.10;
+  tube([0, 1.32, -1.15], [0, 1.55, 0.84], 0.09, hullMat);
+  // --- KEMUDI di belakang baling-baling, tergantung stock yang
+  // naik menyambung skeg/lambung ---
+  const rudder = add(new THREE.BoxGeometry(0.10, 2.30, 0.55), M(0x5e2a20, 0.68, 0.25), 0, 0.05, 0.84);
+  const rudderEdge = add(new THREE.CylinderGeometry(0.06, 0.06, 2.30, 12), darkMat, 0, 0.05, 1.11);
+  tube([0, 1.10, 0.84], [0, 1.85, 0.84], 0.09, steelMat);  // stock kemudi
+  const rudderTop = add(new THREE.SphereGeometry(0.15, 16, 12), brassMat, 0, 1.52, 0.84);
 }
 
 // ================= BALING-BALING (model Mint CC0) =================
@@ -294,7 +332,7 @@ const spinGroup = new THREE.Group(); propGroup.add(spinGroup);
 const pitUniform = { value: 0.25 };
 window.__propLoaded = false;
 let propMat = null;
-new GLTFLoader().load('./model/brass-ship-propeller.glb?v=1', (gltf) => {
+new GLTFLoader().load('./model/brass-ship-propeller.glb?v=2', (gltf) => {
   const model = gltf.scene;
   // bbox 1,9 x 1,87 x 0,366 -> skala diameter ~3,3
   model.scale.setScalar(1.75);
@@ -672,9 +710,9 @@ function renderFrame(t) {
   // --- putaran + getaran ---
   spinGroup.rotation.z = angle;
   const vibX = Math.sin(t * 47) * 0.016 * vib, vibY = Math.cos(t * 53) * 0.014 * vib;
-  propGroup.position.set(vibX, 0.05 + vibY + 0.03 * Math.sin(t * 0.9), 0);
-  shipGroup.position.set(vibX * 0.7, vibY * 0.7 + 0.05 * Math.sin(t * 0.7 + 1), 0);
-  shipGroup.rotation.z = Math.sin(t * 41) * 0.004 * vib;
+  const bobY = 0.03 * Math.sin(t * 0.9);
+  propGroup.position.set(vibX, 0.05 + vibY + bobY, 0);
+  shipGroup.position.set(vibX, vibY + bobY, 0); // sama persis dgn baling-baling: poros tidak lepas dari hub
   // --- sinar + rumput laut ---
   for (const ray of rays) ray.rotation.z = 0.32 + 0.05 * Math.sin(t * 0.35 + ray.userData.ph);
   if (window.__kelp) for (const k of window.__kelp) k.rotation.z = 0.16 * Math.sin(t * 0.8 + k.userData.ph);
@@ -876,7 +914,7 @@ window.DUR = DUR;
 renderFrame(0);
 
 </script>
-<audio id="nar" src="narasi-kavitasi-v2.mp3?v=1" preload="auto"></audio>
+<audio id="nar" src="narasi-kavitasi-v2.mp3?v=2" preload="auto"></audio>
 <canvas id="rec" width="720" height="1280" style="display:none"></canvas>
 <script>
 (function(){
