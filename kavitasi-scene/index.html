@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset="utf-8"><title>Kavitasi Baling-Baling Kapal — Penonton Adegan</title>
-<script src="./tools/vendor/addons/libs/meshopt_decoder.js?v=2"></script>
-<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js?v=2","three/addons/":"./tools/vendor/addons/"}}</script>
+<script src="./tools/vendor/addons/libs/meshopt_decoder.js?v=3"></script>
+<script type="importmap">{"imports":{"three":"./tools/vendor/three.module.js?v=3","three/addons/":"./tools/vendor/addons/"}}</script>
 <style>
 /* --- PENONTON ADEGAN (8 Des 2026) --- */
 html,body{margin:0;padding:0;background:#0b0e13;color:#fff;font-family:monospace}
@@ -303,7 +303,7 @@ const shipGroup = new THREE.Group(); scene.add(shipGroup);
   boss.rotation.x = Math.PI / 2;
   // --- POROS: dari dalam lambung (z=-1.55) lurus masuk hub
   // baling-baling (z=+0.12, tertanam di hub) ---
-  tube([0, 0.05, -1.55], [0, 0.05, 0.12], 0.145, steelMat);
+  tube([0, 0.05, -1.55], [0, 0.05, 0.72], 0.145, steelMat);
   // flensa kopling di poros
   const flange = add(new THREE.CylinderGeometry(0.26, 0.26, 0.13, 24), brassMat, 0, 0.05, -0.52);
   flange.rotation.x = Math.PI / 2;
@@ -315,27 +315,28 @@ const shipGroup = new THREE.Group(); scene.add(shipGroup);
   tube([0.92, 1.28, -0.82], [0, 0.10, -0.82], 0.06, darkMat);
   // --- skeg atas: balok dari lambung memanjang ke belakang di
   // atas baling-baling, menahan stock kemudi ---
-  const skeg = add(new THREE.BoxGeometry(0.16, 0.30, 2.3), hullMat, 0, 1.50, -0.20);
+  const skeg = add(new THREE.BoxGeometry(0.16, 0.30, 3.0), hullMat, 0, 1.66, 0.05);
   skeg.rotation.x = 0.10;
-  tube([0, 1.32, -1.15], [0, 1.55, 0.84], 0.09, hullMat);
+  tube([0, 1.32, -1.15], [0, 1.72, 1.50], 0.09, hullMat);
   // --- KEMUDI di belakang baling-baling, tergantung stock yang
   // naik menyambung skeg/lambung ---
-  const rudder = add(new THREE.BoxGeometry(0.10, 2.30, 0.55), M(0x5e2a20, 0.68, 0.25), 0, 0.05, 0.84);
-  const rudderEdge = add(new THREE.CylinderGeometry(0.06, 0.06, 2.30, 12), darkMat, 0, 0.05, 1.11);
-  tube([0, 1.10, 0.84], [0, 1.85, 0.84], 0.09, steelMat);  // stock kemudi
-  const rudderTop = add(new THREE.SphereGeometry(0.15, 16, 12), brassMat, 0, 1.52, 0.84);
+  const rudder = add(new THREE.BoxGeometry(0.10, 2.30, 0.55), M(0x5e2a20, 0.68, 0.25), 0, 0.05, 1.50);
+  const rudderEdge = add(new THREE.CylinderGeometry(0.06, 0.06, 2.30, 12), darkMat, 0, 0.05, 1.77);
+  tube([0, 1.10, 1.50], [0, 1.95, 1.50], 0.09, steelMat);  // stock kemudi
+  const rudderTop = add(new THREE.SphereGeometry(0.15, 16, 12), brassMat, 0, 1.68, 1.50);
 }
 
 // ================= BALING-BALING (model Mint CC0) =================
-const propGroup = new THREE.Group(); propGroup.position.set(0, 0.05, 0); scene.add(propGroup);
+const PROP_Z = 0.60; // hub digeser ke belakang: jarak bebas bilah-lambung
+const propGroup = new THREE.Group(); propGroup.position.set(0, 0.05, PROP_Z); scene.add(propGroup);
 const spinGroup = new THREE.Group(); propGroup.add(spinGroup);
 const pitUniform = { value: 0.25 };
 window.__propLoaded = false;
 let propMat = null;
-new GLTFLoader().load('./model/brass-ship-propeller.glb?v=2', (gltf) => {
+new GLTFLoader().load('./model/brass-ship-propeller.glb?v=3', (gltf) => {
   const model = gltf.scene;
   // bbox 1,9 x 1,87 x 0,366 -> skala diameter ~3,3
-  model.scale.setScalar(1.75);
+  model.scale.setScalar(1.30); // diperkecil (perintah Kartika): diameter ~2,47
   model.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = true; o.receiveShadow = true;
@@ -397,7 +398,7 @@ const PRESS_KEYS = [
 
 function jetPoint(t) {
   const a = valAt(ANGLE_KEYS, t) + 2.2;
-  return new THREE.Vector3(Math.cos(a) * 1.02, 0.05 + Math.sin(a) * 1.02, 0.34);
+  return new THREE.Vector3(Math.cos(a) * 0.80, 0.05 + Math.sin(a) * 0.80, PROP_Z + 0.34);
 }
 
 // ================= GELEMBUNG KAVITASI (instanced) =================
@@ -415,9 +416,9 @@ const bubSeed = [];
   for (let i = 0; i < BUB_N; i++) {
     bubSeed.push({
       blade: Math.floor(r() * 4),
-      rad: 0.42 + Math.pow(r(), 0.7) * 1.18,
+      rad: 0.34 + Math.pow(r(), 0.7) * 0.84,
       dAng: (r() - 0.5) * 0.62,
-      z: 0.16 + r() * 0.34,
+      z: PROP_Z + 0.14 + r() * 0.30,
       size: 0.016 + Math.pow(r(), 2) * 0.042,
       ph: r(), cyc: 0.55 + r() * 0.9,
     });
@@ -492,7 +493,7 @@ const soundRings = [];
 for (let i = 0; i < 4; i++) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1.0, 56),
     new THREE.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  ring.position.set(0, 0.05, 0.5);
+  ring.position.set(0, 0.05, PROP_Z + 0.5);
   scene.add(ring); soundRings.push(ring);
 }
 
@@ -711,7 +712,7 @@ function renderFrame(t) {
   spinGroup.rotation.z = angle;
   const vibX = Math.sin(t * 47) * 0.016 * vib, vibY = Math.cos(t * 53) * 0.014 * vib;
   const bobY = 0.03 * Math.sin(t * 0.9);
-  propGroup.position.set(vibX, 0.05 + vibY + bobY, 0);
+  propGroup.position.set(vibX, 0.05 + vibY + bobY, PROP_Z);
   shipGroup.position.set(vibX, vibY + bobY, 0); // sama persis dgn baling-baling: poros tidak lepas dari hub
   // --- sinar + rumput laut ---
   for (const ray of rays) ray.rotation.z = 0.32 + 0.05 * Math.sin(t * 0.35 + ray.userData.ph);
@@ -824,7 +825,7 @@ function renderFrame(t) {
     for (let i = 0; i < WAKE_N; i++) {
       const s = wakeSeed[i];
       const u = ((t * s.sp + s.ph) % 1 + 1) % 1;
-      const z = lerp(-0.35, -5.2, u);
+      const z = lerp(PROP_Z - 0.35, -5.2, u);
       const a = s.a + u * 4.2;
       const rad = s.rad * (0.75 + u * 0.55);
       pos.setXYZ(i, Math.cos(a) * rad, 0.05 + Math.sin(a) * rad + u * 0.5, z);
@@ -914,7 +915,7 @@ window.DUR = DUR;
 renderFrame(0);
 
 </script>
-<audio id="nar" src="narasi-kavitasi-v2.mp3?v=2" preload="auto"></audio>
+<audio id="nar" src="narasi-kavitasi-v2.mp3?v=3" preload="auto"></audio>
 <canvas id="rec" width="720" height="1280" style="display:none"></canvas>
 <script>
 (function(){
