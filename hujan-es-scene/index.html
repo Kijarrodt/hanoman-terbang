@@ -198,7 +198,7 @@ function draw(t){
    hero.position.set(.6,lerp(8.4,2.55,p*p),.6);hero.scale.setScalar(1.9);hero.rotation.y=t*2.2;
    heroLayers.forEach(l=>l.material.opacity=.95);}
  }
- warm.material.opacity=i===6?.13+.04*Math.sin(t*3):(i===0?.10:0);
+ warm.material.opacity=i===6?.13+.04*Math.sin(t*3):(0);
  ruler.material.opacity=i===2?.95:0;rulerTicks.forEach(tk=>tk.material.opacity=i===2?.95:0);
  // overlay
  $('hook').style.display=i===0?'block':'none';
