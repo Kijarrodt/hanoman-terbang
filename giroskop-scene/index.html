@@ -1,0 +1,518 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Giroskop — roda yang menolak jatuh</title>
+<style>
+html,body{margin:0;background:#101418;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
+#stage{position:relative;width:100vw;height:100dvh;max-width:56.25dvh;margin:auto;background:#232a31;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ov{position:absolute;inset:0;pointer-events:none;color:#fff}
+#hook{position:absolute;top:3%;left:5%;right:5%;font-size:clamp(25px,7.4vw,52px);font-weight:900;line-height:1.14;text-shadow:0 3px 0 rgba(0,0,0,.8),0 0 18px rgba(0,0,0,.6)}
+#hook .y,#head2 .y{color:#ffd400}
+#head2{position:absolute;top:3.4%;left:5%;right:5%;font-size:clamp(22px,6.2vw,44px);font-weight:900;line-height:1.16;text-shadow:0 3px 0 rgba(0,0,0,.8),0 0 18px rgba(0,0,0,.6);display:none}
+.flabel{position:absolute;left:5%;bottom:20%;font-size:clamp(20px,5.6vw,38px);font-weight:900;letter-spacing:.1em;background:rgba(8,14,20,.68);padding:.16em .45em;border-radius:.28em;text-shadow:0 2px 0 #000}
+#sub{position:absolute;left:5%;right:5%;bottom:11.5%;text-align:center;font-size:clamp(16px,4.6vw,32px);font-weight:800;line-height:1.3;text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.95)}
+#sub .on{color:#ffd400}
+.tag{position:absolute;font-weight:900;font-size:clamp(14px,4vw,27px);letter-spacing:.06em;padding:.14em .42em;border-radius:.3em;text-shadow:0 2px 0 rgba(0,0,0,.6);box-shadow:0 3px 0 rgba(0,0,0,.35);white-space:nowrap}
+#tagPush{left:4%;top:24.5%;background:#ff7a1a;transform:rotate(-5deg)}
+#tagGrav{right:12%;top:60.5%;background:#d92b2b;transform:rotate(3deg)}
+#tagBelok{left:4%;bottom:25.5%;background:#0e7c86;transform:rotate(-3deg)}
+#tag{position:absolute;background:#ffd400;color:#141414;font-weight:900;letter-spacing:.04em;font-size:clamp(14px,3.9vw,27px);padding:.22em .5em;border-radius:.28em;transform:translate(-50%,-50%) rotate(-3deg);box-shadow:0 3px 10px rgba(0,0,0,.4);white-space:nowrap;display:none;text-shadow:none}
+#leader{position:absolute;inset:0;width:100%;height:100%}
+#cta{position:absolute;top:15%;right:5%;background:rgba(0,0,0,.58);border-radius:.6em;padding:.4em .6em;font-weight:900;font-size:clamp(14px,4vw,28px);display:none;text-shadow:0 2px 0 #000}
+#bar{position:absolute;bottom:0;left:0;right:0;display:flex;gap:5px;padding:7px;background:rgba(8,16,24,.74);z-index:5;justify-content:center;flex-wrap:wrap}
+#bar button{background:#26303c;color:#fff;border:1px solid #46566a;border-radius:6px;padding:8px 11px;font-weight:700;font-size:14px}
+#bar button.rec{background:#7a1620}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+</head><body>
+<div id="stage">
+<canvas id="gl"></canvas>
+<div id="ov">
+  <div id="hook">Roda ini berputar, lalu <span class="y">menolak jatuh</span>. Didorong, dia malah <span class="y">berbelok</span>.</div>
+  <div id="head2"></div>
+  <svg id="leader" viewBox="0 0 720 1280" preserveAspectRatio="none">
+    <line id="leadline" x1="0" y1="0" x2="0" y2="0" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <circle id="leaddot" cx="0" cy="0" r="8" fill="#ffd400" stroke="#fff" stroke-width="3"/>
+  </svg>
+  <div class="tag" id="tagPush">DIDORONG &#10132;</div>
+  <div class="tag" id="tagGrav">GRAVITASI &#8595;</div>
+  <div class="tag" id="tagBelok">&#8635; BERBELOK</div>
+  <div id="tag"></div>
+  <div id="cta">👍 Like · ↗ Share · + Follow</div>
+  <div class="flabel" id="flabel">GIROSKOP</div>
+  <div id="sub"></div>
+</div>
+<div id="bar"></div>
+</div>
+<audio id="aud" src="narasi.mp3" preload="auto"></audio>
+<script type="module">
+import * as THREE from 'three';
+
+/* GIROSKOP — video penuh 8 adegan, satu diorama, satu jalur kamera kontinu.
+   Model prosedural dari ciri giroskop meja asli (rotor kuningan tepi berat,
+   dua cincin gimbal konsentris, pilar bubut, base besi cor, HP MEMS).
+   Narasi Kore satu take, naskah bersih; subtitle verbatim, satu kata kuning. */
+const W=720,H=1280,DUR=53.41;
+const SCENES=[0,5.52,12.68,19.38,27.18,33.66,41.38,47.6];
+const CUES=[[0.0,2.57,"Roda ini berputar, lalu menolak jatuh.",[0.0,0.28,0.52,1.42,1.76,2.12]],[3.08,4.97,"Didorong, dia malah berbelok.",[3.08,3.56,4.04,4.52]],[5.52,12.29,"Ini giroskop: roda logam berat berputar kencang di dalam cincin gimbal, bertumpu hanya pada satu titik tumpuan kecil.",[5.52,5.9,7.04,7.28,7.54,7.74,8.1,8.5,8.68,8.88,9.24,10.0,10.38,10.6,10.78,11.12,11.5,11.84]],[12.68,14.19,"Kalau diam, dia langsung roboh.",[12.68,12.86,13.4,13.52,13.74]],[14.54,18.87,"Tapi saat berputar, momentum sudutnya menjaga arah sumbu tetap keras kepala.",[14.54,14.84,15.04,16.12,16.36,16.84,17.2,17.56,17.84,18.2,18.42]],[19.38,22.79,"Gravitasi menarik ujungnya turun, tapi gaya itu dibelokkan menyamping.",[19.38,19.82,20.18,20.48,21.2,21.4,21.62,21.78,22.34]],[23.3,26.11,"Hasilnya sumbu berputar perlahan mengelilingi tumpuan.",[23.3,24.22,24.42,24.78,25.2,25.66]],[26.46,27.15,"Itu presesi.",[26.46,26.7]],[27.18,29.81,"Makin kencang putarannya, makin stabil.",[27.18,27.92,28.26,29.14,29.36]],[30.2,33.11,"Didorong pun, dia melawan dengan berbelok, bukan jatuh.",[30.2,30.6,31.18,31.28,31.6,31.84,32.5,32.66]],[33.66,36.27,"Di HP kamu, giroskopnya tidak sebesar ini.",[33.66,33.86,34.06,34.7,35.2,35.44,35.82]],[36.78,40.85,"Chip MEMS sekecil pasir berisi struktur silikon bergetar yang merasakan putaran.",[36.78,36.8,37.46,37.76,38.22,38.48,38.94,39.36,39.78,40.0,40.4]],[41.38,46.99,"Itulah yang membantu kamera tetap stabil, game balap bisa dimiringkan, dan gerakan HP terbaca sangat presisi.",[41.38,41.7,41.82,42.1,42.42,42.7,43.62,43.7,43.98,44.2,45.14,45.24,45.54,45.8,46.2,46.54]],[47.6,51.1,"Roda kecil menolak jatuh itu sekarang tinggal di sakumu sendiri.",[47.6,47.9,48.2,48.58,48.88,49.16,49.58,50.1,50.28,50.65]],[51.44,53.03,"Video apa yang mau kamu tonton selanjutnya?",[51.44,51.76,51.98,52.12,52.27,52.43,52.58]]];
+
+const canvas=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H,false);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0x1b2128,26,55);
+const camera=new THREE.PerspectiveCamera(46,W/H,0.1,120);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,f)=>a+(b-a)*f;
+const sstep=(a,b,x)=>{const f=clamp((x-a)/(b-a),0,1);return f*f*(3-2*f)};
+
+let seed=20261220;
+const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+const rr=(a,b)=>a+rnd()*(b-a);
+
+/* ---------- procedural textures ---------- */
+function tex(w,h,fn,rx=1,ry=1){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
+function brushed(base,streak){return tex(256,256,(g,w,h)=>{g.fillStyle=base;g.fillRect(0,0,w,h);
+  for(let i=0;i<1400;i++){g.strokeStyle=`rgba(${streak},${rnd()*.22})`;g.lineWidth=rnd()<.85?1:2;
+    const y=rnd()*h,x=rnd()*w;g.beginPath();g.moveTo(x,y);g.lineTo(x+rr(30,160),y+rr(-1.5,1.5));g.stroke();}
+  for(let i=0;i<300;i++){g.fillStyle=`rgba(0,0,0,${rnd()*.12})`;g.fillRect(rnd()*w,rnd()*h,rr(1,4),1);}},3,1);}
+const brassTex=brushed('#d9a94f','255,235,180');
+const aluTex=brushed('#b4bcc2','245,250,252');
+const steelTex=brushed('#5d666e','200,214,224');
+const castTex=tex(256,256,(g,w,h)=>{g.fillStyle='#2c3136';g.fillRect(0,0,w,h);
+  for(let i=0;i<9000;i++){const v=34+rnd()*46|0;g.fillStyle=`rgba(${v},${v+4},${v+9},.8)`;
+    g.fillRect(rnd()*w,rnd()*h,rr(1,3),rr(1,3));}},4,2);
+const woodTex=tex(512,512,(g,w,h)=>{g.fillStyle='#6e4a2c';g.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=86){g.fillStyle=`rgba(${96+rnd()*40|0},${60+rnd()*26|0},32,.55)`;g.fillRect(0,y,w,82);
+    g.fillStyle='rgba(30,17,8,.9)';g.fillRect(0,y+82,w,4);
+    for(let i=0;i<70;i++){g.strokeStyle=`rgba(46,27,12,${rnd()*.55})`;g.lineWidth=rr(.6,2);
+      const gy=y+rnd()*80;g.beginPath();g.moveTo(0,gy);
+      g.bezierCurveTo(w*.33,gy+rr(-5,5),w*.66,gy+rr(-5,5),w,gy+rr(-4,4));g.stroke();}
+    for(let i=0;i<3;i++){const kx=rnd()*w,ky=y+rr(14,68);
+      g.strokeStyle='rgba(40,23,10,.7)';for(let r=3;r<13;r+=3){g.beginPath();g.ellipse(kx,ky,r*1.7,r,0,0,7);g.stroke();}}}},2,2);
+const wallTex=tex(256,256,(g,w,h)=>{const gr=g.createRadialGradient(w/2,h*.42,30,w/2,h/2,w*.85);
+  gr.addColorStop(0,'#39434d');gr.addColorStop(.6,'#262e36');gr.addColorStop(1,'#161c22');
+  g.fillStyle=gr;g.fillRect(0,0,w,h);
+  for(let i=0;i<4000;i++){g.fillStyle=`rgba(255,255,255,${rnd()*.045})`;g.fillRect(rnd()*w,rnd()*h,1.4,1.4);}});
+const plaqueTex=tex(512,128,(g,w,h)=>{g.fillStyle='#8a6526';g.fillRect(0,0,w,h);
+  g.strokeStyle='#e8c87e';g.lineWidth=6;g.strokeRect(10,10,w-20,h-20);
+  g.fillStyle='#fff3d0';g.font='900 58px Arial';g.textAlign='center';g.textBaseline='middle';
+  g.fillText('GIROSKOP',w/2,h/2+2);});
+
+/* dynamic phone screen */
+const scrCanvas=document.createElement('canvas');scrCanvas.width=256;scrCanvas.height=512;
+const scrCtx=scrCanvas.getContext('2d');
+const screenTex=new THREE.CanvasTexture(scrCanvas);screenTex.colorSpace=THREE.SRGBColorSpace;
+function drawScreen(t,phoneTilt){
+  const g=scrCtx,w=256,h=512;
+  if(t>=41.38&&t<47.6){
+    /* S7: atas kamera horizon tetap rata, bawah game balap ikut miring */
+    g.fillStyle='#0b1622';g.fillRect(0,0,w,h);
+    const sky=g.createLinearGradient(0,0,0,256);sky.addColorStop(0,'#7db8d9');sky.addColorStop(1,'#cfe8f2');
+    g.fillStyle=sky;g.fillRect(8,8,w-16,240);
+    g.fillStyle='#3e7d4e';g.fillRect(8,150,w-16,98);            /* horizon tetap rata */
+    g.fillStyle='#f4d35e';g.beginPath();g.arc(196,58,24,0,7);g.fill();
+    g.fillStyle='#5b8a72';g.beginPath();g.moveTo(8,150);g.lineTo(80,96);g.lineTo(140,150);g.fill();
+    g.strokeStyle='#ffd400';g.lineWidth=4;g.strokeRect(58,58,140,140);
+    g.fillStyle='#fff';g.font='900 25px Arial';g.textAlign='center';
+    g.fillText('KAMERA STABIL',w/2,238);
+    g.save();g.translate(w/2,392);g.rotate(phoneTilt);
+    g.fillStyle='#233246';g.fillRect(-120,-110,240,220);
+    g.fillStyle='#39424e';g.beginPath();g.moveTo(-34,110);g.lineTo(-14,-110);g.lineTo(14,-110);g.lineTo(34,110);g.fill();
+    g.strokeStyle='#fff';g.lineWidth=5;g.setLineDash([16,14]);
+    g.beginPath();g.moveTo(0,110);g.lineTo(0,-110);g.stroke();g.setLineDash([]);
+    g.fillStyle='#e02b20';g.fillRect(-26,38,52,66);
+    g.fillStyle='#8fd8f0';g.fillRect(-19,50,38,24);
+    g.fillStyle='#14181c';g.fillRect(-34,44,10,22);g.fillRect(24,44,10,22);g.fillRect(-34,82,10,22);g.fillRect(24,82,10,22);
+    g.restore();
+    g.fillStyle='#d9f4ff';g.font='900 25px Arial';g.fillText('GAME MIRING',w/2,492);
+  }else{
+    g.fillStyle='#0b1622';g.fillRect(0,0,w,h);
+    const pulse=t>=33.66&&t<41.38?.5+.5*Math.sin(t*5):0;
+    g.strokeStyle='#35d0e0';g.lineWidth=5;g.beginPath();g.arc(w/2,h*.42,74+pulse*7,0,7);g.stroke();
+    g.strokeStyle='rgba(53,208,224,.45)';g.beginPath();g.arc(w/2,h*.42,50+pulse*5,0,7);g.stroke();
+    g.fillStyle='#ffd400';g.beginPath();g.moveTo(w/2,h*.42-88);g.lineTo(w/2-15,h*.42-52);g.lineTo(w/2+15,h*.42-52);g.fill();
+    g.fillStyle='#d9f4ff';g.font='900 34px Arial';g.textAlign='center';g.fillText('MEMS',w/2,h*.72);
+    g.font='700 25px Arial';g.fillStyle='#8fc6d8';g.fillText('giroskop HP',w/2,h*.79);
+  }
+  screenTex.needsUpdate=true;
+}
+
+/* ---------- materials ---------- */
+const brass=new THREE.MeshStandardMaterial({map:brassTex,metalness:.55,roughness:.28});
+const brassDark=new THREE.MeshStandardMaterial({map:brassTex,color:0xe0b878,metalness:.55,roughness:.38});
+const alu=new THREE.MeshStandardMaterial({map:aluTex,metalness:.6,roughness:.32});
+const steel=new THREE.MeshStandardMaterial({map:steelTex,color:0xd6dde2,metalness:.6,roughness:.36});
+const castIron=new THREE.MeshStandardMaterial({map:castTex,metalness:.55,roughness:.72});
+const darkMetal=new THREE.MeshStandardMaterial({color:0x22272c,metalness:.7,roughness:.5});
+function M(geo,mat,x=0,y=0,z=0,parent=scene){const m=new THREE.Mesh(geo,mat);
+  m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+
+/* ---------- studio diorama ---------- */
+const wall=M(new THREE.PlaneGeometry(46,30),new THREE.MeshStandardMaterial({map:wallTex,roughness:.96}),0,8,-8.5);
+wall.castShadow=false;
+const desk=M(new THREE.BoxGeometry(30,0.7,18),new THREE.MeshStandardMaterial({map:woodTex,roughness:.62}),0,-0.35,1.5);
+desk.castShadow=false;
+const glow=M(new THREE.CircleGeometry(7.6,40),new THREE.MeshBasicMaterial({color:0x4a5a68,transparent:true,opacity:.2,depthWrite:false}),0.2,4.1,-8.3);
+glow.castShadow=glow.receiveShadow=false;
+
+scene.add(new THREE.HemisphereLight(0xcfe0ee,0x3a2f24,0.85));
+const key=new THREE.DirectionalLight(0xffe7c2,3.0);
+key.position.set(-7,13,9);key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);
+key.shadow.camera.left=-9;key.shadow.camera.right=9;key.shadow.camera.top=11;key.shadow.camera.bottom=-3;
+key.shadow.camera.far=45;key.shadow.bias=-0.0005;scene.add(key);
+const rim=new THREE.DirectionalLight(0x7fc4e8,1.5);rim.position.set(9,8,-7);scene.add(rim);
+const fill=new THREE.PointLight(0xffd9a0,26,30,1.8);fill.position.set(5,5,8);scene.add(fill);
+
+/* ---------- pedestal ---------- */
+const baseProfile=[[0,0],[2.55,0],[2.72,.1],[2.72,.3],[2.5,.46],[1.9,.56],[1.15,.62],[.95,.78],[.95,.95],[0,.95]]
+  .map(p=>new THREE.Vector2(p[0],p[1]));
+M(new THREE.LatheGeometry(baseProfile,56),castIron,-1.55,0,0);
+for(let i=0;i<4;i++){const a=i/4*Math.PI*2+.4;
+  M(new THREE.CylinderGeometry(.3,.34,.12,18),darkMetal,-1.55+Math.cos(a)*2.25,.02,Math.sin(a)*2.25);}
+const plaque=M(new THREE.PlaneGeometry(1.7,.34),new THREE.MeshStandardMaterial({map:plaqueTex,metalness:.4,roughness:.4}),-1.55,.2,2.74);
+const pillarProfile=[[.62,0],[.66,.14],[.42,.3],[.34,.75],[.46,1.05],[.46,1.22],[.3,1.45],[.27,2.1],[.4,2.32],[.4,2.48],[.24,2.66],[.2,2.86],[0,2.86]]
+  .map(p=>new THREE.Vector2(p[0],p[1]));
+M(new THREE.LatheGeometry(pillarProfile,44),brass,-1.55,.88,0);
+const CUP=new THREE.Vector3(-1.55,3.86,0);
+M(new THREE.CylinderGeometry(.34,.2,.26,28),steel,CUP.x,CUP.y-.1,0);
+M(new THREE.TorusGeometry(.3,.075,14,32),brass,CUP.x,CUP.y+.03,0).rotation.x=Math.PI/2;
+
+/* ---------- gyroscope assembly ---------- */
+const precess=new THREE.Group();precess.position.copy(CUP);scene.add(precess);
+const tilt=new THREE.Group();precess.add(tilt);
+const C=new THREE.Vector3(2.55,.32,0);
+const armCurve=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0,-.02,0),new THREE.Vector3(.34,.34,0),
+  new THREE.Vector3(.62,.5,0),new THREE.Vector3(C.x-2.14,C.y,0)]);
+M(new THREE.TubeGeometry(armCurve,32,.11,14),steel,0,0,0,tilt);
+M(new THREE.SphereGeometry(.19,22,16),brass,0,.02,0,tilt);
+M(new THREE.SphereGeometry(.2,22,16),brass,C.x-2.14,C.y,0,tilt);
+const outerRing=M(new THREE.TorusGeometry(2.14,.13,20,96),alu,C.x,C.y,0,tilt);
+[-2.14,2.14].forEach(dx=>{const cap=M(new THREE.CylinderGeometry(.2,.2,.3,22),brass,C.x+dx,C.y,0,tilt);
+  cap.rotation.z=Math.PI/2;});
+const innerRing=M(new THREE.TorusGeometry(1.86,.105,18,88),brassDark,C.x,C.y,0,tilt);
+innerRing.rotation.y=Math.PI/2;
+[-1,1].forEach(s=>{M(new THREE.CylinderGeometry(.15,.15,.42,20),steel,C.x,C.y+s*2.0,0,tilt);
+  M(new THREE.SphereGeometry(.17,20,14),brass,C.x,C.y+s*2.14,0,tilt);});
+const rotorSpin=new THREE.Group();rotorSpin.position.copy(C);tilt.add(rotorSpin);
+const rotorProfile=[[.3,-.3],[.95,-.3],[1.28,-.36],[1.5,-.3],[1.58,-.12],[1.58,.12],[1.5,.3],[1.28,.36],[.95,.3],[.3,.3]]
+  .map(p=>new THREE.Vector2(p[0],p[1]));
+const rotor=M(new THREE.LatheGeometry(rotorProfile,72),brass,0,0,0,rotorSpin);
+rotor.rotation.z=Math.PI/2;
+const hub=M(new THREE.CylinderGeometry(.34,.34,.86,28),steel,0,0,0,rotorSpin);hub.rotation.z=Math.PI/2;
+const axle=M(new THREE.CylinderGeometry(.11,.11,4.35,20),steel,0,0,0,rotorSpin);axle.rotation.z=Math.PI/2;
+[-1.86,1.86].forEach(dx=>{const b=M(new THREE.CylinderGeometry(.21,.21,.26,22),brassDark,dx,0,0,rotorSpin);
+  b.rotation.z=Math.PI/2;});
+M(new THREE.SphereGeometry(.27,24,18),brass,2.28,0,0,rotorSpin);
+const knob=M(new THREE.CylinderGeometry(.17,.2,.34,22),darkMetal,-2.28,0,0,rotorSpin);knob.rotation.z=Math.PI/2;
+const face=M(new THREE.CylinderGeometry(1.18,1.18,.06,56),brassDark,.33,0,0,rotorSpin);face.rotation.z=Math.PI/2;
+[.62,.88,1.34].forEach(r=>{const gr=M(new THREE.TorusGeometry(r,.022,8,64),steel,.37,0,0,rotorSpin);gr.rotation.y=Math.PI/2;});
+for(let i=0;i<6;i++){const a=i/6*Math.PI*2;
+  const bolt=M(new THREE.CylinderGeometry(.11,.11,.14,6),darkMetal,.4,Math.cos(a)*1.05,Math.sin(a)*1.05,rotorSpin);
+  bolt.rotation.z=Math.PI/2;}
+M(new THREE.SphereGeometry(.15,18,14),new THREE.MeshStandardMaterial({color:0xe02b20,roughness:.35}),
+  .38,1.32,0,rotorSpin);
+const blurMat=new THREE.MeshBasicMaterial({color:0xffd98a,transparent:true,opacity:.13,side:THREE.DoubleSide,depthWrite:false});
+const blur=M(new THREE.CylinderGeometry(1.6,1.6,.5,56,1,true),blurMat,0,0,0,rotorSpin);
+blur.rotation.z=Math.PI/2;blur.castShadow=blur.receiveShadow=false;
+const arcStreaks=[];
+for(let i=0;i<3;i++){const m=new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:.5,depthWrite:false});
+  const arc=M(new THREE.TorusGeometry(1.45,.045,8,40,1.5),m,.3,0,0,rotorSpin);
+  arc.rotation.y=Math.PI/2;arc.rotation.x=i*2.1;arc.castShadow=arc.receiveShadow=false;arcStreaks.push(m);}
+const axisMat=new THREE.LineDashedMaterial({color:0x35d0e0,dashSize:.22,gapSize:.15,transparent:true,opacity:.9});
+const axisLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints(
+  [new THREE.Vector3(C.x-2.9,C.y,0),new THREE.Vector3(C.x+3.15,C.y,0)]),axisMat);
+axisLine.computeLineDistances();tilt.add(axisLine);
+
+/* ---------- arrows ---------- */
+function arrow(color,len,r=.075){
+  const g=new THREE.Group();const mat=new THREE.MeshStandardMaterial({color,roughness:.4,emissive:color,emissiveIntensity:.25,transparent:true});
+  const shaft=M(new THREE.CylinderGeometry(r,r,len,14),mat,0,len/2,0,g);
+  const head=M(new THREE.ConeGeometry(r*2.5,len*.34,18),mat,0,len+len*.17,0,g);
+  shaft.castShadow=head.castShadow=false;g.userData.mat=mat;return g;}
+const pushArrow=arrow(0xff7a1a,.85,.09);scene.add(pushArrow);
+const gravArrow=arrow(0xe02b20,1.05,.085);scene.add(gravArrow);
+gravArrow.rotation.z=Math.PI;
+const arcGroup=new THREE.Group();arcGroup.position.set(CUP.x,1.5,0);scene.add(arcGroup);
+const arcPts=[];for(let i=0;i<=40;i++){const a=-0.95+i/40*1.7;
+  arcPts.push(new THREE.Vector3(Math.sin(a)*3.15,0,Math.cos(a)*3.15));}
+const arcMat=new THREE.MeshStandardMaterial({color:0x14b8c4,roughness:.35,emissive:0x0e7c86,emissiveIntensity:.55,transparent:true});
+const arc=M(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcPts),48,.055,10),arcMat,0,0,0,arcGroup);
+arc.castShadow=false;
+const arcHead=M(new THREE.ConeGeometry(.24,.66,16),arcMat,
+  Math.sin(.75)*3.15,0,Math.cos(.75)*3.15,arcGroup);
+arcHead.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),
+  new THREE.Vector3(Math.cos(.75),0,-Math.sin(.75)).normalize());
+arcHead.castShadow=false;
+
+/* ---------- props: pull-string, smartphone, MEMS chip ---------- */
+const stringMat=new THREE.MeshStandardMaterial({color:0xe8e2d2,roughness:.9});
+for(let i=0;i<3;i++){const coil=M(new THREE.TorusGeometry(.62-i*.13,.055,10,44),stringMat,.55,.07+i*.1,4.05);
+  coil.rotation.x=Math.PI/2;}
+const phone=new THREE.Group();phone.position.set(2.4,.09,3.55);phone.rotation.y=-.42;scene.add(phone);
+M(new THREE.BoxGeometry(1.55,.16,3.1),darkMetal,0,0,0,phone);
+const phoneScreen=M(new THREE.PlaneGeometry(1.38,2.92),
+  new THREE.MeshBasicMaterial({map:screenTex}),0,.09,0,phone);
+phoneScreen.rotation.x=-Math.PI/2;phoneScreen.castShadow=false;
+M(new THREE.CylinderGeometry(.09,.09,.03,16),steel,0,.1,-1.38,phone); /* kamera HP */
+
+/* chip MEMS: die + pin emas + struktur silikon sisir bergetar */
+const chip=new THREE.Group();scene.add(chip);
+const dieMat=new THREE.MeshStandardMaterial({color:0x1c2733,metalness:.4,roughness:.45});
+M(new THREE.BoxGeometry(1.5,.14,1.5),dieMat,0,0,0,chip);
+M(new THREE.BoxGeometry(1.14,.06,1.14),new THREE.MeshStandardMaterial({color:0x2e4a5e,metalness:.5,roughness:.35}),0,.1,0,chip);
+const gold=new THREE.MeshStandardMaterial({color:0xd9a94f,metalness:.8,roughness:.25});
+for(let i=0;i<6;i++){const p=-.6+i*.24;
+  M(new THREE.BoxGeometry(.13,.05,.3),gold,p,-.02,.88,chip);
+  M(new THREE.BoxGeometry(.13,.05,.3),gold,p,-.02,-.88,chip);
+  M(new THREE.BoxGeometry(.3,.05,.13),gold,.88,-.02,p,chip);
+  M(new THREE.BoxGeometry(.3,.05,.13),gold,-.88,-.02,p,chip);}
+const silicon=new THREE.MeshStandardMaterial({color:0x9fd8e8,metalness:.6,roughness:.3,emissive:0x1a4a5a,emissiveIntensity:.5});
+const comb=new THREE.Group();comb.position.y=.2;chip.add(comb);
+M(new THREE.BoxGeometry(.52,.09,.52),silicon,0,0,0,comb);            /* massa bukti */
+for(let i=0;i<5;i++){const p=-.32+i*.16;
+  M(new THREE.BoxGeometry(.34,.07,.06),silicon,.42,0,p,comb);        /* jari bergerak */
+  M(new THREE.BoxGeometry(.34,.07,.06),silicon,-.42,0,p,comb);
+  M(new THREE.BoxGeometry(.34,.07,.06),silicon,.46,.0,p+.08,chip).position.y=.2; /* jari tetap */
+  M(new THREE.BoxGeometry(.34,.07,.06),silicon,-.46,.0,p+.08,chip).position.y=.2;}
+/* pegas lipat */
+[-.3,.3].forEach(z=>{for(let i=0;i<3;i++)
+  M(new THREE.BoxGeometry(.05,.06,.34),silicon,-.62+i*.0,.2,z,chip);});
+chip.visible=false;
+
+const dustN=130,dustPos=new Float32Array(dustN*3),dustBase=[];
+for(let i=0;i<dustN;i++){const x=rr(-6,6),y=rr(.4,8.5),z=rr(-3,4.5);
+  dustBase.push([x,y,z,rnd()*6.28]);dustPos.set([x,y,z],i*3);}
+const dustGeo=new THREE.BufferGeometry();
+dustGeo.setAttribute('position',new THREE.BufferAttribute(dustPos,3));
+const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xffe6bb,size:.05,transparent:true,opacity:.55,depthWrite:false}));
+scene.add(dust);
+
+/* ---------- fisika deterministik: tabel integral spin + presesi ---------- */
+function spinFactor(t){
+  if(t<12.68)return 1;
+  if(t<15.0)return 1-sstep(12.68,13.8,t);
+  return sstep(15.0,16.4,t);
+}
+const PUSHES=[30.35,31.45,32.55];
+function yawRate(t){
+  let r=.11*spinFactor(t);
+  for(const p of PUSHES){const d=(t-p)/.18;r+=.8*Math.exp(-d*d);}
+  return r;
+}
+const DT=.01,NT=Math.ceil(DUR/DT)+2;
+const spinTab=new Float32Array(NT),yawTab=new Float32Array(NT);
+{let sa=0,yw=-0.61;                       /* yaw(0) = frame hook still bukti */
+ for(let i=0;i<NT;i++){const t=i*DT;spinTab[i]=sa;yawTab[i]=yw;
+   sa+=26*spinFactor(t)*DT;yw+=yawRate(t)*DT;}}
+const tabAt=(tab,t)=>{const f=clamp(t/DT,0,NT-1.001),i=Math.floor(f);
+  return lerp(tab[i],tab[i+1],f-i);};
+function droop(t){
+  let d=-0.10-0.68*sstep(13.2,14.3,t)*(1-sstep(15.2,16.6,t));
+  if(t>16.6&&t<19.4)d+=.07*Math.sin((t-16.6)*6)*Math.exp(-(t-16.6)*1.1);
+  return d;
+}
+
+/* ---------- jalur kamera kontinu (jangkar subjek, tanpa lompatan) ----------
+   kunci: [waktu, jangkarPos, offsetPos, jangkarLihat, offsetLihat, rotYaw] */
+const KEYS=[
+ [0,    'gyro',[-0.54,0.92,14.14],'wide',[-0.05,0.15,0],1],
+ [5.52, 'gyro',[-1.4,1.1,13.6], 'gyro',[0,-0.2,0],1],
+ [9.0,  'gyro',[2.8,1.8,12.8],  'gyro',[0,0,0],1],
+ [12.68,'gyro',[-2.4,1.3,13.4], 'gyro',[0,-0.15,0],1],
+ [14.3, 'gyro',[-1.8,0.8,14.0], 'gyro',[0,-0.3,0],1],
+ [16.6, 'gyro',[2.2,1.6,13.2],  'gyro',[0,0,0],1],
+ [19.38,'gyro',[-2.8,2.4,14.2], 'cup', [0.7,-0.7,0],1],
+ [23.3, 'gyro',[2.6,2.6,14.6],  'cup', [0.7,-0.8,0],1],
+ [27.18,'gyro',[-1.6,1.4,13.8], 'gyro',[0,-0.15,0],1],
+ [30.2, 'gyro',[2.6,1.7,13.2],  'gyro',[0,0,0],1],
+ [33.66,'gyro',[1.4,1.9,14.0],  'phone',[0,1.2,0],.6],
+ [35.2, 'phone',[0.3,6.0,7.6],  'phone',[0,0.4,0],0],
+ [36.78,'phone',[0.3,5.4,6.2],  'phone',[0,0.5,0],0],
+ [39.5, 'phone',[-1.8,4.6,5.8], 'phone',[0,0.6,0],0],
+ [41.38,'phone',[0,1.9,6.9],    'phone',[-0.5,0.55,0],0],
+ [44.5, 'phone',[-2.4,2.2,6.7], 'phone',[-0.5,0.55,0],0],
+ [47.6, 'phone',[-1.4,3.2,9.5], 'wide',[0.4,0.2,0],0],
+ [50.5, 'wide',[1.6,2.0,16.4],  'wide',[0,0.1,0],0],
+ [53.41,'wide',[0.6,2.3,17.2],  'wide',[0,0.15,0],0],
+];
+const _c=new THREE.Vector3(),_ball=new THREE.Vector3(),_ringTop=new THREE.Vector3(),
+      _rotorTop=new THREE.Vector3(),_arcHead=new THREE.Vector3();
+function anchor(name,out){
+  if(name==='gyro')return out.copy(_c);
+  if(name==='cup')return out.copy(CUP);
+  if(name==='phone')return out.copy(phone.position);
+  return out.set(0,3.3,0);
+}
+const _p1=new THREE.Vector3(),_p2=new THREE.Vector3(),_l1=new THREE.Vector3(),_l2=new THREE.Vector3(),_off=new THREE.Vector3();
+function camAt(t,yaw){
+  let i=0;while(i<KEYS.length-2&&t>=KEYS[i+1][0])i++;
+  const a=KEYS[i],b=KEYS[i+1],f=sstep(a[0],b[0],t);
+  const az=0.38*Math.sin(t*0.13);
+  anchor(a[1],_p1);_off.set(a[2][0],a[2][1],a[2][2]).applyAxisAngle(new THREE.Vector3(0,1,0),az*a[5]);_p1.add(_off);
+  anchor(b[1],_p2);_off.set(b[2][0],b[2][1],b[2][2]).applyAxisAngle(new THREE.Vector3(0,1,0),az*b[5]);_p2.add(_off);
+  anchor(a[3],_l1);_l1.x+=a[4][0];_l1.y+=a[4][1];_l1.z+=a[4][2];
+  anchor(b[3],_l2);_l2.x+=b[4][0];_l2.y+=b[4][1];_l2.z+=b[4][2];
+  camera.position.lerpVectors(_p1,_p2,f);
+  camera.lookAt(_l1.lerp(_l2,f));
+}
+
+const $=id=>document.getElementById(id);
+function sceneAt(t){let i=0;SCENES.forEach((s,j)=>{if(t>=s)i=j});return i}
+const _proj=new THREE.Vector3();
+function placeTag(text,world,dx,dy){
+  const tag=$('tag');
+  if(!text){tag.style.display='none';$('leadline').setAttribute('opacity','0');$('leaddot').setAttribute('opacity','0');return}
+  _proj.copy(world).project(camera);
+  const x=(_proj.x*.5+.5)*720,y=(-_proj.y*.5+.5)*1280;
+  const tx=clamp(x+dx,150,570),ty=clamp(y+dy,150,1060);
+  tag.textContent=text;tag.style.display='block';
+  tag.style.left=(tx/720*100)+'%';tag.style.top=(ty/1280*100)+'%';
+  const line=$('leadline'),dot=$('leaddot');
+  line.setAttribute('opacity','1');dot.setAttribute('opacity','1');
+  line.setAttribute('x1',tx);line.setAttribute('y1',ty+18);
+  line.setAttribute('x2',x);line.setAttribute('y2',y);
+  dot.setAttribute('cx',x);dot.setAttribute('cy',y);
+}
+function headline(t){
+  if(t<5.52)return null;
+  if(t<12.68)return 'Roda logam berat di dalam <span class="y">cincin gimbal</span>';
+  if(t<14.54)return 'Kalau diam, dia <span class="y">langsung roboh</span>';
+  if(t<19.38)return 'Berputar, sumbunya <span class="y">keras kepala</span>';
+  if(t<27.18)return 'Gravitasi dibelokkan menyamping: <span class="y">presesi</span>';
+  if(t<30.2)return 'Makin kencang, makin <span class="y">stabil</span>';
+  if(t<33.66)return 'Didorong pun dia <span class="y">berbelok</span>, bukan jatuh';
+  if(t<36.78)return 'Di HP kamu, giroskopnya <span class="y">tidak sebesar ini</span>';
+  if(t<41.38)return 'Chip MEMS <span class="y">sekecil pasir</span>, bergetar merasakan putaran';
+  if(t<47.6)return 'Kamera stabil, game bisa <span class="y">dimiringkan</span>';
+  if(t<51.44)return 'Roda kecil itu sekarang tinggal di <span class="y">sakumu</span>';
+  return 'Video apa yang mau kamu tonton <span class="y">selanjutnya</span>?';
+}
+
+let curT=0;
+function draw(t){curT=t;
+  const sf=spinFactor(t),yaw=tabAt(yawTab,t);
+  precess.rotation.y=yaw;
+  tilt.rotation.z=droop(t)+Math.sin(t*2.3)*0.035*sf;
+  tilt.rotation.x=Math.sin(t*1.9)*0.02*sf;
+  rotorSpin.rotation.x=tabAt(spinTab,t);
+  blurMat.opacity=.13*sf;
+  arcStreaks.forEach(m=>m.opacity=.5*sf);
+  axisMat.opacity=.35+.55*sf;
+  scene.updateMatrixWorld(true);
+  _c.copy(C);tilt.localToWorld(_c);
+  _ball.set(2.28,0,0);rotorSpin.localToWorld(_ball);
+  _ringTop.set(C.x,C.y+2.14,0);tilt.localToWorld(_ringTop);
+  _rotorTop.set(C.x,C.y+1.58,0);tilt.localToWorld(_rotorTop);
+  arcHead.getWorldPosition(_arcHead);
+
+  /* panah dorong: S1 denyut, S5 tiga dorongan berbelok */
+  const pushOn=(t<5.52)||(t>=30.2&&t<33.66);
+  pushArrow.visible=pushOn;
+  if(pushOn){
+    let lunge=.5+.5*Math.sin(t*2.6);
+    if(t>=30.2){lunge=0;for(const p of PUSHES){const d=(t-p)/.22;lunge+=Math.exp(-d*d);}}
+    _off.set(-3.6,1.8,1.2);
+    const from=_c.clone().add(_off);
+    const dir=_c.clone().sub(from).add(new THREE.Vector3(0,-.5,0)).normalize();
+    pushArrow.position.copy(from).addScaledVector(dir,lunge*.55);
+    pushArrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+    pushArrow.scale.setScalar(.95+.25*lunge);
+  }
+  /* panah gravitasi di ujung bola sumbu: S1, roboh S3, presesi S4 */
+  const gravOn=(t<5.52)||(t>=12.68&&t<14.54)||(t>=19.38&&t<27.18);
+  gravArrow.visible=gravOn;
+  if(gravOn){
+    gravArrow.position.set(_ball.x+.15,_ball.y-.3,_ball.z+.55);
+    gravArrow.scale.setScalar(clamp(_ball.y/3.4,.35,1)*(1+.12*Math.sin(t*3.2)));
+  }
+  /* busur presesi mengikuti azimut giroskop */
+  arcGroup.rotation.y=yaw+0.61;
+  const arcOn=(t<5.52)||(t>=19.38&&t<33.66)||t>=47.6;
+  arcGroup.visible=arcOn;
+  if(arcOn)arcMat.opacity=t>=47.6?.55:.95;
+
+  /* HP: diam di meja, S7 terangkat + miring kiri-kanan, S8 kembali */
+  const lift=sstep(41.38,42.3,t)*(1-sstep(46.9,47.9,t));
+  const phoneTilt=lift*Math.sin((t-41.38)*1.7)*.42;
+  phone.position.set(2.4,.09+lift*1.75,3.55-lift*.4);
+  phone.rotation.order='YXZ';phone.rotation.set(lift*1.08,-.42+lift*.42,phoneTilt);
+  drawScreen(t,phoneTilt);
+
+  /* chip MEMS muncul di atas HP saat S6, pergi saat S7 */
+  const chipOn=sstep(36.78,37.7,t)*(1-sstep(41.0,41.9,t));
+  chip.visible=chipOn>.01;
+  if(chip.visible){
+    chip.position.set(phone.position.x,1.15+chipOn*.85+Math.sin(t*2.2)*.07,phone.position.z);
+    chip.scale.setScalar(Math.max(.01,chipOn)*1.0);
+    chip.rotation.y=t*.55;
+    chip.rotation.x=.5;
+    comb.position.x=Math.sin(t*45)*.045;      /* struktur silikon bergetar */
+  }
+
+  for(let i=0;i<dustN;i++){const b=dustBase[i];
+    dustPos[i*3]=b[0]+Math.sin(t*.24+b[3])*.35;
+    dustPos[i*3+1]=b[1]+Math.sin(t*.17+b[3]*2)*.28;
+    dustPos[i*3+2]=b[2]+Math.cos(t*.2+b[3])*.25;}
+  dustGeo.attributes.position.needsUpdate=true;
+
+  camAt(t,yaw);
+  renderer.render(scene,camera);
+
+  /* overlay */
+  const hookOn=t<5.52;
+  $('hook').style.display=hookOn?'block':'none';
+  $('tagPush').style.display=hookOn?'block':'none';
+  $('tagGrav').style.display=hookOn?'block':'none';
+  $('tagBelok').style.display=hookOn?'block':'none';
+  $('flabel').style.display=(hookOn||t>=47.6)?'block':'none';
+  const h2=$('head2'),hl=headline(t);
+  if(hl){h2.style.display='block';h2.innerHTML=hl}else h2.style.display='none';
+  $('cta').style.display=(t>=30.2&&t<33.66)?'block':'none';
+  if(t>=7.0&&t<10.0)placeTag('ROTOR',_rotorTop,-150,-90);
+  else if(t>=10.0&&t<11.5)placeTag('CINCIN GIMBAL',_ringTop,130,-80);
+  else if(t>=11.5&&t<12.68)placeTag('TUMPUAN',CUP,-150,-70);
+  else if(t>=16.12&&t<19.38)placeTag('MOMENTUM SUDUT',_ball,120,-95);
+  else if(t>=19.38&&t<23.3)placeTag('GRAVITASI',_ball,130,-60);
+  else if(t>=23.3&&t<27.18)placeTag('PRESI',_arcHead,-140,-80);
+  else if(t>=30.2&&t<33.66)placeTag('BERBELOK',_ringTop,140,-85);
+  else if(t>=36.78&&t<41.38)placeTag('CHIP MEMS',chip.position,150,-95);
+  else if(t>=41.82&&t<43.62)placeTag('KAMERA STABIL',phone.position,-160,-190);
+  else if(t>=43.62&&t<45.14)placeTag('GAME MIRING',phone.position,160,60);
+  else placeTag(null);
+  /* subtitle verbatim per kalimat, satu kata kuning */
+  let cue=CUES[0];for(const c of CUES)if(t>=c[0])cue=c;
+  const ws=cue[2].split(' ');let on=0;cue[3].forEach((s,j)=>{if(t>=s)on=j});
+  $('sub').innerHTML=ws.map((w,j)=>j===on?`<span class="on">${w}</span>`:w).join(' ');
+}
+const aud=$('aud');let playing=false;
+function loop(){if(playing){draw(Math.min(aud.currentTime,DUR));if(!aud.paused)requestAnimationFrame(loop)}}
+const bar=$('bar');
+SCENES.forEach((s,i)=>{const b=document.createElement('button');b.textContent='S'+(i+1);
+  b.onclick=()=>{aud.currentTime=s+.01;draw(s+.01)};bar.appendChild(b)});
+const play=document.createElement('button');play.textContent='▶ Putar Semua';
+play.onclick=()=>{aud.currentTime=0;aud.play();playing=true;loop()};bar.appendChild(play);
+const rec=document.createElement('button');rec.textContent='● REC';rec.className='rec';
+rec.onclick=async()=>{const cs=renderer.domElement.captureStream(30);
+  const ac=new AudioContext(),src=ac.createMediaElementSource(aud),dst=ac.createMediaStreamDestination();
+  src.connect(dst);src.connect(ac.destination);
+  const stream=new MediaStream([...cs.getVideoTracks(),...dst.stream.getAudioTracks()]);
+  const mr=new MediaRecorder(stream,{mimeType:'video/webm'}),ch=[];
+  mr.ondataavailable=e=>ch.push(e.data);
+  mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='giroskop-rekaman.webm';a.click()};
+  aud.currentTime=0;await aud.play();playing=true;loop();mr.start();rec.textContent='■ STOP';
+  rec.onclick=()=>{mr.stop();aud.pause()};aud.onended=()=>{setTimeout(()=>{if(mr.state!=='inactive')mr.stop()},500)}};
+bar.appendChild(rec);
+const params=new URLSearchParams(location.search);
+draw(parseFloat(params.get('t')||'0'));
+if(params.get('still')==='1')bar.style.display='none';
+window.__ready=true;
+document.title='READY';
+</script></body></html>
