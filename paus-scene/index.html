@@ -1,0 +1,268 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paus Terdampar — mati di air sepinggang</title>
+<style>html,body{margin:0;background:#0b1620;height:100%;overflow:hidden;font-family:Arial,sans-serif}
+#stage{position:relative;width:100vw;height:100dvh;max-width:56.25dvh;margin:auto}
+canvas{position:absolute;inset:0}
+#ov{position:absolute;inset:0;pointer-events:none;color:#fff}
+.hook{position:absolute;top:5%;left:5%;right:5%;font-size:clamp(25px,6.8vw,48px);font-weight:900;line-height:1.15;text-shadow:0 3px 0 #000,0 0 18px rgba(0,0,0,.85)}
+.y{color:#ffd400}
+.badge{position:absolute;top:34%;left:6%;background:#ffd400;color:#111;font-weight:900;font-size:clamp(20px,5.6vw,40px);padding:.25em .5em;border-radius:.3em;transform:rotate(-4deg)}
+.label{position:absolute;bottom:26%;left:5%;font-size:clamp(18px,5vw,36px);font-weight:900;letter-spacing:.06em;text-shadow:0 3px 0 #000}
+.tag{position:absolute;font-weight:900;font-size:clamp(15px,4.2vw,30px);text-shadow:0 2px 0 #000;background:rgba(0,0,0,.5);padding:.15em .45em;border-radius:.3em}
+#sub{position:absolute;bottom:13%;left:5%;right:5%;text-align:center;font-size:clamp(17px,4.8vw,34px);font-weight:800;line-height:1.25;text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.9)}
+#sub .on{color:#ffd400}
+#cta{position:absolute;top:15%;right:5%;background:rgba(0,0,0,.55);border-radius:.6em;padding:.4em .6em;font-weight:900;font-size:clamp(14px,4vw,28px);display:none}
+#bar{position:absolute;bottom:0;left:0;right:0;display:flex;gap:4px;padding:6px;background:rgba(0,0,0,.6);z-index:5;flex-wrap:wrap;justify-content:center}
+#bar button{background:#26303c;color:#fff;border:1px solid #46566a;border-radius:6px;padding:7px 9px;font-weight:700;font-size:13px}
+#bar button.rec{background:#7a1620}</style>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+</head><body><div id="stage"><div id="ov">
+<div class="hook" id="hook">Paus <span class="y">15 meter</span> ini bisa navigasi samudra, tapi mati di air sepinggang.</div>
+<div class="badge" id="badge">15 METER</div>
+<div class="label" id="flabel">PAUS SPERMA</div>
+<div class="tag" id="tag1" style="display:none"></div>
+<div class="tag" id="tag2" style="display:none"></div>
+<div id="cta">&#128077; Like &middot; &#8599; Share &middot; + Follow</div>
+<div id="sub"></div>
+</div><div id="bar"></div></div>
+<audio id="aud" src="narasi.mp3" preload="auto"></audio>
+<script type="module">
+import * as THREE from 'three';
+const W=720,H=1280,DUR=58.85;
+const SCENES=[0, 5.33, 12.33, 21.13, 29.3, 37.39, 44.53, 51.87], CUES=[[0, 5.33, "Paus lima belas meter ini bisa navigasi samudra, tapi mati di air sepinggang."], [5.33, 12.33, "Tujuh Desember lalu, paus sperma sepanjang lima belas meter ditemukan mati terdampar di perairan Nguling, Pasuruan."], [12.33, 21.13, "Dugaan petugas, ada luka seperti bekas baling-baling kapal, lalu air surut membuatnya terjebak. Tapi kenapa paus sebesar ini tidak bisa kabur?"], [21.13, 29.3, "Di laut dalam, paus sperma bernavigasi dengan ekolokasi. Klik suara dipantulkan benda, lalu kembali sebagai peta di kepalanya."], [29.3, 37.39, "Tapi di pantai landai, pantulan itu kacau. Sonar yang dirancang untuk kedalaman justru bingung membaca dasar yang naik perlahan."], [37.39, 44.53, "Masalahnya, tubuh raksasa ini ditopang air. Begitu air surut, beratnya sendiri menekan paru-paru dan organ di dalamnya."], [44.53, 51.87, "Ditambah dehidrasi dan kepanasan, paus yang bisa menyelam lebih dari seribu meter pun kehabisan waktu hanya dalam hitungan jam."], [51.87, 58.85, "Jadi yang membunuh paus terdampar bukan cuma pantainya, tapi berat tubuhnya sendiri. Video apa yang mau kamu tonton selanjutnya?"]], WORDS=[{"w": "Pous", "s": 0.0, "e": 0.25}, {"w": "15", "s": 0.25, "e": 0.74}, {"w": "meter", "s": 0.74, "e": 1.07}, {"w": "ini", "s": 1.07, "e": 1.4}, {"w": "bisa", "s": 1.4, "e": 1.87}, {"w": "navigasi", "s": 1.87, "e": 2.44}, {"w": "samudra,", "s": 2.44, "e": 3.04}, {"w": "tapi", "s": 3.32, "e": 3.53}, {"w": "mati", "s": 3.53, "e": 4.02}, {"w": "di", "s": 4.02, "e": 4.16}, {"w": "air", "s": 4.16, "e": 4.35}, {"w": "sepinggang.", "s": 4.35, "e": 4.8}, {"w": "7", "s": 5.33, "e": 5.6}, {"w": "december", "s": 5.6, "e": 5.97}, {"w": "lalu,", "s": 5.97, "e": 6.4}, {"w": "Pous", "s": 6.79, "e": 6.91}, {"w": "Perma", "s": 6.91, "e": 7.22}, {"w": "sepanjang", "s": 7.22, "e": 7.69}, {"w": "15", "s": 7.69, "e": 8.23}, {"w": "meter", "s": 8.23, "e": 8.78}, {"w": "di", "s": 8.78, "e": 8.96}, {"w": "temukan", "s": 8.96, "e": 9.25}, {"w": "mati", "s": 9.25, "e": 9.74}, {"w": "terdampar", "s": 9.74, "e": 10.3}, {"w": "di", "s": 10.3, "e": 10.46}, {"w": "perairan", "s": 10.46, "e": 10.85}, {"w": "nguling", "s": 10.85, "e": 11.18}, {"w": "pasuruan.", "s": 11.18, "e": 11.71}, {"w": "Dugaan", "s": 12.33, "e": 12.64}, {"w": "petugas,", "s": 12.64, "e": 13.09}, {"w": "ada", "s": 13.46, "e": 13.68}, {"w": "luka", "s": 13.68, "e": 13.95}, {"w": "seperti", "s": 13.95, "e": 14.26}, {"w": "bekat", "s": 14.26, "e": 14.54}, {"w": "baling", "s": 14.54, "e": 14.79}, {"w": "-baling", "s": 14.79, "e": 14.99}, {"w": "kapal,", "s": 14.99, "e": 15.45}, {"w": "lalu", "s": 15.94, "e": 16.06}, {"w": "air", "s": 16.06, "e": 16.23}, {"w": "surut", "s": 16.23, "e": 16.53}, {"w": "membuat", "s": 16.53, "e": 16.76}, {"w": "heterojebak.", "s": 16.76, "e": 17.21}, {"w": "Tapi,", "s": 17.76, "e": 18.17}, {"w": "kenapa", "s": 18.46, "e": 18.85}, {"w": "Pous", "s": 18.85, "e": 19.24}, {"w": "besar", "s": 19.24, "e": 19.51}, {"w": "ini", "s": 19.51, "e": 19.73}, {"w": "tidak", "s": 19.73, "e": 19.92}, {"w": "bisa", "s": 19.92, "e": 20.12}, {"w": "kabur?", "s": 20.12, "e": 20.51}, {"w": "Di", "s": 21.13, "e": 21.35}, {"w": "laut", "s": 21.35, "e": 21.54}, {"w": "dalam,", "s": 21.54, "e": 21.8}, {"w": "Pous", "s": 22.19, "e": 22.32}, {"w": "Perma", "s": 22.32, "e": 22.67}, {"w": "bernavigasi", "s": 22.67, "e": 23.49}, {"w": "dengan", "s": 23.49, "e": 23.75}, {"w": "ekologasi.", "s": 23.75, "e": 24.59}, {"w": "Klik", "s": 24.59, "e": 25.29}, {"w": "suara", "s": 25.29, "e": 25.66}, {"w": "dipantulkan", "s": 25.66, "e": 26.19}, {"w": "mendah,", "s": 26.19, "e": 26.56}, {"w": "lalu", "s": 26.97, "e": 27.08}, {"w": "kembali", "s": 27.08, "e": 27.45}, {"w": "sebagai", "s": 27.45, "e": 27.75}, {"w": "peta", "s": 27.75, "e": 28.16}, {"w": "di", "s": 28.16, "e": 28.27}, {"w": "kepalanya.", "s": 28.27, "e": 28.74}, {"w": "Tapi,", "s": 29.31, "e": 29.76}, {"w": "dipantai", "s": 29.87, "e": 30.34}, {"w": "landai,", "s": 30.34, "e": 30.85}, {"w": "pantulan", "s": 31.0, "e": 31.3}, {"w": "itu", "s": 31.3, "e": 31.55}, {"w": "kehajau.", "s": 31.55, "e": 32.12}, {"w": "Sonar", "s": 32.55, "e": 32.88}, {"w": "yang", "s": 32.88, "e": 33.03}, {"w": "dirancang", "s": 33.03, "e": 33.52}, {"w": "untuk", "s": 33.52, "e": 33.68}, {"w": "kedalaman,", "s": 33.68, "e": 34.32}, {"w": "jusru", "s": 34.5, "e": 34.69}, {"w": "bingung", "s": 34.69, "e": 35.08}, {"w": "membaca", "s": 35.08, "e": 35.41}, {"w": "dasar", "s": 35.41, "e": 35.82}, {"w": "yang", "s": 35.82, "e": 35.98}, {"w": "naik", "s": 35.98, "e": 36.18}, {"w": "perlahan.", "s": 36.18, "e": 36.64}, {"w": "Masalahnya,", "s": 37.39, "e": 38.05}, {"w": "tubuh", "s": 38.28, "e": 38.54}, {"w": "raksasa", "s": 38.54, "e": 38.85}, {"w": "ini", "s": 38.85, "e": 39.12}, {"w": "ditopang", "s": 39.12, "e": 39.53}, {"w": "air.", "s": 39.53, "e": 39.84}, {"w": "Begitu", "s": 40.31, "e": 40.59}, {"w": "air", "s": 40.59, "e": 40.78}, {"w": "surut,", "s": 40.78, "e": 41.17}, {"w": "beratnya", "s": 41.46, "e": 41.8}, {"w": "sendiri", "s": 41.8, "e": 42.07}, {"w": "menekan", "s": 42.07, "e": 42.46}, {"w": "paru", "s": 42.46, "e": 42.65}, {"w": "-paru", "s": 42.65, "e": 42.95}, {"w": "dan", "s": 42.95, "e": 43.08}, {"w": "organ", "s": 43.08, "e": 43.41}, {"w": "di", "s": 43.41, "e": 43.59}, {"w": "dalamnya.", "s": 43.59, "e": 44.0}, {"w": "Ditama", "s": 44.53, "e": 44.86}, {"w": "dehidrasi", "s": 44.86, "e": 45.48}, {"w": "dan", "s": 45.48, "e": 45.6}, {"w": "kepana", "s": 45.6, "e": 45.87}, {"w": "son,", "s": 45.87, "e": 46.19}, {"w": "Pous", "s": 46.69, "e": 46.85}, {"w": "yang", "s": 46.85, "e": 47.06}, {"w": "bisa", "s": 47.06, "e": 47.24}, {"w": "menyelam", "s": 47.24, "e": 47.59}, {"w": "lebih", "s": 47.59, "e": 47.86}, {"w": "dari", "s": 47.86, "e": 48.1}, {"w": "seribu", "s": 48.1, "e": 48.66}, {"w": "meter", "s": 48.66, "e": 48.88}, {"w": "pun,", "s": 48.88, "e": 49.19}, {"w": "kehabisan", "s": 49.52, "e": 49.81}, {"w": "waktu", "s": 49.81, "e": 50.15}, {"w": "hanya", "s": 50.15, "e": 50.5}, {"w": "dalam", "s": 50.5, "e": 50.73}, {"w": "hitungan", "s": 50.73, "e": 51.12}, {"w": "jam.", "s": 51.12, "e": 51.28}, {"w": "Jadi", "s": 51.86, "e": 52.2}, {"w": "yang", "s": 52.2, "e": 52.51}, {"w": "membunuh", "s": 52.51, "e": 52.84}, {"w": "Pous", "s": 52.84, "e": 53.05}, {"w": "sedampar", "s": 53.05, "e": 53.56}, {"w": "bukan", "s": 53.56, "e": 53.78}, {"w": "cuma", "s": 53.78, "e": 54.01}, {"w": "pantainya,", "s": 54.01, "e": 54.58}, {"w": "tapi", "s": 54.93, "e": 55.32}, {"w": "berat", "s": 55.32, "e": 55.65}, {"w": "tubuhnya", "s": 55.65, "e": 56.02}, {"w": "sendiri.", "s": 56.02, "e": 56.33}, {"w": "Video", "s": 56.92, "e": 57.31}, {"w": "apa", "s": 57.31, "e": 57.52}, {"w": "yang", "s": 57.52, "e": 57.62}, {"w": "mau", "s": 57.62, "e": 57.76}, {"w": "kamu", "s": 57.76, "e": 57.89}, {"w": "tonton", "s": 57.89, "e": 58.11}, {"w": "selanjutnya?", "s": 58.11, "e": 58.56}];
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H,false);renderer.domElement.id='gl';
+renderer.domElement.style.width='100%';renderer.domElement.style.height='100%';
+document.getElementById('stage').prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x87b5cc);scene.fog=new THREE.Fog(0x87b5cc,18,40);
+const cam=new THREE.PerspectiveCamera(42,W/H,.1,100);
+scene.add(new THREE.HemisphereLight(0xeaf4ff,0x4a4234,1.25));
+const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(5,8,4);scene.add(key);
+const rim=new THREE.DirectionalLight(0xffd9a0,1.0);rim.position.set(-6,3,-4);scene.add(rim);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,f)=>a+(b-a)*f,smooth=f=>f*f*(3-2*f);
+// --- lingkungan ---
+const sand=new THREE.Mesh(new THREE.PlaneGeometry(60,26),new THREE.MeshStandardMaterial({color:0xc9b083,roughness:1}));
+sand.rotation.x=-Math.PI/2;sand.position.set(0,0,-4);scene.add(sand);
+const slope=new THREE.Mesh(new THREE.PlaneGeometry(60,22),new THREE.MeshStandardMaterial({color:0xbfa678,roughness:1}));
+slope.rotation.x=-Math.PI/2+.30;slope.position.set(0,-.4,2);slope.visible=false;scene.add(slope);
+const water=new THREE.Mesh(new THREE.PlaneGeometry(60,15),new THREE.MeshStandardMaterial({color:0x2e7fa8,roughness:.25,transparent:true,opacity:.55}));
+water.rotation.x=-Math.PI/2;water.position.set(0,.45,-4.5);scene.add(water);
+const waves=[];
+for(let k=0;k<9;k++){const wv=new THREE.Mesh(new THREE.BoxGeometry(2.6,.03,.09),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55}));
+ wv.position.set(-9+k*2.2,.48,-2.6+(k%3)*1.5);scene.add(wv);waves.push(wv);}
+// partikel (plankton/gelembung laut dalam + panas)
+const pGeo=new THREE.BufferGeometry();const pPos=new Float32Array(240*3);
+for(let k=0;k<240;k++){pPos[k*3]=(Math.sin(k*37.7)*9);pPos[k*3+1]=((k*1.37)%6);pPos[k*3+2]=(Math.cos(k*23.3)*4)-1;}
+pGeo.setAttribute('position',new THREE.Float32BufferAttribute(pPos,3));
+const particles=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xbfe6ff,size:.07,transparent:true,opacity:0}));
+scene.add(particles);
+// --- paus sperma prosedural: kepala kotak raksasa ---
+const whale=new THREE.Group();scene.add(whale);
+const skin=new THREE.MeshStandardMaterial({color:0x4d5a66,roughness:.55});
+const skinLight=new THREE.MeshStandardMaterial({color:0x8b98a3,roughness:.7});
+function blob(mat,sx,sy,sz,x,y,z){const m=new THREE.Mesh(new THREE.SphereGeometry(1,36,26),mat);
+ m.scale.set(sx,sy,sz);m.position.set(x,y,z);whale.add(m);return m;}
+const head=blob(skin,1.75,1.02,.98,-2.15,.05,0);            // kepala kotak besar
+const forehead=blob(skin,0.62,.98,.94,-3.45,.08,0);        // dahi tumpul rata
+const body=blob(skin,2.55,.96,.92,0.25,-.02,0);               // badan
+blob(skinLight,2.1,0.82,0.88,0.05,-0.34,0);                  // perut terang
+const tailBase=blob(skin,1.15,0.55,0.52,2.45,0.02,0);        // pangkal ekor menirus
+const peduncle=new THREE.Mesh(new THREE.CylinderGeometry(.20,.34,1.3,18),skin);
+peduncle.rotation.z=Math.PI/2-.12;peduncle.position.set(3.55,.12,0);whale.add(peduncle);
+const fluke=new THREE.Group();fluke.position.set(4.15,.22,0);whale.add(fluke);
+for(const s of[-1,1]){const f=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),skin);
+ f.scale.set(.95,.10,.78);f.position.set(.30,0,s*.68);f.rotation.y=s*-.5;fluke.add(f);}
+for(let k=0;k<4;k++)blob(skin,.22,.16,.14,1.7+k*.55,.62-k*.13,0); // tonjolan punggung
+const fin=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),skin);
+fin.scale.set(.75,.09,.34);fin.position.set(-1.15,-.72,.82);fin.rotation.set(.5,0,-.45);whale.add(fin);
+const jaw=new THREE.Mesh(new THREE.BoxGeometry(1.9,.16,.34),skinLight);
+jaw.position.set(-3.15,-.82,0);jaw.rotation.z=.06;whale.add(jaw);
+for(let k=0;k<7;k++){const tooth=new THREE.Mesh(new THREE.ConeGeometry(.045,.16,8),new THREE.MeshStandardMaterial({color:0xf2ead2}));
+ tooth.position.set(-3.95+k*.26,-.66,0);whale.add(tooth);}
+const eye=new THREE.Mesh(new THREE.SphereGeometry(.085,14,14),new THREE.MeshBasicMaterial({color:0x0a0d10}));
+eye.position.set(-3.35,-.28,.96);whale.add(eye);
+const blow=new THREE.Mesh(new THREE.BoxGeometry(.4,.05,.12),new THREE.MeshStandardMaterial({color:0x2c353e}));
+blow.position.set(-3.95,1.08,.25);whale.add(blow);
+// goresan putih bekas baling-baling (dugaan)
+const scratchMat=new THREE.MeshBasicMaterial({color:0xf4f6f7,transparent:true,opacity:.85});
+const scratches=new THREE.Group();whale.add(scratches);
+for(let k=0;k<6;k++){const sc=new THREE.Mesh(new THREE.BoxGeometry(.85,.035,.02),scratchMat);
+ sc.position.set(-3.5+k*.22,.55-k*.16,.97-k*.03);sc.rotation.z=-.55;scratches.add(sc);}
+// --- manusia pembanding skala ---
+const human=new THREE.Group();scene.add(human);
+const hMat=new THREE.MeshStandardMaterial({color:0x24303c,roughness:.8});
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.34,4,12),new THREE.MeshStandardMaterial({color:0xc23b2e}));
+torso.position.y=.78;human.add(torso);
+const hHead=new THREE.Mesh(new THREE.SphereGeometry(.13,16,16),new THREE.MeshStandardMaterial({color:0xc98d64}));
+hHead.position.y=1.22;human.add(hHead);
+for(const s of[-1,1]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.05,.55,10),hMat);
+ leg.position.set(s*.09,.28,0);human.add(leg);
+ const arm=new THREE.Mesh(new THREE.CylinderGeometry(.04,.035,.48,10),hMat);
+ arm.position.set(s*.22,.82,0);arm.rotation.z=s*.35;human.add(arm);}
+human.position.set(1.62,0,3.35);human.rotation.y=.5;human.scale.setScalar(1.05);
+// --- perahu + baling-baling S3 ---
+const boat=new THREE.Group();scene.add(boat);
+const hull=new THREE.Mesh(new THREE.BoxGeometry(3.4,.7,1.1),new THREE.MeshStandardMaterial({color:0x7a4a28,roughness:.8}));
+hull.position.y=.35;boat.add(hull);
+const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.0,.8,.9),new THREE.MeshStandardMaterial({color:0xe8e2d4}));
+cabin.position.set(.7,1.05,0);boat.add(cabin);
+const prop=new THREE.Group();prop.position.set(-1.95,-.15,0);boat.add(prop);
+for(let k=0;k<3;k++){const bl=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),new THREE.MeshStandardMaterial({color:0xb08a3e,metalness:.7,roughness:.35}));
+ bl.scale.set(.09,.52,.16);bl.position.y=.42;const hold=new THREE.Group();hold.rotation.x=k*2.094;hold.add(bl);prop.add(hold);}
+boat.position.set(-1.7,1.95,-3.7);boat.scale.setScalar(.78);boat.rotation.y=.25;boat.visible=false;
+// --- cincin sonar ---
+const rings=[];
+for(let k=0;k<5;k++){const r=new THREE.Mesh(new THREE.TorusGeometry(1,.035,10,48),
+ new THREE.MeshBasicMaterial({color:0x37e0ff,transparent:true,opacity:0}));
+ r.rotation.y=Math.PI/2;scene.add(r);rings.push(r);}
+const echoDots=[];
+for(let k=0;k<8;k++){const d=new THREE.Mesh(new THREE.SphereGeometry(.07,10,10),new THREE.MeshBasicMaterial({color:0xffd400,transparent:true,opacity:0}));
+ scene.add(d);echoDots.push(d);}
+// cumi mangsa S4
+const squid=new THREE.Group();scene.add(squid);
+const sqBody=new THREE.Mesh(new THREE.ConeGeometry(.28,1.1,14),new THREE.MeshStandardMaterial({color:0xd98a9e,roughness:.6}));
+sqBody.rotation.z=Math.PI/2;squid.add(sqBody);
+for(let k=0;k<5;k++){const t=new THREE.Mesh(new THREE.CylinderGeometry(.03,.015,.7,8),new THREE.MeshStandardMaterial({color:0xc9748c}));
+ t.position.set(.75,-.1+ (k%3)*.1,(k-2)*.09);t.rotation.z=1.25;squid.add(t);}
+squid.position.set(-2.65,3.7,-1.2);squid.scale.setScalar(1.35);squid.visible=false;
+// --- panah tekanan S6 ---
+const arrows=[];
+for(let k=0;k<4;k++){const g=new THREE.Group();const m=new THREE.MeshBasicMaterial({color:0xff3b30});
+ const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.8,10),m);shaft.position.y=.55;g.add(shaft);
+ const hd=new THREE.Mesh(new THREE.ConeGeometry(.22,.45,14),m);hd.rotation.x=Math.PI;hd.position.y=0;g.add(hd);
+ g.position.set(-2.3+k*1.45,2.6,1.5-k*.95);g.visible=false;scene.add(g);arrows.push(g);}
+// --- matahari + panas S7 ---
+const sun=new THREE.Mesh(new THREE.SphereGeometry(.55,24,24),new THREE.MeshBasicMaterial({color:0xffd94d,transparent:true,opacity:0}));
+sun.position.set(3.6,4.7,-6);scene.add(sun);
+const heat=[];
+for(let k=0;k<7;k++){const h=new THREE.Mesh(new THREE.TorusGeometry(.32,.03,8,24,Math.PI),
+ new THREE.MeshBasicMaterial({color:0xff9a3d,transparent:true,opacity:0}));
+ h.position.set(-3+k*1.05,2.3,.6);scene.add(h);heat.push(h);}
+// burung S8
+const birds=[];
+for(let k=0;k<5;k++){const b=new THREE.Group();const bm=new THREE.MeshBasicMaterial({color:0x22303c});
+ for(const s of[-1,1]){const wing=new THREE.Mesh(new THREE.BoxGeometry(.5,.04,.12),bm);
+  wing.position.x=s*.26;wing.rotation.z=s*.45;b.add(wing);}
+ b.position.set(-6+k*2.4,5.2+(k%2)*.7,-4);b.visible=false;scene.add(b);birds.push(b);}
+const rocks=[];
+for(let k=0;k<14;k++){const r=new THREE.Mesh(new THREE.SphereGeometry(.14+(k%3)*.07,10,8),
+ new THREE.MeshStandardMaterial({color:k%2?0x8d8578:0xe6dcc4,roughness:1}));
+ r.scale.y=.45;r.position.set(-5.5+k*.85,.05,3.6-(k%4)*.9);scene.add(r);rocks.push(r);}
+const clouds=[];
+for(let k=0;k<4;k++){const c=new THREE.Group();const cm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.92});
+ for(let j=0;j<3;j++){const b=new THREE.Mesh(new THREE.SphereGeometry(.55-j*.1,16,12),cm);
+  b.scale.y=.45;b.position.x=j*.62-.62;c.add(b);}
+ c.position.set(-6+k*3.6,4.6+(k%2)*.8,-7);scene.add(c);clouds.push(c);}
+// konfigurasi adegan: [camPos, camLook, bg, waterY, whaleY, whaleRotZ]
+const CONF=[
+ [[-.6,2.7,13.0],[-.2,.55,0],0x87b5cc,.45,.80,-.03],
+ [[2.2,2.5,12.5],[-.5,.55,0],0x8fb8c9,.42,.80,-.03],
+ [[-3.4,3.2,12.0],[-1.4,1.1,0],0x93b4c2,.30,.80,-.03],
+ [[-.8,3.4,13.5],[-.4,2.2,0],0x06283f,-3,2.25,0],
+ [[-1.0,3.2,13.5],[-.3,1.8,0],0x14506e,.9,1.65,.08],
+ [[-.7,2.7,13.2],[-.2,.55,0],0x9db8bd,.10,.78,-.03],
+ [[-1.1,3.0,13.0],[-.2,.55,0],0xc7b28a,.03,.78,-.03],
+ [[-.4,3.2,14.5],[-.2,.6,0],0xe0a56e,.38,.80,-.03]];
+function sceneAt(t){let i=0;SCENES.forEach((s,j)=>{if(t>=s)i=j});return i}
+const $=id=>document.getElementById(id);
+const bgA=new THREE.Color(),bgB=new THREE.Color();
+function draw(t){
+ const i=sceneAt(t),t0=SCENES[i],t1=i<7?SCENES[i+1]:DUR,local=t-t0;
+ const prev=CONF[Math.max(0,i-1)],cur=CONF[i],f=smooth(clamp(local/1.3,0,1));
+ const drift=Math.sin(t*.45)*.55;
+ cam.position.set(lerp(prev[0][0],cur[0][0],f)+drift,lerp(prev[0][1],cur[0][1],f)+Math.sin(t*.6)*.08,lerp(prev[0][2],cur[0][2],f));
+ cam.lookAt(lerp(prev[1][0],cur[1][0],f),lerp(prev[1][1],cur[1][1],f),lerp(prev[1][2],cur[1][2],f));
+ bgA.setHex(prev[2]);bgB.setHex(cur[2]);scene.background.copy(bgA).lerp(bgB,f);
+ scene.fog.color.copy(scene.background);
+ // air: surut bertahap di S3 & S6
+ let wy=lerp(prev[3],cur[3],f);
+ if(i===2)wy=lerp(.45,.16,smooth(clamp(local/6,0,1)));
+ if(i===5)wy=lerp(.55,.06,smooth(clamp(local/5,0,1)));
+ if(i===6)wy=.03;
+ water.position.y=wy;water.visible=wy>0.02&&i!==3;
+ waves.forEach((wv,k)=>{wv.visible=water.visible;wv.position.y=wy+.03;
+  wv.position.x=-9+((k*2.2+t*1.1)%19);wv.material.opacity=.35+.25*Math.sin(t*2+k);});
+ sand.visible=i!==3;slope.visible=i===4;
+ if(i===4)sand.visible=false;
+ particles.material.opacity=(i===3||i===4)?.85:0;
+ particles.position.y=Math.sin(t*.4)*.25;particles.position.x=Math.sin(t*.23)*.5;
+ // paus: berenang S4/S5, terdampar lainnya (duduk di pasir, tidak melayang)
+ const swim=(i===3||i===4);
+ let wyPos=lerp(prev[4],cur[4],f);
+ whale.position.y=wyPos+(swim?Math.sin(t*1.1)*.16:Math.sin(t*.9)*.015);
+ whale.position.x=(swim?.15+Math.sin(t*.35)*.25:-.15);whale.position.z=swim?.3:.1;
+ whale.rotation.z=lerp(prev[5],cur[5],f)+(swim?Math.sin(t*1.1)*.045:(i===4?0:0));
+ whale.rotation.y=.58+(swim?Math.sin(t*.5)*.08:Math.sin(t*.6)*.015);
+ const squash=i===5?1-.13*smooth(clamp(local/4,0,1)):(i===6?.88:1);
+ whale.scale.set(.58,.58*squash,.58);
+ fluke.rotation.z=Math.sin(t*(swim?2.6:1.4))*(swim?.38:.17);
+ fin.rotation.x=.5+Math.sin(t*(swim?2.2:.8))*.25;
+ scratchMat.opacity=(i===1||i===2)? .65+.35*Math.sin(t*5):.8;
+ human.visible=(i===0||i===1||i===7);
+ human.position.y=Math.sin(t*1.6)*.02;human.rotation.y=.5+Math.sin(t*.7)*.12;
+ boat.visible=i===2;
+ if(i===2){boat.position.y=1.95+Math.sin(t*1.8)*.07;boat.rotation.z=Math.sin(t*1.4)*.03;prop.rotation.x=t*14;}
+ squid.visible=i===3;
+ if(i===3){squid.position.x=-2.65+Math.sin(t*.8)*.3;squid.position.y=3.7+Math.sin(t*1.7)*.25;}
+ // sonar: rapi S4, kacau S5
+ rings.forEach((r,k)=>{
+  if(i===3||i===4){const ph=((t*.55)+k/5)%1;
+   const cx=whale.position.x-2.35,cy=whale.position.y+.1,cz=whale.position.z+1.45;
+   r.position.set(cx-ph*1.15,cy+(i===4?Math.sin(t*7+k*2.1)*.45*ph:0),cz+ph*1.35+(i===4?Math.cos(t*6+k)*.4*ph:0));
+   r.rotation.y=.58;
+   const sc=.30+ph*1.45;r.scale.set(sc,sc*(i===4?.75:1),sc);
+   r.material.color.setHex(i===4?0xff5a4d:0x37e0ff);
+   r.material.opacity=(1-ph)*.85;r.visible=true;}
+  else r.visible=false;});
+ echoDots.forEach((d,k)=>{
+  if(i===3){const ph=((t*.55)+k/8)%1;
+   d.position.set(lerp(-3.2,whale.position.x-2.4,ph),lerp(3.6,2.35,ph)+Math.sin(k*2.4)*.55*(1-ph),lerp(-1.4,1.6,ph)+Math.cos(k*1.9)*.5*(1-ph));
+   d.material.opacity=.9;d.visible=true;}
+  else d.visible=false;});
+ arrows.forEach((a,k)=>{a.visible=i===5;
+  if(i===5)a.position.y=2.75-Math.abs(Math.sin(t*2.2+k*.6))*.55;});
+ sun.material.opacity=i===6?.95:(i===7?.8:0);
+ if(i===7)sun.position.set(-3.4,3.2,-6);else sun.position.set(3.6,4.7,-6);
+ heat.forEach((h,k)=>{h.material.opacity=i===6?.75:0;
+  if(i===6){h.position.y=2.15+((t*.7+k*.37)%1)*1.3;h.rotation.z=Math.sin(t*3+k)*.4;}});
+ rocks.forEach(r=>r.visible=i!==3&&i!==4);
+ clouds.forEach((c,k)=>{c.visible=i!==3&&i!==4;c.position.x=-7+((t*.22+k*3.6)%15);});
+ birds.forEach((b,k)=>{b.visible=i===7;
+  if(i===7){b.position.x=-8+((t*.9+k*2.6)%17);b.children.forEach((w,j)=>w.rotation.z=(j?1:-1)*(.45+Math.sin(t*6+k)*.35));}});
+ $('hook').style.display=i===0?'block':'none';
+ $('badge').style.display=i===0?'block':'none';
+ $('flabel').style.display=i===0?'block':'none';
+ $('cta').style.display=i===5?'block':'none';
+ const tags={1:['NGULING, PASURUAN — 7 DES','9%','6%'],2:['DUGAAN: LUKA BALING-BALING','9%','6%'],3:['EKOLOKASI: KLIK \→ GEMA','9%','6%'],4:['PANTULAN SONAR KACAU!','9%','6%'],5:['BERAT SENDIRI MENekan','40%','6%'],6:['DEHIDRASI + KEPANASAN','9%','6%'],7:['BERAT TUBUHNYA SENDIRI','9%','6%']};
+ const tags2={1:['GORESAN PUTIH DI KEPALA','30%','38%'],2:['AIR SURUT \→ TERJEBAK','62%','30%'],3:['PETA DARI SUARA','64%','34%'],4:['DASAR LANDAI NAIK PERLAHAN','66%','26%'],5:['PARU-PARU TERTEKAN','58%','44%'],6:['HITUNGAN JAM SAJA','60%','36%']};
+ const tag1=$('tag1'),tag2=$('tag2');
+ if(tags[i]){tag1.textContent=tags[i][0].replace('MENekan','MENEKAN');tag1.style.top=tags[i][1];tag1.style.left=tags[i][2];tag1.style.display='block'}else tag1.style.display='none';
+ if(tags2[i]){tag2.textContent=tags2[i][0];tag2.style.top=tags2[i][1];tag2.style.left=tags2[i][2];tag2.style.display='block'}else tag2.style.display='none';
+ let cue=CUES[0];for(const c of CUES)if(t>=c[0])cue=c;
+ const ws=cue[2].split(' ');
+ let on=0;for(const w of WORDS)if(w.s>=cue[0]&&w.s<=t)on++;
+ on=clamp(on-1,0,ws.length-1);
+ $('sub').innerHTML=ws.map((w,j)=>j===on?`<span class="on">${w}</span>`:w).join(' ');
+ renderer.render(scene,cam);
+}
+const aud=$('aud');let playing=false;
+function loop(){if(playing){draw(aud.currentTime);if(!aud.paused)requestAnimationFrame(loop)}}
+const bar=$('bar');
+SCENES.forEach((s,i)=>{const b=document.createElement('button');b.textContent='S'+(i+1);
+ b.onclick=()=>{aud.currentTime=s+.01;draw(s+.01)};bar.appendChild(b)});
+const play=document.createElement('button');play.textContent='\▶ Putar Semua';
+play.onclick=()=>{aud.currentTime=0;aud.play();playing=true;loop()};bar.appendChild(play);
+const rec=document.createElement('button');rec.textContent='\● REC';rec.className='rec';
+rec.onclick=async()=>{const cs=renderer.domElement.captureStream(30);
+ const ac=new AudioContext(),src=ac.createMediaElementSource(aud),dst=ac.createMediaStreamDestination();
+ src.connect(dst);src.connect(ac.destination);
+ const stream=new MediaStream([...cs.getVideoTracks(),...dst.stream.getAudioTracks()]);
+ const mr=new MediaRecorder(stream,{mimeType:'video/webm'}),ch=[];
+ mr.ondataavailable=e=>ch.push(e.data);
+ mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='paus-rekaman.webm';a.click()};
+ aud.currentTime=0;await aud.play();playing=true;loop();mr.start();rec.textContent='\■ STOP';
+ rec.onclick=()=>{mr.stop();aud.pause()};aud.onended=()=>{if(mr.state!=='inactive')mr.stop()}};
+bar.appendChild(rec);
+draw(parseFloat(new URLSearchParams(location.search).get('t')||0));
+document.title='READY';
+</script></body></html>
