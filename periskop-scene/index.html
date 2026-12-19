@@ -189,11 +189,14 @@ const SUB_YAW=Math.PI+.96;
 sub.position.copy(SUB_BASE);sub.rotation.y=SUB_YAW;scene.add(sub);
 const bowDir=new THREE.Vector3(Math.sin(SUB_YAW),0,Math.cos(SUB_YAW));
 let modelReady=false;
+const hullMats=[];
 new GLTFLoader().load('diesel-attack-submarine-vinish.glb',g=>{
  const m=g.scene;
  m.scale.set(.3,.3,.3);m.position.y=-1.05;
  m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
-   o.material.metalness=.18;o.material.roughness=.58;o.material.color=new THREE.Color(0x8a939a)}});
+   o.material=o.material.clone();
+   o.material.metalness=.18;o.material.roughness=.58;o.material.color=new THREE.Color(0x8a939a);
+   o.material.transparent=true;o.renderOrder=3;hullMats.push(o.material)}});
  sub.add(m);modelReady=true;
  document.getElementById('loading').style.display='none';
  window.__ready=true;draw(curT);
@@ -224,9 +227,88 @@ const prism=mesh(new THREE.OctahedronGeometry(.06),new THREE.MeshBasicMaterial({
 prism.castShadow=false;
 const glintSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,opacity:.9,depthWrite:false,fog:false,color:0xfff2b0}));
 glintSprite.scale.set(.55,.55,1);glintSprite.position.set(0,.04,.2);head.add(glintSprite);
-const eyeGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,opacity:.85,depthWrite:false,fog:false,color:0xffd400}));
-eyeGlow.scale.set(1.15,1.15,1);eyeGlow.position.set(1.3,1.5,3.9);sub.add(eyeGlow);
-mesh(new THREE.CylinderGeometry(.13,.16,.34,12),M(0x22282c,.5),1.14,1.5,3.9,sub).rotation.z=Math.PI/2;
+/* okuler di DALAM sail/lambung, segaris sumbu tabung periskop (x=0,z=3.9):
+   tabung turun masuk sail -> prisma belok -> eyepiece horizontal di ruang kendali.
+   Tidak ada bola mata/glow di luar lambung. */
+const ocular=new THREE.Group();ocular.position.set(0,1.0,3.9);sub.add(ocular);
+mesh(new THREE.CylinderGeometry(.10,.11,1.35,14),M(0x2b3136,.45),0,.67,0,ocular);
+/* gagang periskop yang dipegang kru */
+for(const sx of[-1,1]){
+ const grip=mesh(new THREE.CylinderGeometry(.035,.035,.55,10),M(0x3a4248,.5),sx*.34,-.05,-.18,ocular);
+ grip.rotation.z=Math.PI/2;
+ const post=mesh(new THREE.CylinderGeometry(.03,.03,.4,8),M(0x3a4248,.5),sx*.14,-.05,-.18,ocular);
+ post.rotation.z=Math.PI/2;}
+mesh(new THREE.BoxGeometry(.30,.30,.34),M(0x22282c,.5),0,0,0,ocular);
+const eyepiece=mesh(new THREE.CylinderGeometry(.085,.10,.62,14),M(0x2b3136,.45),0,0,-.42,ocular);
+eyepiece.rotation.x=Math.PI/2;
+const eyecup=mesh(new THREE.TorusGeometry(.10,.035,10,20),M(0x14181b,.7),0,0,-.74,ocular);
+const ocularLens=mesh(new THREE.CircleGeometry(.062,16),
+ new THREE.MeshBasicMaterial({color:0x9fe8ff,fog:false,side:THREE.DoubleSide}),0,0,-.735,ocular);
+ocularLens.castShadow=false;
+
+
+/* ===== BEDAH LAMBUNG (ghost cutaway) + RUANG KENDALI + KRU =====
+   Lambung jadi kaca susu saat adegan okuler; di dalamnya dek, konsol,
+   dan kru — satu kru berdiri menghadap okuler periskop, tangannya di gagang. */
+const interior=new THREE.Group();sub.add(interior);interior.visible=false;
+const deckY=-.42;
+mesh(new THREE.BoxGeometry(1.6,.09,6.4),M(0x3d4a52,.8),0,deckY,3.6,interior);
+for(const bz of[.1,7.1]){
+ const ring=mesh(new THREE.TorusGeometry(1.14,.055,10,36),M(0x5a6a72,.6),0,.12,bz,interior);
+ ring.castShadow=false;}
+for(let i=0;i<5;i++)
+ mesh(new THREE.BoxGeometry(1.9,.07,.12),M(0x54646e,.7),0,1.02,.7+i*1.45,interior);
+/* konsol kendali kiri-kanan dengan layar menyala */
+const consoleScreen=new THREE.MeshBasicMaterial({color:0x7fe3ff,fog:false});
+for(const sx of[-1,1])for(let i=0;i<3;i++){
+ const cz=1.1+i*1.55;
+ mesh(new THREE.BoxGeometry(.4,.55,1.25),M(0x2c383f,.7),sx*.8,deckY+.28,cz,interior);
+ const scr=new THREE.Mesh(new THREE.PlaneGeometry(.9,.3),consoleScreen);
+ scr.position.set(sx*.58,deckY+.66,cz);scr.rotation.y=sx>0?-Math.PI/2:Math.PI/2;
+ scr.rotation.x=-.25;interior.add(scr);
+ for(let b=0;b<4;b++){
+  const btn=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),
+   new THREE.MeshBasicMaterial({color:[0xff5252,0xffd400,0x69f0ae,0x40c4ff][b],fog:false}));
+  btn.position.set(sx*.59,deckY+.42,cz-.42+b*.28);interior.add(btn);}}
+/* pipa + kabel di langit ruang kendali */
+for(const px of[-.45,.45]){
+ const pipe=mesh(new THREE.CylinderGeometry(.07,.07,7.2,10),M(0x7a8891,.5),px,.92,3.6,interior);
+ pipe.rotation.x=Math.PI/2;pipe.castShadow=false;}
+const roomLight=new THREE.PointLight(0xffe2b0,0,7,1.6);
+roomLight.position.set(0,.85,3.6);interior.add(roomLight);
+
+function crewMember(uniform,skin){
+ const g=new THREE.Group();
+ const uni=M(uniform,.85),sk=M(skin,.7),dark=M(0x1d242a,.85);
+ for(const sx of[-1,1]){
+  mesh(new THREE.CylinderGeometry(.075,.09,.52,10),dark,sx*.11,.26,0,g);
+  mesh(new THREE.BoxGeometry(.13,.07,.3),dark,sx*.11,.035,.05,g);}
+ const torso=mesh(new THREE.CylinderGeometry(.17,.21,.55,14),uni,0,.8,0,g);
+ torso.scale.z=.78;
+ mesh(new THREE.SphereGeometry(.155,18,14),sk,0,1.24,0,g);
+ const cap=mesh(new THREE.CylinderGeometry(.165,.17,.09,16),uni,0,1.36,0,g);
+ mesh(new THREE.BoxGeometry(.2,.03,.16),uni,0,1.325,.17,g);
+ return g;
+}
+const crew=[];
+/* kru utama: berdiri di belakang okuler, wajah ke eyepiece, tangan ke gagang */
+const captain=crewMember(0x2f6db3,0xe0aa7e);
+captain.scale.setScalar(1.18);captain.position.set(0,deckY+.05,2.66);interior.add(captain);crew.push(captain);
+for(const sx of[-1,1]){
+ const arm=mesh(new THREE.CylinderGeometry(.055,.06,.62,10),M(0x2f6db3,.85),sx*.27,.92,.28,captain);
+ arm.rotation.x=-1.15;arm.rotation.z=sx*.35;
+ mesh(new THREE.SphereGeometry(.065,10,8),M(0xc98d64,.7),sx*.36,.98,.56,captain);}
+/* kru konsol kiri + kanan, menghadap layar masing-masing */
+const opL=crewMember(0x2e5a4a,0xa8764f);opL.scale.setScalar(1.12);opL.position.set(-.3,deckY+.05,2.5);opL.rotation.y=-Math.PI/2.4;interior.add(opL);crew.push(opL);
+const opR=crewMember(0x5a3a2e,0xe0aa7e);opR.scale.setScalar(1.12);opR.position.set(.32,deckY+.05,4.5);opR.rotation.y=Math.PI/2.4;interior.add(opR);crew.push(opR);
+for(const op of[opL,opR])for(const sx of[-1,1]){
+ const arm=mesh(new THREE.CylinderGeometry(.05,.055,.5,10),op.children[2].material,sx*.24,.85,.2,op);
+ arm.rotation.x=-1.0;arm.rotation.z=sx*.3;}
+/* kru berdiri belakang, menunjuk layar */
+const officer=crewMember(0x3a3f6e,0xc98d64);
+officer.scale.setScalar(1.12);officer.position.set(.35,deckY+.05,5.9);officer.rotation.y=Math.PI+.5;interior.add(officer);crew.push(officer);
+const oArm=mesh(new THREE.CylinderGeometry(.055,.06,.58,10),M(0x3a3f6e,.85),-.3,1.0,.15,officer);
+oArm.rotation.z=1.9;oArm.rotation.x=-.4;
 
 /* busur belokan 90° di kepala (S2) */
 const arcPts=[];
@@ -301,8 +383,8 @@ for(let i=0;i<16;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),
 const _headW=new THREE.Vector3(),_eyeW=new THREE.Vector3(),_bendW=new THREE.Vector3(),_scrW=new THREE.Vector3();
 function lightPath(t){
  head.getWorldPosition(_headW);_headW.y+=.05;
- _bendW.set(_headW.x,-2.45,_headW.z);
- eyeGlow.getWorldPosition(_eyeW);
+ ocular.getWorldPosition(_eyeW);
+ _bendW.set(_headW.x,_eyeW.y,_headW.z);
  screenG.getWorldPosition(_scrW);
  const end=_eyeW.clone().lerp(_scrW,sstep(29.18,31.2,t));
  return [shipEye,_headW.clone(),_bendW.clone(),end];
@@ -338,9 +420,9 @@ const KEYS=[
  [9.32, 'sub',[5.2,3.45,37],  'head',[0.7,-1.2,0]],
  [12.6, 'head',[3.3,1.5,12.5],'head',[1.0,-0.3,0]],
  [16.76,'head',[3.9,0.5,14.5],'head',[0.3,-1.3,0]],
- [19.8, 'head',[4.8,-1.1,16],'sub',[-2.6,2.3,0.4]],
- [22.88,'sub',[5.4,2.6,18],  'sub',[-2.8,2.4,0.4]],
- [26.2, 'sub',[4.8,2.9,16],  'sub',[-2.6,2.5,0.4]],
+ [19.8, 'head',[4.6,-1.4,16.5],'sub',[-2.0,1.0,0.4]],
+ [22.88,'sub',[5.0,2.0,17.5],'sub',[-2.2,1.1,0.4]],
+ [26.2, 'sub',[4.6,2.2,16],  'sub',[-2.2,1.2,0.4]],
  [29.18,'head',[4.3,1.9,15.5],'head',[0.3,-0.7,0]],
  [32.6, 'sub',[5.2,2.5,17],  'sub',[-3.0,2.2,0.4]],
  [35.44,'head',[5.6,3.6,19.5],'head',[0,-0.5,0]],
@@ -362,7 +444,7 @@ function camAt(t){
 
 const $=id=>document.getElementById(id);
 const HEADLINES={1:'Cahaya dibelokkan <span class="y">90°</span> di kepala periskop',
- 2:'Turun ke <span class="y">mata awak</span>, diperbesar lensa',
+ 2:'Turun ke <span class="y">okuler di dalam lambung</span>, diperbesar lensa',
  3:'Sensor modern mengirim gambar ke <span class="y">layar</span>',
  4:'Jejak buih <span class="y">membocorkan</span> posisinya'};
 function sceneAt(t){let i=0;SCENES.forEach((s,j)=>{if(t>=s)i=j});return i}
@@ -393,11 +475,17 @@ function draw(t){curT=t;
  sub.rotation.x=Math.sin(t*.5+1)*.01;
  head.rotation.y=-2.36+Math.sin(t*.55)*.45;
  prism.rotation.y=t*1.4;
+ /* bedah lambung: ghost saat cahaya turun ke okuler + lensa (S3), utuh lagi sesudahnya */
+ const ghost=sstep(16.4,17.8,t)*(1-sstep(28.4,29.6,t));
+ hullMats.forEach(m=>{m.opacity=1-.58*ghost;m.depthWrite=ghost<.5});
+ interior.visible=ghost>.02;
+ roomLight.intensity=14*ghost;
+ crew.forEach((c,j)=>{c.position.y=deckY+.05+Math.sin(t*1.7+j*2.1)*.012;
+  c.rotation.z=Math.sin(t*.9+j*1.7)*.015});
+ captain.rotation.x=.06+.03*Math.sin(t*1.3);
  const prismBoost=i===1?1.9:1;
  prism.scale.setScalar(prismBoost*(1+.15*Math.sin(t*4)));
  glintSprite.material.opacity=.65+.3*Math.sin(t*3.1);
- eyeGlow.material.opacity=i===3?.25:.6+.35*Math.sin(t*4.2);
- const es=1.05+.22*Math.sin(t*4.2);eyeGlow.scale.set(es,es,1);
  coreMat.opacity=.72+.24*Math.sin(t*4.2);
  /* cincin lensa menyala saat kalimat lensa (22.88–28.8) */
  const lensOn=sstep(22.88,23.6,t)*(1-sstep(28.6,29.18,t));
@@ -486,7 +574,7 @@ function draw(t){curT=t;
  const cutFade=sstep(15,25,cam.position.z);
  waterline.material.opacity=.92*cutFade;
  waterline2.material.opacity=.32*cutFade;
- underTint.material.opacity=.34*cutFade;
+ underTint.material.opacity=.34*cutFade*(1-.6*(typeof ghost!=='undefined'?ghost:0));
  const aboveFade=sstep(-.6,1.2,cam.position.y);
  ripple2.material.opacity=.65*aboveFade;
  splash.material.opacity*=.1+.9*aboveFade;
@@ -503,11 +591,11 @@ function draw(t){curT=t;
    :i===0?'Hanya <span class="y">kepala periskop</span> yang menembus air':HEADLINES[i];}
  $('cta').style.display=(t>=32.7&&t<35.44)?'block':'none';
  $('inset').style.display=(t>=23.54&&t<28.84)?'block':'none';
- eyeGlow.getWorldPosition(_eyeW);
+ ocular.getWorldPosition(_eyeW);
  if(i===0)placeTag('PERISKOP',_headW,-150,-95);
  else if(i===1)placeTag('PRISMA 90°',_headW,-165,-80);
  else if(i===2&&t<19.62)placeTag('TABUNG PERISKOP',new THREE.Vector3(_headW.x,_headW.y-1.7,_headW.z),-175,-40);
- else if(i===2&&t<22.88)placeTag('MATA AWAK',_eyeW,150,-85);
+ else if(i===2&&t<22.88)placeTag('OKULER DI DALAM',_eyeW,150,-85);
  else if(i===2)placeTag('LENSA PERBESAR',new THREE.Vector3(_headW.x,_headW.y-1.4,_headW.z),-180,-30);
  else if(i===3&&t<32.48)placeTag('SENSOR',_headW,-140,-85);
  else if(i===3)placeTag('LAYAR KENDALI',screenG.position,150,-95);
