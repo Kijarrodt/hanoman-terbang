@@ -41,62 +41,89 @@ const cam=new THREE.PerspectiveCamera(42,W/H,.1,100);
 scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2f36,1.15));
 const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(4,7,3);scene.add(key);
 const rim=new THREE.DirectionalLight(0xffd9a0,1.1);rim.position.set(-5,3,-4);scene.add(rim);
+const move=new THREE.Group();scene.add(move);
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:0x232a32,roughness:.95}));
 floor.rotation.x=-Math.PI/2;scene.add(floor);
 const grid=new THREE.GridHelper(24,24,0x3a4552,0x2c353f);grid.position.y=.01;scene.add(grid);
 // segitiga kestabilan di lantai
 const triMat=new THREE.LineBasicMaterial({color:0xffd400,transparent:true,opacity:0});
 const triPts=[new THREE.Vector3(-.55,.03,.95),new THREE.Vector3(-.55,.03,-.35),new THREE.Vector3(1.05,.03,.3),new THREE.Vector3(-.55,.03,.95)];
-scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(triPts),triMat));
+move.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(triPts),triMat));
 const cg=new THREE.Mesh(new THREE.SphereGeometry(.09,16,16),new THREE.MeshBasicMaterial({color:0xff4444,transparent:true,opacity:0}));
-cg.position.set(.15,.06,.3);scene.add(cg);
+cg.position.set(.15,.06,.3);move.add(cg);
 // sorotan counterweight belakang
 const glow=new THREE.Mesh(new THREE.BoxGeometry(.6,.65,.8),new THREE.MeshBasicMaterial({color:0xffd400,transparent:true,opacity:0}));
-glow.position.set(.95,.48,-.05);glow.rotation.y=-.62;scene.add(glow);
+glow.position.set(.95,.48,-.05);glow.rotation.y=-.62;move.add(glow);
 // beban
 const crate=new THREE.Group();
 const box=new THREE.Mesh(new THREE.BoxGeometry(1.15,.95,1.15),new THREE.MeshStandardMaterial({color:0x5b6672,roughness:.55,metalness:.65}));
 box.position.y=.55;crate.add(box);
 for(const dx of[-.5,.5])for(const dz of[-.5,.5]){const p=new THREE.Mesh(new THREE.BoxGeometry(.09,1.05,.09),new THREE.MeshStandardMaterial({color:0x39424c,roughness:.5,metalness:.7}));p.position.set(dx,.55,dz);crate.add(p);}
 const pallet=new THREE.Mesh(new THREE.BoxGeometry(1.25,.09,1.25),new THREE.MeshStandardMaterial({color:0x8a6b42,roughness:.9}));pallet.position.y=.045;crate.add(pallet);
-for(const dz of[-.34,.34]){const blade=new THREE.Mesh(new THREE.BoxGeometry(1.7,.045,.15),new THREE.MeshStandardMaterial({color:0x9aa4ae,roughness:.35,metalness:.85}));blade.position.set(.18,-.024,dz);crate.add(blade);}
+
 const contact=new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.3),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.45,depthWrite:false}));
 contact.rotation.x=-Math.PI/2;contact.position.y=-.055;crate.add(contact);
-crate.rotation.y=-.62;crate.scale.setScalar(.8);scene.add(crate);
+crate.rotation.y=-.62;crate.scale.setScalar(.8);move.add(crate);
 // panah gaya + garis bantu visual penjelasan
 function makeArrow(color){const g=new THREE.Group();const m=new THREE.MeshBasicMaterial({color});
  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.55,10),m);shaft.position.y=.42;g.add(shaft);
  const head=new THREE.Mesh(new THREE.ConeGeometry(.11,.28,14),m);head.rotation.x=Math.PI;head.position.y=.02;g.add(head);
- g.visible=false;scene.add(g);return g;}
+ g.visible=false;move.add(g);return g;}
 const arrowLoad=makeArrow(0xff4444), arrowCounter=makeArrow(0x37d67a), arrowMoment=makeArrow(0xffd400);
 function thickLine(a,b,color,r=.025){const d=new THREE.Vector3().subVectors(b,a),len=d.length();
  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),new THREE.MeshBasicMaterial({color,transparent:true,opacity:0}));
- m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());scene.add(m);return m;}
+ m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());move.add(m);return m;}
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 // garis vertikal titik tumpu roda depan (S2/S3)
 const pivotLine=thickLine(V(-.55,0,.3),V(-.55,1.9,.3),0xffd400,.02);
 const pivotDot=new THREE.Mesh(new THREE.SphereGeometry(.1,16,16),new THREE.MeshBasicMaterial({color:0xffd400,transparent:true,opacity:0}));
-pivotDot.position.set(-.55,.32,.3);scene.add(pivotDot);
+pivotDot.position.set(-.55,.32,.3);move.add(pivotDot);
 // segitiga kestabilan terisi (S4)
 const triFill=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color:0xffd400,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
 triFill.geometry.setAttribute('position',new THREE.Float32BufferAttribute([-.55,.025,.95,-.55,.025,-.35,1.05,.025,.3],3));
-triFill.geometry.computeVertexNormals();scene.add(triFill);
+triFill.geometry.computeVertexNormals();move.add(triFill);
 const triEdges=[thickLine(V(-.55,.03,.95),V(-.55,.03,-.35),0xffd400,.035),thickLine(V(-.55,.03,-.35),V(1.05,.03,.3),0xffd400,.035),thickLine(V(1.05,.03,.3),V(-.55,.03,.95),0xffd400,.035)];
 // garis dimensi pusat beban (S5)
 const dimLine=thickLine(V(-.45,1.25,.45),V(-1.02,1.25,.62),0x37d67a,.03);
 const dimTick1=thickLine(V(-.45,1.1,.45),V(-.45,1.4,.45),0x37d67a,.03);
 const dimTick2=thickLine(V(-1.02,1.1,.62),V(-1.02,1.4,.62),0x37d67a,.03);
+
+
+// carriage garpu di sisi mast: pelat sandaran + bilah garpu, naik bersama palet+beban
+const carriage=new THREE.Group();move.add(carriage);
+const steel=new THREE.MeshStandardMaterial({color:0x39424c,roughness:.45,metalness:.75});
+const bladeMat=new THREE.MeshStandardMaterial({color:0x9aa4ae,roughness:.35,metalness:.85});
+for(const dx of[-.42,-.14,.14,.42]){const bar=new THREE.Mesh(new THREE.BoxGeometry(.06,1.05,.06),steel);bar.position.set(dx,.52,0);carriage.add(bar);}
+for(const dy of[.06,.55,1.0]){const bar=new THREE.Mesh(new THREE.BoxGeometry(.95,.08,.06),steel);bar.position.set(0,dy,0);carriage.add(bar);}
+for(const dx of[-.27,.27]){const blade=new THREE.Mesh(new THREE.BoxGeometry(.14,.04,1.35),bladeMat);blade.position.set(dx,-.02,.62);carriage.add(blade);
+ const heel=new THREE.Mesh(new THREE.BoxGeometry(.14,.3,.05),steel);heel.position.set(dx,.13,.02);carriage.add(heel);}
 const CRATE0=new THREE.Vector3(-1.02,.30,.62), CRATE1=new THREE.Vector3(-1.45,.30,.88);
 const beacon=new THREE.Mesh(new THREE.SphereGeometry(.07,14,14),new THREE.MeshBasicMaterial({color:0xff9500,transparent:true,opacity:.9}));
-beacon.position.set(.55,1.98,-.15);scene.add(beacon);
+beacon.position.set(.55,1.98,-.15);move.add(beacon);
 let rig=null;
 new GLTFLoader().load('forklift.glb',g=>{
+ g.scene.traverse(o=>{if(o.isMesh){const geo=o.geometry,pos=geo.attributes.position,idx=geo.index.array,keep=[];
+ for(let k=0;k<idx.length;k+=3){let cy=0,cz=0;for(let q=0;q<3;q++){cy+=pos.getY(idx[k+q]);cz+=pos.getZ(idx[k+q]);}
+  if(!(cz/3>0.34&&cy/3<-0.58))keep.push(idx[k],idx[k+1],idx[k+2]);}
+ geo.setIndex(keep);}});
  const m=g.scene,bb=new THREE.Box3().setFromObject(m),size=bb.getSize(new THREE.Vector3()),c=bb.getCenter(new THREE.Vector3());
  const s=3.4/Math.max(size.x,size.y,size.z);m.scale.setScalar(s);m.position.set(-c.x*s,-bb.min.y*s,-c.z*s);
- rig=new THREE.Group();rig.add(m);rig.rotation.y=-.62;scene.add(rig);document.title='READY';draw(parseFloat(new URLSearchParams(location.search).get('t')||0));
+ rig=new THREE.Group();rig.add(m);rig.rotation.y=-.62;move.add(rig);document.title='READY';draw(parseFloat(new URLSearchParams(location.search).get('t')||0));
 },undefined,e=>{document.title='ERR '+e.message});
 const CAMS=[[[5.9,2.9,7.0],[-.45,.72,0]],[[7.6,1.7,2.6],[-.3,.7,.2]],[[5.2,2.6,6.2],[.1,.7,0]],[[4.6,5.6,5.6],[.1,0,.2]],[[5.8,2.5,6.8],[-.6,.8,.4]],[[8.6,2.0,3.8],[-.3,.7,.2]],[[6.4,2.9,7.4],[.1,.7,0]],[[6.8,3.4,8.2],[-.2,.7,0]]];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,f)=>a+(b-a)*f, smooth=f=>f*f*(3-2*f);
+
+// gerak berkendara: [waktu, x, z, yaw] — forklift maju/mundur/berputar mengikuti narasi
+const DRIVE=[[0,.85,-.55,.35],[4.65,0,0,0],[8.22,-.35,.25,-.12],[12.5,.15,-.2,.14],[17.1,.3,.15,.3],[21,-.1,.35,-.05],[25.3,-.45,.1,-.2],[31.1,-.15,-.15,.08],[35.5,-.15,-.15,.08],[38.6,-.05,0,.02],[42.5,.45,-.35,.25],[45.7,.2,-.1,.12],[48.1,-.7,.55,-.3]];
+function driveAt(t){let a=DRIVE[0],b=DRIVE[DRIVE.length-1];
+ for(let k=0;k<DRIVE.length-1;k++)if(t>=DRIVE[k][0]&&t<=DRIVE[k+1][0]){a=DRIVE[k];b=DRIVE[k+1];break}
+ const f=smooth(clamp((t-a[0])/Math.max(.01,b[0]-a[0]),0,1));
+ return [lerp(a[1],b[1],f),lerp(a[2],b[2],f),lerp(a[3],b[3],f)];}
+// lift carriage: beban+garpu+palet naik bersama dudukan di mast
+const LIFT=[[0,.10],[3.2,.62],[25.3,.62],[31.1,.58],[35.5,.50],[38.6,.52],[43,.26],[45.7,.16],[48.1,.34]];
+function liftAt(t){let a=LIFT[0],b=LIFT[LIFT.length-1];
+ for(let k=0;k<LIFT.length-1;k++)if(t>=LIFT[k][0]&&t<=LIFT[k+1][0]){a=LIFT[k];b=LIFT[k+1];break}
+ const f=smooth(clamp((t-a[0])/Math.max(.01,b[0]-a[0]),0,1));return lerp(a[1],b[1],f);}
 function sceneAt(t){let i=0;SCENES.forEach((s,j)=>{if(t>=s)i=j});return i}
 const $=id=>document.getElementById(id);
 function draw(t){
@@ -105,13 +132,17 @@ function draw(t){
  const prev=CAMS[Math.max(0,i-1)], cur=CAMS[i], f=smooth(clamp((t-t0)/1.4,0,1));
  const drift=Math.sin(t*.5)*.22; beacon.material.opacity=.35+.65*Math.abs(Math.sin(t*3.2)); beacon.scale.setScalar(1+.35*Math.sin(t*3.2));
  cam.position.set(lerp(prev[0][0],cur[0][0],f)+drift,lerp(prev[0][1],cur[0][1],f),lerp(prev[0][2],cur[0][2],f));
- cam.lookAt(lerp(prev[1][0],cur[1][0],f),lerp(prev[1][1],cur[1][1],f),lerp(prev[1][2],cur[1][2],f));
+ const [fx,fz]=driveAt(t);cam.lookAt(lerp(prev[1][0],cur[1][0],f)+fx*.75,lerp(prev[1][1],cur[1][1],f),lerp(prev[1][2],cur[1][2],f)+fz*.75);
  // beban: naik halus S1, geser ke ujung S6, turun S7
- let lift=.075+.02*smooth(clamp(t/3.5,0,1)); // peti MENEMPEL garpu (dasar palet = atas bilah garpu)
- if(i===5)lift=.095-.05*smooth(clamp((t-33)/3,0,1)); // ujung depan menunduk saat roda belakang terangkat
- if(i>=6)lift=.075+.02*(1-smooth(clamp((t-38.6)/3,0,1)));
+ const [dx,dz,dyaw]=driveAt(t);
+ move.position.set(dx,0,dz);move.rotation.y=dyaw;
+ const spd=Math.hypot(dx-(draw._px??dx),dz-(draw._pz??dz));draw._px=dx;draw._pz=dz;
+ let lift=liftAt(t); // carriage+garpu+palet+beban naik BERSAMA, beban menempel di garpu
  const shift=i<5?0:smooth(clamp((t-31.1)/3.5,0,1))*(i>=6?1-smooth(clamp((t-38.6)/3,0,1)):1);
  crate.position.lerpVectors(CRATE0,CRATE1,shift);crate.position.y=lift;
+ const toMast=new THREE.Vector3(-.5-crate.position.x,0,.28-crate.position.z).normalize();
+ carriage.position.set(crate.position.x+toMast.x*.52,lift,crate.position.z+toMast.z*.52);
+ carriage.rotation.y=Math.atan2(-toMast.x,-toMast.z);
  // roda belakang terangkat S6: pitch rig
  if(rig){const up=i===5?smooth(clamp((t-33)/3,0,1))*.085:(i>5?.085*(1-smooth(clamp((t-38.6)/2.5,0,1))):0);
   rig.rotation.z=up; rig.position.y=up*.75+Math.sin(t*1.7)*.004;}
@@ -121,7 +152,7 @@ function draw(t){
  if(i===3){const f=smooth(clamp((t-17.1)/6,0,1));cg.position.set(lerp(-.3,.18,f),.1,.68);} // titik berat ditarik masuk segitiga
  pivotLine.material.opacity=(i===1||i===2)?.9:0; pivotDot.material.opacity=(i===1||i===2)?1:0;
  arrowLoad.visible=(i===1||i===2||i===5);
- arrowLoad.position.set(crate.position.x,1.35,crate.position.z);
+ arrowLoad.position.set(crate.position.x,crate.position.y+1.25,crate.position.z);
  arrowLoad.scale.setScalar(i===5?1+.7*smooth(clamp((t-31.1)/3.5,0,1)):1); // momen membesar S6
  arrowCounter.visible=(i===2||i===6); arrowCounter.position.set(1.02,1.3,-.05);
  arrowCounter.scale.setScalar(1.25+.15*Math.sin(t*4));
