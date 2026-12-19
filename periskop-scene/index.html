@@ -1,0 +1,543 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Periskop Kapal Selam — melihat tanpa muncul</title>
+<style>
+html,body{margin:0;background:#0d1a24;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
+#stage{position:relative;width:100vw;height:100dvh;max-width:56.25dvh;margin:auto;background:#b9cdd6}
+canvas{position:absolute;inset:0}
+#ov{position:absolute;inset:0;pointer-events:none;color:#fff}
+#hook{position:absolute;top:4.2%;left:6%;right:6%;font-size:clamp(25px,6.6vw,46px);font-weight:900;line-height:1.16;text-shadow:0 2px 0 rgba(0,0,0,.78),0 0 16px rgba(10,35,55,.6)}
+#hook .y{color:#ffd400}
+#head2{position:absolute;top:4.2%;left:6%;right:6%;font-size:clamp(22px,5.8vw,40px);font-weight:900;line-height:1.16;text-shadow:0 2px 0 rgba(0,0,0,.78),0 0 16px rgba(10,35,55,.6);display:none}
+#head2 .y{color:#ffd400}
+.tag{position:absolute;background:#ffd400;color:#141414;font-weight:900;letter-spacing:.04em;font-size:clamp(14px,3.9vw,27px);padding:.22em .5em;border-radius:.28em;transform:translate(-50%,-50%) rotate(-3deg);box-shadow:0 3px 10px rgba(0,0,0,.4);white-space:nowrap;display:none}
+#leader{position:absolute;inset:0;width:100%;height:100%}
+#sub{position:absolute;bottom:11.5%;left:6%;right:6%;text-align:center;font-size:clamp(16px,4.6vw,32px);font-weight:800;line-height:1.28;text-shadow:0 2px 0 rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.7)}
+#sub .on{color:#ffd400}
+#cta{position:absolute;top:16%;right:5%;background:rgba(0,0,0,.58);border-radius:.6em;padding:.4em .6em;font-weight:900;font-size:clamp(14px,4vw,28px);display:none}
+#inset{position:absolute;top:15%;right:5%;width:34%;aspect-ratio:1;border-radius:50%;border:5px solid #ffd400;display:none;overflow:hidden;background:linear-gradient(#9fc6da 0 46%,#2e7ea6 46% 100%);box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#inset .ship{position:absolute;left:8%;bottom:44%;width:84%;height:34%;background:#22303c;clip-path:polygon(0 62%,10% 100%,88% 100%,100% 62%,92% 62%,92% 30%,78% 30%,78% 62%,60% 62%,60% 8%,48% 8%,48% 62%,30% 62%,30% 34%,14% 34%,14% 62%)}
+#inset .mag{position:absolute;left:0;right:0;bottom:13%;text-align:center;font-weight:900;color:#ffd400;font-size:clamp(13px,3.6vw,25px);text-shadow:0 2px 0 #000}
+#loading{position:absolute;top:48%;left:0;right:0;text-align:center;font-weight:800;text-shadow:0 2px 0 #000}
+#bar{position:absolute;bottom:0;left:0;right:0;display:flex;gap:5px;padding:7px;background:rgba(8,16,24,.74);z-index:5;justify-content:center;flex-wrap:wrap}
+#bar button{background:#26303c;color:#fff;border:1px solid #46566a;border-radius:6px;padding:8px 11px;font-weight:700;font-size:14px}
+#bar button.rec{background:#7a1620}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.min.js","three/addons/":"./addons/"}}</script>
+</head><body>
+<div id="stage"><div id="ov">
+<div id="hook">Kapal selam ini <span class="y">melihat</span> ke permukaan tanpa pernah muncul.</div>
+<div id="head2"></div>
+<svg id="leader" viewBox="0 0 720 1280" preserveAspectRatio="none">
+  <line id="leadline" x1="0" y1="0" x2="0" y2="0" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <circle id="leaddot" cx="0" cy="0" r="8" fill="#ffd400" stroke="#fff" stroke-width="3"/>
+</svg>
+<div class="tag" id="tag"></div>
+<div id="inset"><div class="ship"></div><div class="mag">× PERBESAR</div></div>
+<div id="cta">👍 Like · ↗ Share · + Follow</div>
+<div id="loading">Memuat model kapal selam…</div>
+<div id="sub"></div>
+</div><div id="bar"></div></div>
+<audio id="aud" src="narasi.mp3" preload="auto"></audio>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+/* PERISKOP KAPAL SELAM — video penuh 5 adegan, satu diorama, satu jalur kamera kontinu.
+   Model: "Diesel Attack Submarine" vinish.dev, CC BY 4.0 (diesel-attack-submarine-vinish.glb).
+   Koreksi Kartika dipertahankan dari bukti-v5: periskop pendek ramping (kepala dekat
+   permukaan), garis air tegas (kepala jelas di atas, sail/lambung jelas di bawah),
+   haluan mulus + satu baling-baling buritan, realistis.
+   Narasi Kore satu take, naskah bersih; subtitle verbatim, satu kata kuning. */
+const W=720,H=1280,DUR=52.3;
+const SCENES=[0,9.32,16.76,29.18,35.44];
+const CUES=[[0.0,2.79,"Kapal selam ini melihat ke permukaan tanpa pernah muncul.",[0.0,0.24,0.56,0.82,1.12,1.43,1.74,2.08,2.34]],[2.7,9.35,"Yang menembus air hanya kepala periskopnya, sekecil tiang, sementara lambungnya tetap bersembunyi di bawah.",[2.7,3.32,3.68,4.04,4.32,4.7,5.42,6.1,6.94,7.24,7.88,8.14,8.8,8.9]],[9.32,16.91,"Di dalam kepala itu, prisma membelokkan cahaya dari kapal di permukaan sembilan puluh derajat, lurus turun ke tabungnya.",[9.32,9.98,10.16,10.5,11.18,11.7,12.22,12.6,12.8,13.22,13.62,14.03,14.43,14.84,15.56,15.92,16.16,16.46]],[16.76,22.31,"Cahaya itu dipantulkan turun melewati sail, lalu dibelokkan ke mata awak di ruang kendali.",[16.76,17.6,17.76,18.2,18.94,19.26,19.62,20.22,20.78,20.9,21.16,21.5,21.64,21.86]],[22.88,29.11,"Lensa-lensanya memperbesar gambar, jadi kapal yang jauh bisa dikenali tanpa kapal selam naik ke permukaan.",[22.88,23.54,24.04,24.54,25.06,25.48,25.68,26.2,26.38,26.82,27.26,27.56,27.88,28.14,28.66]],[29.18,35.45,"Periskop modern bahkan tidak lagi memakai mata: sensor di kepalanya mengirim gambar ke layar di dalam lambung.",[29.18,29.7,30.22,30.6,30.82,31.06,31.46,31.74,32.48,32.68,32.96,33.58,34.06,34.2,34.62,34.74,35.0]],[35.44,41.47,"Tapi tiang sekecil itu tetap meninggalkan jejak buih, dan di situlah kapal selam paling mudah ketahuan.",[35.44,36.18,36.44,36.76,37.18,37.54,37.96,38.26,38.66,39.04,39.18,39.74,40.04,40.44,40.7,41.02]],[41.54,45.74,"Satu tiang kecil, satu-satunya mata kapal selam di permukaan.",[41.54,42.42,42.68,43.36,44.02,44.3,44.62,44.94,45.29]],[45.64,51.59,"Video selanjutnya, mau bedah sonar yang mendengar tanpa melihat, atau torpedo yang mengejar sendiri?",[45.64,46.38,47.2,47.4,47.68,47.96,48.12,48.6,48.92,49.34,49.98,50.56,50.74,51.14]]];
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H,false);
+renderer.domElement.id='gl';
+renderer.domElement.style.width='100%';renderer.domElement.style.height='100%';
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+document.getElementById('stage').prepend(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0x9fc0cf,55,150);
+const cam=new THREE.PerspectiveCamera(42,W/H,.1,300);
+scene.add(new THREE.HemisphereLight(0xdcecf5,0x24506a,1.5));
+const sun=new THREE.DirectionalLight(0xfff0d8,2.6);
+sun.position.set(18,22,14);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-20;sun.shadow.camera.right=20;
+sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;
+sun.shadow.camera.far=80;sun.shadow.bias=-0.0006;
+scene.add(sun);
+const fill=new THREE.DirectionalLight(0x9fd4e8,1.0);fill.position.set(-14,4,18);scene.add(fill);
+const under=new THREE.PointLight(0x8fd8f0,80,65,1.5);under.position.set(-6,-3,15);scene.add(under);
+const rim=new THREE.DirectionalLight(0x9fe0f2,1.7);rim.position.set(-16,3,-12);scene.add(rim);
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,f)=>a+(b-a)*f;
+const sstep=(a,b,x)=>{const f=clamp((x-a)/(b-a),0,1);return f*f*(3-2*f)};
+const M=(c,r=.85,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,...extra});
+function mesh(geo,mat,x=0,y=0,z=0,parent=scene){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function softTexture(draw,w=256,h=128){const c=document.createElement('canvas');c.width=w;c.height=h;
+ draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
+
+/* latar diorama: langit -> horizon -> laut dalam (satu bidang) */
+const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(240,90),new THREE.ShaderMaterial({
+ depthWrite:false,fog:false,
+ vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`varying vec2 vUv;void main(){
+  float y=vUv.y;
+  vec3 deep=vec3(.004,.05,.10),mid=vec3(.008,.16,.27),surf=vec3(.02,.34,.47);
+  vec3 horizon=vec3(.90,.89,.81),sky=vec3(.52,.70,.84),top=vec3(.34,.55,.75);
+  vec3 c=mix(deep,mid,smoothstep(.10,.34,y));
+  c=mix(c,surf,smoothstep(.34,.454,y));
+  c=mix(c,horizon,smoothstep(.455,.459,y));
+  c=mix(c,sky,smoothstep(.459,.50,y));
+  c=mix(c,top,smoothstep(.58,.78,y));
+  gl_FragColor=vec4(c,1.);}`}));
+backdrop.position.set(0,4,-46);scene.add(backdrop);
+
+const cloudTex=softTexture((g,w,h)=>{g.clearRect(0,0,w,h);
+ for(let i=0;i<26;i++){const x=30+((i*67)%196),y=44+((i*29)%42),r=16+((i*13)%30);
+  const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,.22)');gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill()}});
+const clouds=[];
+for(let i=0;i<5;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,transparent:true,opacity:.95,depthWrite:false,fog:false}));
+ s.scale.set(34+i*5,9+i,1);s.position.set(-42+i*21,13.5+(i%3)*3.4,-44);scene.add(s);clouds.push(s)}
+const glowTex=softTexture((g,w,h)=>{const gr=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+ gr.addColorStop(0,'rgba(255,246,210,.95)');gr.addColorStop(.25,'rgba(255,234,175,.45)');gr.addColorStop(1,'rgba(255,234,175,0)');
+ g.fillStyle=gr;g.fillRect(0,0,w,h)},256,256);
+const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,fog:false}));
+glow.scale.set(38,38,1);glow.position.set(34,15,-45);scene.add(glow);
+
+const rayMat=new THREE.MeshBasicMaterial({color:0xbfe8f2,transparent:true,opacity:.04,depthWrite:false,side:THREE.DoubleSide,fog:false});
+const rays=[];
+for(let i=0;i<6;i++){const p=new THREE.Mesh(new THREE.PlaneGeometry(2.2+i*.7,17),rayMat.clone());
+ p.position.set(-13+i*5.2,-6.5,-13-(i%3)*3);p.rotation.z=.32;scene.add(p);rays.push(p)}
+
+/* permukaan laut + garis air tegas */
+const surfGeo=new THREE.PlaneGeometry(170,95,72,40);
+surfGeo.rotateX(-Math.PI/2);
+const surfBase=surfGeo.attributes.position.array.slice();
+const surf=new THREE.Mesh(surfGeo,new THREE.MeshStandardMaterial({
+ color:0x4fc3dc,roughness:.25,metalness:.05,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide}));
+surf.position.set(0,0,-24);surf.receiveShadow=true;surf.renderOrder=4;scene.add(surf);
+const underTint=new THREE.Mesh(new THREE.PlaneGeometry(190,19),
+ new THREE.MeshBasicMaterial({color:0x043d5c,transparent:true,opacity:.34,depthWrite:false,fog:false}));
+underTint.position.set(0,-9.5,12);underTint.renderOrder=5;scene.add(underTint);
+const waterline=new THREE.Mesh(new THREE.PlaneGeometry(190,.2),
+ new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.92,depthWrite:false,fog:false}));
+waterline.position.set(0,0,11.9);waterline.renderOrder=6;scene.add(waterline);
+const waterline2=waterline.clone();waterline2.material=waterline.material.clone();
+waterline2.material.opacity=.32;waterline2.scale.y=1.4;waterline2.position.y=-.24;scene.add(waterline2);
+const glint=mesh(new THREE.PlaneGeometry(170,1.6),
+ new THREE.MeshBasicMaterial({color:0xdff2f2,transparent:true,opacity:.35,depthWrite:false,fog:false}),0,.06,-30);
+glint.rotation.x=-Math.PI/2;glint.castShadow=false;
+
+/* dasar laut diorama */
+const seabed=mesh(new THREE.PlaneGeometry(170,48,48,24),M(0x1a363d,.95),0,-17.4,-34);
+seabed.rotation.x=-Math.PI/2;seabed.castShadow=false;
+{const p=seabed.geometry.attributes.position;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);
+  p.setZ(i,Math.sin(x*.16)*Math.cos(y*.2)*.8+Math.sin(x*.05+2)*1.1)}
+ seabed.geometry.computeVertexNormals();}
+const rockMat=M(0x24444c,.95);
+for(let i=0;i<14;i++){const r=mesh(new THREE.DodecahedronGeometry(.7+((i*37)%10)/7,0),rockMat,
+  -20+((i*53)%41),-16.9+((i*29)%10)/14,-12-((i*41)%16));
+ r.rotation.set(i,i*2.1,i*.7);r.scale.y=.62}
+const kelps=[];
+const kelpMat=M(0x17573e,.85);
+for(let i=0;i<16;i++){const k=new THREE.Group();
+ const x=-19+((i*61)%39),z=-8-((i*43)%16);
+ k.position.set(x,-17.2,z);
+ for(let j=0;j<3;j++){const blade=mesh(new THREE.ConeGeometry(.16,2.6+((i+j)%3)*.7,5),kelpMat,(j-1)*.34,1.4,0,k);
+  blade.castShadow=false}
+ scene.add(k);kelps.push(k)}
+for(const [x,y,z,r] of [[-11.5,-14.6,-2,2.6],[11.8,-14.9,-3,3.1],[-8.5,-15.4,2,1.9]]){
+ const fg=mesh(new THREE.DodecahedronGeometry(r,0),M(0x10262e,1),x,y,z);
+ fg.rotation.set(x,y,z);fg.scale.y=.6;fg.castShadow=false}
+
+/* kapal permukaan (yang "dilihat" periskop), kanan horizon */
+const ship=new THREE.Group();ship.position.set(7.6,0,-20);ship.rotation.y=Math.PI-.1;ship.scale.setScalar(.8);scene.add(ship);
+{
+ const hullMat=M(0x33424e,.7),deckMat=M(0x46545e,.8);
+ mesh(new THREE.BoxGeometry(11.5,1.5,2.3),hullMat,0,.55,0,ship);
+ const bow=mesh(new THREE.CylinderGeometry(1.16,1.16,1.5,3,1),hullMat,-6.3,.55,0,ship);
+ bow.rotation.y=Math.PI;bow.scale.z=.72;
+ mesh(new THREE.BoxGeometry(11.7,.28,2.5),deckMat,0,1.42,0,ship);
+ const contCols=[0x8f4634,0x33566e,0x3d6149,0x96702f,0x584664,0x7a3d3d];
+ for(let i=0;i<6;i++)for(let j=0;j<2;j++)
+  mesh(new THREE.BoxGeometry(1.7,.85,1.05),M(contCols[(i+j*3)%6],.75),-4.4+i*1.82,2.0+j*.9,(j?-.56:.56)*.9,ship);
+ mesh(new THREE.BoxGeometry(1.7,2.6,2.1),M(0xe8ecec,.6),4.9,2.8,0,ship);
+ mesh(new THREE.BoxGeometry(1.78,.5,2.18),M(0x1c2c38,.35),4.9,3.75,0,ship);
+ mesh(new THREE.CylinderGeometry(.06,.06,2.4,6),hullMat,4.9,5.2,0,ship);
+ mesh(new THREE.CylinderGeometry(.34,.4,1.3,10),M(0x8c3b2e,.7),3.7,3.4,0,ship);
+ const foamMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false});
+ const f1=new THREE.Mesh(new THREE.PlaneGeometry(4.5,1.7),foamMat);f1.rotation.x=-Math.PI/2;
+ f1.position.set(-7.6,.07,0);ship.add(f1);
+ const f2=new THREE.Mesh(new THREE.PlaneGeometry(9,2.6),foamMat.clone());f2.material.opacity=.22;
+ f2.rotation.x=-Math.PI/2;f2.position.set(9.5,.06,0);ship.add(f2);
+}
+const shipEye=new THREE.Vector3(3.7,3.1,-19.8);
+
+/* kapal selam + periskop pendek ramping */
+const sub=new THREE.Group();
+const SUB_BASE=new THREE.Vector3(-1.2,-3.9,-2.5);
+const SUB_YAW=Math.PI+.96;
+sub.position.copy(SUB_BASE);sub.rotation.y=SUB_YAW;scene.add(sub);
+const bowDir=new THREE.Vector3(Math.sin(SUB_YAW),0,Math.cos(SUB_YAW));
+let modelReady=false;
+new GLTFLoader().load('diesel-attack-submarine-vinish.glb',g=>{
+ const m=g.scene;
+ m.scale.set(.3,.3,.3);m.position.y=-1.05;
+ m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+   o.material.metalness=.18;o.material.roughness=.58;o.material.color=new THREE.Color(0x8a939a)}});
+ sub.add(m);modelReady=true;
+ document.getElementById('loading').style.display='none';
+ window.__ready=true;draw(curT);
+},undefined,e=>{document.getElementById('loading').textContent='Model gagal dimuat: '+e.message});
+
+const peri=new THREE.Group();peri.position.set(0,2.2,3.9);sub.add(peri);
+const tubeMat=new THREE.MeshStandardMaterial({color:0x2e3438,roughness:.42,metalness:.45,transparent:true,opacity:.58});
+mesh(new THREE.CylinderGeometry(.09,.10,2.65,16),tubeMat,0,1.32,0,peri);
+mesh(new THREE.CylinderGeometry(.13,.17,.6,16),M(0x272d31,.5),0,.28,0,peri);
+const coreMat=new THREE.MeshBasicMaterial({color:0xffd400,transparent:true,opacity:.9,fog:false});
+const core=mesh(new THREE.CylinderGeometry(.03,.03,2.5,8),coreMat,0,1.3,0,peri);
+core.castShadow=false;
+/* cincin lensa di tabung (S3 menyala saat "memperbesar") */
+const lensRings=[];
+for(const y of[1.05,1.85]){
+ const r=mesh(new THREE.TorusGeometry(.17,.045,10,28),
+  new THREE.MeshBasicMaterial({color:0x9fe8ff,transparent:true,opacity:.25,fog:false}),0,y,0,peri);
+ r.rotation.x=Math.PI/2;r.castShadow=false;lensRings.push(r)}
+const head=new THREE.Group();head.position.set(0,2.72,0);head.scale.setScalar(1.45);peri.add(head);
+mesh(new THREE.CylinderGeometry(.14,.155,.42,16),M(0x2b3136,.45),0,0,0,head);
+const headCap=mesh(new THREE.SphereGeometry(.14,16,10),M(0x2b3136,.45),0,.21,0,head);
+headCap.scale.y=.55;
+const lensMat=new THREE.MeshStandardMaterial({color:0x0a1c2c,roughness:.12,metalness:.6,emissive:0x1a4a66,emissiveIntensity:.7});
+for(const dx of[-.06,.06]){
+ const lens=mesh(new THREE.CylinderGeometry(.045,.045,.05,14),lensMat,dx,.04,.14,head);
+ lens.rotation.x=Math.PI/2;lens.castShadow=false;}
+const prism=mesh(new THREE.OctahedronGeometry(.06),new THREE.MeshBasicMaterial({color:0xffe45e,fog:false}),0,.02,.1,head);
+prism.castShadow=false;
+const glintSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,opacity:.9,depthWrite:false,fog:false,color:0xfff2b0}));
+glintSprite.scale.set(.55,.55,1);glintSprite.position.set(0,.04,.2);head.add(glintSprite);
+const eyeGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,opacity:.85,depthWrite:false,fog:false,color:0xffd400}));
+eyeGlow.scale.set(1.15,1.15,1);eyeGlow.position.set(1.3,1.5,3.9);sub.add(eyeGlow);
+mesh(new THREE.CylinderGeometry(.13,.16,.34,12),M(0x22282c,.5),1.14,1.5,3.9,sub).rotation.z=Math.PI/2;
+
+/* busur belokan 90° di kepala (S2) */
+const arcPts=[];
+for(let i=0;i<=24;i++){const a=i/24*Math.PI/2;arcPts.push(new THREE.Vector3(Math.cos(a)*.8,-Math.sin(a)*.8,0))}
+const arc=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcPts),32,.04,8),
+ new THREE.MeshBasicMaterial({color:0xffd400,transparent:true,opacity:0,fog:false}));
+arc.castShadow=false;arc.frustumCulled=false;scene.add(arc);
+const arcHead=mesh(new THREE.ConeGeometry(.13,.34,10),
+ new THREE.MeshBasicMaterial({color:0xffd400,transparent:true,opacity:0,fog:false}));
+arcHead.castShadow=false;
+
+/* layar kendali sensor modern (S4), menempel sisi sail menghadap kamera */
+const screenTex=softTexture((g,w,h)=>{
+ g.fillStyle='#06222e';g.fillRect(0,0,w,h);
+ g.strokeStyle='rgba(110,220,255,.35)';g.lineWidth=1;
+ for(let x=0;x<w;x+=32){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}
+ for(let y=0;y<h;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
+ g.fillStyle='#bfe9ff';g.fillRect(0,h*.52,w,2);
+ g.fillStyle='#0d2c3a';
+ g.beginPath();g.moveTo(w*.12,h*.52);g.lineTo(w*.2,h*.62);g.lineTo(w*.82,h*.62);g.lineTo(w*.9,h*.52);g.closePath();g.fill();
+ g.fillStyle='#8f4634';g.fillRect(w*.3,h*.38,w*.16,h*.14);
+ g.fillStyle='#33566e';g.fillRect(w*.48,h*.38,w*.16,h*.14);
+ g.fillStyle='#e8ecec';g.fillRect(w*.7,h*.3,w*.1,h*.22);
+ g.strokeStyle='#ffd400';g.lineWidth=3;g.strokeRect(w*.08,h*.2,w*.86,h*.5);
+ g.fillStyle='#ffd400';g.font='bold 22px Arial';g.fillText('SENSOR ● LIVE',14,30);
+},512,320);
+const screenG=new THREE.Group();scene.add(screenG);
+const screenFrame=mesh(new THREE.BoxGeometry(3.1,2.0,.14),M(0x161c20,.5),0,0,0,screenG);
+const screenFace=new THREE.Mesh(new THREE.PlaneGeometry(2.85,1.78),
+ new THREE.MeshBasicMaterial({map:screenTex,fog:false,side:THREE.DoubleSide}));
+screenFace.position.z=.09;screenG.add(screenFace);
+screenG.visible=false;
+/* cincin sinyal sensor kepala -> layar (S4) */
+const sigRings=[];
+for(let i=0;i<4;i++){
+ const r=new THREE.Mesh(new THREE.TorusGeometry(.3,.035,8,28),
+  new THREE.MeshBasicMaterial({color:0x6ee7ff,transparent:true,opacity:0,fog:false}));
+ r.castShadow=false;scene.add(r);sigRings.push(r)}
+
+/* buih + jejak di permukaan */
+const foamTex=softTexture((g,w,h)=>{g.clearRect(0,0,w,h);
+ for(let i=0;i<90;i++){const x=(i*47)%w,y=(i*31)%h,r=3+((i*13)%9);
+  g.fillStyle=`rgba(255,255,255,${.25+((i*7)%10)/18})`;
+  g.beginPath();g.arc(x,y,r,0,7);g.fill()}});
+const foamRing=new THREE.Mesh(new THREE.RingGeometry(.16,1.25,36),
+ new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,depthWrite:false,map:foamTex}));
+foamRing.rotation.x=-Math.PI/2;foamRing.position.y=.16;foamRing.renderOrder=7;scene.add(foamRing);
+const wake=new THREE.Mesh(new THREE.PlaneGeometry(1.1,7.5),
+ new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.3,depthWrite:false,map:foamTex}));
+wake.rotation.x=-Math.PI/2;wake.position.y=.05;scene.add(wake);
+const splash=new THREE.Sprite(new THREE.SpriteMaterial({map:foamTex,transparent:true,opacity:.85,depthWrite:false}));
+splash.scale.set(2.6,1,1);splash.renderOrder=7;scene.add(splash);
+const collar=new THREE.Mesh(new THREE.CylinderGeometry(.34,.52,.34,20),
+ new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.95,depthWrite:false,fog:false}));
+collar.renderOrder=7;scene.add(collar);
+const ripple2=new THREE.Mesh(new THREE.RingGeometry(1.35,1.62,40),
+ new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.65,depthWrite:false,fog:false,side:THREE.DoubleSide}));
+ripple2.rotation.x=-Math.PI/2;ripple2.position.y=.15;ripple2.renderOrder=7;scene.add(ripple2);
+/* lingkaran sorot jejak buih (S5) */
+const wakeHalo=new THREE.Mesh(new THREE.RingGeometry(1.9,2.15,48),
+ new THREE.MeshBasicMaterial({color:0xff5252,transparent:true,opacity:0,depthWrite:false,fog:false,side:THREE.DoubleSide}));
+wakeHalo.rotation.x=-Math.PI/2;wakeHalo.position.y=.18;wakeHalo.renderOrder=8;scene.add(wakeHalo);
+
+/* jalur cahaya: kapal -> kepala -> turun tabung -> okuler / layar */
+const rayGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]);
+const rayLine=new THREE.Line(rayGeo,new THREE.LineBasicMaterial({color:0xffd400,transparent:true,opacity:.55,fog:false}));
+rayLine.frustumCulled=false;scene.add(rayLine);
+const photons=[];
+for(let i=0;i<16;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),
+ new THREE.MeshBasicMaterial({color:0xffe45e,fog:false}));
+ p.castShadow=false;scene.add(p);photons.push(p)}
+const _headW=new THREE.Vector3(),_eyeW=new THREE.Vector3(),_bendW=new THREE.Vector3(),_scrW=new THREE.Vector3();
+function lightPath(t){
+ head.getWorldPosition(_headW);_headW.y+=.05;
+ _bendW.set(_headW.x,-2.45,_headW.z);
+ eyeGlow.getWorldPosition(_eyeW);
+ screenG.getWorldPosition(_scrW);
+ const end=_eyeW.clone().lerp(_scrW,sstep(29.18,31.2,t));
+ return [shipEye,_headW.clone(),_bendW.clone(),end];
+}
+function pointOnPath(pts,f){
+ const seg=[pts[0].distanceTo(pts[1]),pts[1].distanceTo(pts[2]),pts[2].distanceTo(pts[3])];
+ const total=seg[0]+seg[1]+seg[2];let d=f*total;
+ for(let i=0;i<3;i++){if(d<=seg[i])return pts[i].clone().lerp(pts[i+1],seg[i]?d/seg[i]:0);d-=seg[i]}
+ return pts[3].clone();
+}
+
+function makePoints(n,size,color,opacity){
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
+ const pts=new THREE.Points(geo,new THREE.PointsMaterial({size,color,transparent:true,opacity,depthWrite:false}));
+ pts.frustumCulled=false;scene.add(pts);return pts;
+}
+const bubbles=makePoints(90,.13,0xdff6ff,.55);
+const plankton=makePoints(260,.06,0xbfe4ee,.2);
+const fishes=[];
+const fishMat=M(0x2a5a74,.6);
+for(let i=0;i<11;i++){const f=new THREE.Group();
+ const body=mesh(new THREE.ConeGeometry(.17,.95,8),fishMat,0,0,0,f);
+ body.rotation.z=-Math.PI/2;body.scale.z=.45;body.castShadow=false;
+ const tail=mesh(new THREE.ConeGeometry(.24,.42,4),fishMat,-.62,0,0,f);
+ tail.rotation.z=Math.PI/2;tail.scale.z=.25;tail.castShadow=false;
+ scene.add(f);fishes.push(f)}
+
+/* jalur kamera kontinu: kunci [waktu, jangkarPos, offsetPos, jangkarLihat, offsetLihat]
+   jangkar: 'sub' | 'head' — kamera tidak pernah lompat */
+const KEYS=[
+ [0,    'sub',[6.8,3.55,45.5],'sub',[0.9,1.75,2.5]],
+ [9.32, 'sub',[5.2,3.45,37],  'head',[0.7,-1.2,0]],
+ [12.6, 'head',[3.3,1.5,12.5],'head',[1.0,-0.3,0]],
+ [16.76,'head',[3.9,0.5,14.5],'head',[0.3,-1.3,0]],
+ [19.8, 'head',[4.8,-1.1,16],'sub',[-2.6,2.3,0.4]],
+ [22.88,'sub',[5.4,2.6,18],  'sub',[-2.8,2.4,0.4]],
+ [26.2, 'sub',[4.8,2.9,16],  'sub',[-2.6,2.5,0.4]],
+ [29.18,'head',[4.3,1.9,15.5],'head',[0.3,-0.7,0]],
+ [32.6, 'sub',[5.2,2.5,17],  'sub',[-3.0,2.2,0.4]],
+ [35.44,'head',[5.6,3.6,19.5],'head',[0,-0.5,0]],
+ [41.54,'sub',[6.4,4.1,34],  'sub',[0.7,2.1,2.5]],
+ [52.3, 'sub',[6.8,3.8,41],  'sub',[0.9,1.9,2.5]],
+];
+const _p1=new THREE.Vector3(),_p2=new THREE.Vector3(),_l1=new THREE.Vector3(),_l2=new THREE.Vector3();
+function anchor(name,out){return name==='head'?head.getWorldPosition(out):out.copy(sub.position)}
+function camAt(t){
+ let i=0;while(i<KEYS.length-2&&t>=KEYS[i+1][0])i++;
+ const a=KEYS[i],b=KEYS[i+1],f=sstep(a[0],b[0],t);
+ anchor(a[1],_p1);_p1.x+=a[2][0];_p1.y+=a[2][1];_p1.z+=a[2][2];
+ anchor(b[1],_p2);_p2.x+=b[2][0];_p2.y+=b[2][1];_p2.z+=b[2][2];
+ anchor(a[3],_l1);_l1.x+=a[4][0];_l1.y+=a[4][1];_l1.z+=a[4][2];
+ anchor(b[3],_l2);_l2.x+=b[4][0];_l2.y+=b[4][1];_l2.z+=b[4][2];
+ cam.position.lerpVectors(_p1,_p2,f);
+ cam.lookAt(_l1.lerp(_l2,f));
+}
+
+const $=id=>document.getElementById(id);
+const HEADLINES={1:'Cahaya dibelokkan <span class="y">90°</span> di kepala periskop',
+ 2:'Turun ke <span class="y">mata awak</span>, diperbesar lensa',
+ 3:'Sensor modern mengirim gambar ke <span class="y">layar</span>',
+ 4:'Jejak buih <span class="y">membocorkan</span> posisinya'};
+function sceneAt(t){let i=0;SCENES.forEach((s,j)=>{if(t>=s)i=j});return i}
+const _proj=new THREE.Vector3();
+function placeTag(text,world,dx,dy){
+ const tag=$('tag');
+ if(!text){tag.style.display='none';$('leadline').setAttribute('opacity','0');$('leaddot').setAttribute('opacity','0');return}
+ _proj.copy(world).project(cam);
+ const x=(_proj.x*.5+.5)*720,y=(-_proj.y*.5+.5)*1280;
+ const tx=clamp(x+dx,90,630),ty=clamp(y+dy,60,1180);
+ tag.textContent=text;tag.style.display='block';
+ tag.style.left=(tx/720*100)+'%';tag.style.top=(ty/1280*100)+'%';
+ const line=$('leadline'),dot=$('leaddot');
+ line.setAttribute('opacity','1');dot.setAttribute('opacity','1');
+ line.setAttribute('x1',tx);line.setAttribute('y1',ty+18);
+ line.setAttribute('x2',x);line.setAttribute('y2',y);
+ dot.setAttribute('cx',x);dot.setAttribute('cy',y);
+}
+
+let curT=0;
+function draw(t){curT=t;
+ const i=sceneAt(t);
+ /* kapal selam melaju pelan + oleng halus */
+ sub.position.copy(SUB_BASE).addScaledVector(bowDir,t*.05);
+ sub.position.y=SUB_BASE.y+Math.sin(t*.8)*.14;
+ sub.rotation.y=SUB_YAW+Math.sin(t*.35)*.02;
+ sub.rotation.z=Math.sin(t*.6)*.012;
+ sub.rotation.x=Math.sin(t*.5+1)*.01;
+ head.rotation.y=-2.36+Math.sin(t*.55)*.45;
+ prism.rotation.y=t*1.4;
+ const prismBoost=i===1?1.9:1;
+ prism.scale.setScalar(prismBoost*(1+.15*Math.sin(t*4)));
+ glintSprite.material.opacity=.65+.3*Math.sin(t*3.1);
+ eyeGlow.material.opacity=i===3?.25:.6+.35*Math.sin(t*4.2);
+ const es=1.05+.22*Math.sin(t*4.2);eyeGlow.scale.set(es,es,1);
+ coreMat.opacity=.72+.24*Math.sin(t*4.2);
+ /* cincin lensa menyala saat kalimat lensa (22.88–28.8) */
+ const lensOn=sstep(22.88,23.6,t)*(1-sstep(28.6,29.18,t));
+ lensRings.forEach((r,j)=>{r.material.opacity=.25+.7*lensOn;
+  const s=1+lensOn*(.18+.12*Math.sin(t*4+j*2));r.scale.set(s,s,1)});
+ /* layar sensor muncul S4 */
+ const scrOn=sstep(31.4,32.4,t)*(1-sstep(35.0,35.44,t));
+ screenG.visible=scrOn>0.01;
+ head.getWorldPosition(_headW);
+ screenG.position.set(sub.position.x-3.55,sub.position.y+2.35,sub.position.z+1.15);
+ screenG.scale.setScalar(Math.max(.01,scrOn)*1.3*(1+.02*Math.sin(t*3)));
+ screenG.lookAt(cam.position.x,screenG.position.y,cam.position.z);
+ /* cincin sinyal kepala -> layar */
+ sigRings.forEach((r,j)=>{
+  const on=i===3?sstep(31.74,32.4,t):0;
+  const ph=((t*.45)+j/4)%1;
+  r.position.lerpVectors(_headW,screenG.position,ph);
+  const s=.5+ph*2.2;r.scale.set(s,s,1);
+  r.lookAt(cam.position);
+  r.material.opacity=on*(1-ph)*.85;});
+ /* busur 90 derajat S2 */
+ const arcOn=i===1?sstep(11.18,12.0,t)*(1-sstep(15.9,16.76,t)):0;
+ arc.material.opacity=arcOn*.95;arcHead.material.opacity=arcOn;
+ arc.position.set(_headW.x,_headW.y+.05,_headW.z+.5);
+ arc.rotation.y=0;
+ arcHead.position.set(_headW.x,_headW.y-.8,_headW.z+.5);
+ arcHead.rotation.z=Math.PI;arcHead.rotation.y=0;
+ /* ombak permukaan */
+ const pos=surfGeo.attributes.position;
+ for(let k=0;k<pos.count;k++){
+  const x=surfBase[k*3],z=surfBase[k*3+2];
+  pos.setY(k,Math.sin(x*.34+t*1.25)*.09+Math.sin(z*.5-t*1.6)*.08+Math.sin((x+z)*.18+t*.8)*.06);}
+ pos.needsUpdate=true;surfGeo.computeVertexNormals();
+ /* buih mengikuti tabung */
+ foamRing.position.x=_headW.x;foamRing.position.z=_headW.z;
+ const fs=1+.13*Math.sin(t*2.6);foamRing.scale.set(fs,fs,1);
+ foamRing.material.opacity=.6+.2*Math.sin(t*2.6);
+ collar.position.set(_headW.x,.14,_headW.z);
+ ripple2.position.x=_headW.x;ripple2.position.z=_headW.z;
+ const rs=1+.1*Math.sin(t*2.6+1);ripple2.scale.set(rs,rs,1);
+ wake.position.set(_headW.x-bowDir.x*3.4,.05,_headW.z-bowDir.z*3.4);
+ wake.rotation.z=-SUB_YAW;
+ wake.material.opacity=i===4?.3+.28*sstep(35.44,37,t):.3;
+ wakeHalo.position.x=_headW.x-bowDir.x*1.6;wakeHalo.position.z=_headW.z-bowDir.z*1.6;
+ const haloOn=i===4?sstep(37.18,38,t)*(1-sstep(41.2,41.54,t)):0;
+ wakeHalo.material.opacity=haloOn*(.55+.35*Math.sin(t*4.5));
+ const hs=1+.08*Math.sin(t*4.5);wakeHalo.scale.set(hs,hs*1.7,1);
+ splash.position.set(_headW.x,.30,_headW.z);
+ const ss=3.1+.4*Math.sin(t*2.6);splash.scale.set(ss,ss*.38,1);
+ splash.material.opacity=.5+.18*Math.sin(t*2.6+1);
+ /* kapal permukaan melaju + oleng */
+ ship.position.x=7.6+t*.16;
+ ship.position.y=Math.sin(t*.9)*.13;
+ ship.rotation.z=Math.sin(t*.75)*.02;
+ shipEye.x=3.7+t*.16;shipEye.y=3.1+Math.sin(t*.9)*.13;
+ /* jalur cahaya + foton */
+ const pts=lightPath(t);
+ rayGeo.setFromPoints(pts);
+ photons.forEach((p,j)=>{
+  const ph=((t*.16)+j/photons.length)%1;
+  p.position.copy(pointOnPath(pts,ph));
+  p.scale.setScalar(ph>.97?.4:1);});
+ const bp=bubbles.geometry.attributes.position;
+ for(let k=0;k<bp.count;k++){
+  const seed=k*37.7,ph=((t*.14)+((seed*13)%100)/100)%1;
+  const along=((seed*7)%100)/100-.5;
+  bp.setXYZ(k,
+   sub.position.x-bowDir.x*along*13+Math.sin(seed+t*2)*.5,
+   -8.6+ph*6.3,
+   sub.position.z-bowDir.z*along*13+Math.cos(seed*1.3)*1.6);}
+ bp.needsUpdate=true;
+ const pp=plankton.geometry.attributes.position;
+ for(let k=0;k<pp.count;k++){
+  const seed=k*17.31;
+  pp.setXYZ(k,-19+((seed*29)%380)/10+Math.sin(t*.3+seed)*.4,
+   -12.5+((seed*41)%125)/10,-3-((seed*53)%180)/10);}
+ pp.needsUpdate=true;
+ fishes.forEach((fish,j)=>{
+  const ph=((t*.045)+j*.045)%1;
+  fish.position.set(lerp(-21,15,ph),-10.4+Math.sin(j*2.4+t*1.2)*.7+(j%3)*.6,-13-(j%4)*2.2);
+  fish.rotation.y=Math.sin(t*3+j)*.14;});
+ kelps.forEach((k,j)=>{k.rotation.z=Math.sin(t*.9+j*1.3)*.07});
+ rays.forEach((r,j)=>{r.material.opacity=.028+.016*Math.sin(t*.7+j*1.7)});
+ clouds.forEach((c,j)=>{c.position.x=-42+j*21+Math.sin(t*.05+j)*2.4});
+ camAt(t);
+ const cutFade=sstep(15,25,cam.position.z);
+ waterline.material.opacity=.92*cutFade;
+ waterline2.material.opacity=.32*cutFade;
+ underTint.material.opacity=.34*cutFade;
+ const aboveFade=sstep(-.6,1.2,cam.position.y);
+ ripple2.material.opacity=.65*aboveFade;
+ splash.material.opacity*=.1+.9*aboveFade;
+ foamRing.material.opacity*=.3+.7*aboveFade;
+ surf.material.opacity=lerp(.18,.5,cutFade);
+ renderer.render(scene,cam);
+ /* overlay */
+ $('hook').style.display=t<5.42?'block':'none';
+ const h2=$('head2');
+ if(t<5.42)h2.style.display='none';
+ else{h2.style.display='block';
+  h2.innerHTML=t>=45.64?'Sonar yang mendengar, atau <span class="y">torpedo</span> yang mengejar sendiri?'
+   :t>=41.54?'Satu tiang kecil, <span class="y">satu-satunya mata</span> di permukaan'
+   :i===0?'Hanya <span class="y">kepala periskop</span> yang menembus air':HEADLINES[i];}
+ $('cta').style.display=(t>=32.7&&t<35.44)?'block':'none';
+ $('inset').style.display=(t>=23.54&&t<28.84)?'block':'none';
+ eyeGlow.getWorldPosition(_eyeW);
+ if(i===0)placeTag('PERISKOP',_headW,-150,-95);
+ else if(i===1)placeTag('PRISMA 90°',_headW,-165,-80);
+ else if(i===2&&t<19.62)placeTag('TABUNG PERISKOP',new THREE.Vector3(_headW.x,_headW.y-1.7,_headW.z),-175,-40);
+ else if(i===2&&t<22.88)placeTag('MATA AWAK',_eyeW,150,-85);
+ else if(i===2)placeTag('LENSA PERBESAR',new THREE.Vector3(_headW.x,_headW.y-1.4,_headW.z),-180,-30);
+ else if(i===3&&t<32.48)placeTag('SENSOR',_headW,-140,-85);
+ else if(i===3)placeTag('LAYAR KENDALI',screenG.position,150,-95);
+ else if(i===4&&t<41.54)placeTag('JEJAK BUIH',new THREE.Vector3(_headW.x,.15,_headW.z),-160,-95);
+ else placeTag(null);
+ /* subtitle verbatim per kalimat, satu kata kuning */
+ let cue=CUES[0];for(const c of CUES)if(t>=c[0])cue=c;
+ const ws=cue[2].split(' ');let on=0;cue[3].forEach((s,j)=>{if(t>=s)on=j});
+ $('sub').innerHTML=ws.map((w,j)=>j===on?`<span class="on">${w}</span>`:w).join(' ');
+}
+const aud=$('aud');let playing=false;
+function loop(){if(playing){draw(Math.min(aud.currentTime,DUR));if(!aud.paused)requestAnimationFrame(loop)}}
+const bar=$('bar');
+SCENES.forEach((s,i)=>{const b=document.createElement('button');b.textContent='S'+(i+1);
+ b.onclick=()=>{aud.currentTime=s+.01;draw(s+.01)};bar.appendChild(b)});
+const play=document.createElement('button');play.textContent='▶ Putar Semua';
+play.onclick=()=>{aud.currentTime=0;aud.play();playing=true;loop()};bar.appendChild(play);
+const rec=document.createElement('button');rec.textContent='● REC';rec.className='rec';
+rec.onclick=async()=>{const cs=renderer.domElement.captureStream(30);
+ const ac=new AudioContext(),src=ac.createMediaElementSource(aud),dst=ac.createMediaStreamDestination();
+ src.connect(dst);src.connect(ac.destination);
+ const stream=new MediaStream([...cs.getVideoTracks(),...dst.stream.getAudioTracks()]);
+ const mr=new MediaRecorder(stream,{mimeType:'video/webm'}),ch=[];
+ mr.ondataavailable=e=>ch.push(e.data);
+ mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='periskop-rekaman.webm';a.click()};
+ aud.currentTime=0;await aud.play();playing=true;loop();mr.start();rec.textContent='■ STOP';
+ rec.onclick=()=>{mr.stop();aud.pause()};aud.onended=()=>{setTimeout(()=>{if(mr.state!=='inactive')mr.stop()},500)}};
+bar.appendChild(rec);
+const params=new URLSearchParams(location.search);
+draw(parseFloat(params.get('t')||'0'));
+if(params.get('still')==='1')bar.style.display='none';
+document.title='READY';
+</script></body></html>
