@@ -1,0 +1,486 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rem ABS — melepas rem belasan kali per detik</title>
+<style>
+html,body{margin:0;background:#101418;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
+#stage{position:relative;width:100vw;height:100dvh;max-width:56.25dvh;margin:auto;background:#232a31;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ov{position:absolute;inset:0;pointer-events:none;color:#fff}
+#hook{position:absolute;top:3%;left:5%;right:5%;font-size:clamp(25px,7.4vw,52px);font-weight:900;line-height:1.14;text-shadow:0 3px 0 rgba(0,0,0,.8),0 0 18px rgba(0,0,0,.6)}
+#hook .y,#head2 .y{color:#ffd400}
+#head2{position:absolute;top:3.4%;left:5%;right:5%;font-size:clamp(22px,6.2vw,44px);font-weight:900;line-height:1.16;text-shadow:0 3px 0 rgba(0,0,0,.8),0 0 18px rgba(0,0,0,.6);display:none}
+.flabel{position:absolute;left:5%;bottom:20%;font-size:clamp(20px,5.6vw,38px);font-weight:900;letter-spacing:.1em;background:rgba(8,14,20,.68);padding:.16em .45em;border-radius:.28em;text-shadow:0 2px 0 #000}
+#sub{position:absolute;left:5%;right:5%;bottom:11.5%;text-align:center;font-size:clamp(16px,4.6vw,32px);font-weight:800;line-height:1.3;text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.95)}
+#sub .on{color:#ffd400}
+#tag{position:absolute;background:#ffd400;color:#141414;font-weight:900;letter-spacing:.04em;font-size:clamp(14px,3.9vw,27px);padding:.22em .5em;border-radius:.28em;transform:translate(-50%,-50%) rotate(-3deg);box-shadow:0 3px 10px rgba(0,0,0,.4);white-space:nowrap;display:none;text-shadow:none}
+#leader{position:absolute;inset:0;width:100%;height:100%}
+#cta{position:absolute;top:15%;right:5%;background:rgba(0,0,0,.58);border-radius:.6em;padding:.4em .6em;font-weight:900;font-size:clamp(14px,4vw,28px);display:none;text-shadow:0 2px 0 #000}
+#bignum{position:absolute;top:16%;left:5%;font-size:clamp(30px,9vw,64px);font-weight:900;color:#ffd400;text-shadow:0 3px 0 rgba(0,0,0,.85),0 0 20px rgba(0,0,0,.6);display:none;line-height:1.05}
+#bignum small{display:block;font-size:.42em;color:#fff;letter-spacing:.08em}
+#bar{position:absolute;bottom:0;left:0;right:0;display:flex;gap:5px;padding:7px;background:rgba(8,16,24,.74);z-index:5;justify-content:center;flex-wrap:wrap}
+#bar button{background:#26303c;color:#fff;border:1px solid #46566a;border-radius:6px;padding:8px 11px;font-weight:700;font-size:14px}
+#bar button.rec{background:#7a1620}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.min.js","three/addons/":"./addons/"}}</script>
+</head><body>
+<div id="stage">
+<canvas id="gl"></canvas>
+<div id="ov">
+  <div id="hook">Roda <span class="y">terkunci</span>, mobil justru <span class="y">tidak bisa belok</span>.</div>
+  <div id="head2"></div>
+  <div id="bignum"></div>
+  <svg id="leader" viewBox="0 0 720 1280" preserveAspectRatio="none">
+    <line id="leadline" x1="0" y1="0" x2="0" y2="0" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <circle id="leaddot" cx="0" cy="0" r="9" fill="#ffd400" stroke="#fff" stroke-width="3"/>
+  </svg>
+  <div id="tag"></div>
+  <div id="cta">👍 Like · ↗ Share · + Follow</div>
+  <div class="flabel" id="flabel">REM ABS</div>
+  <div id="sub"></div>
+</div>
+<div id="bar"></div>
+</div>
+<audio id="aud" src="narasi.mp3" preload="auto"></audio>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/* REM ABS — 8 adegan, satu diorama jalan, satu jalur kamera kontinu.
+   Model "Electric Luxury Fastback" vinish.dev CC BY 4.0 (recoloured merah).
+   Narasi Kore satu take naskah bersih; subtitle verbatim, satu kata kuning.
+   Titik penunjuk diproyeksikan dari posisi dunia objek tiap frame. */
+const W=720,H=1280,DUR=51.36;
+const SCENES=[0,6.54,13.96,21.64,30.4,37.74,43.34,49.28];
+const CUES=[[0.0,3.01,"Roda terkunci, mobil justru tidak bisa belok.",[0.0,0.32,1.06,1.66,2.12,2.3,2.56]],[3.22,6.41,"Rem ini melepas remnya belasan kali per detik.",[3.22,3.52,3.96,4.44,4.88,5.46,5.8,5.96]],[6.54,9.59,"Namanya ABS, anti-lock braking system.",[6.54,7.1,8.28,8.78,9.14]],[10.12,13.05,"Dan ia bekerja justru saat kamu menginjak rem sekuat-kuatnya.",[10.12,10.18,10.46,10.88,11.32,11.48,11.82,12.32,12.6]],[13.96,16.69,"Sensor di tiap roda membaca putarannya terus-menerus.",[13.96,14.42,14.68,14.9,15.18,15.64,16.24]],[17.24,21.61,"Roda yang mendadak jauh lebih lambat dari bodi mobil, itu tanda ia mau terkunci.",[17.24,17.66,17.84,18.3,18.64,18.82,19.18,19.4,19.64,20.36,20.56,20.78,21.0,21.16]],[21.64,26.47,"Komputernya langsung mengurangi tekanan rem roda itu, lalu memompanya lagi.",[21.64,22.76,23.08,23.52,24.02,24.24,24.56,24.92,25.46,26.02]],[26.82,30.13,"Lepas, pasang, lepas, pasang, belasan kali per detik.",[26.82,27.28,28.0,28.28,28.92,29.26,29.52,29.68]],[30.4,37.13,"Karena roda tetap berputar, ban tetap menggigit jalan, dan setir masih bisa membelokkan mobil menghindari rintangan.",[30.4,30.8,31.16,31.42,32.48,32.64,32.98,33.32,33.96,34.2,34.46,34.94,35.18,35.72,35.98,36.68]],[37.74,40.15,"Pedal rem yang bergetar di kakimu itu bukan rusak.",[37.74,38.02,38.2,38.36,38.76,38.9,39.28,39.48,39.7]],[40.4,42.91,"Itu katup ABS sedang membuka dan menutup.",[40.4,40.6,41.1,41.42,41.86,42.28,42.46]],[43.34,44.75,"Rem biasa mengunci roda.",[43.34,43.56,43.96,44.3]],[44.96,48.83,"ABS justru melepasnya, supaya kamu tetap bisa mengendalikan mobil.",[44.96,45.32,45.96,46.84,47.18,47.42,47.72,47.88,48.38]],[49.28,50.99,"Video apa yang mau kamu tonton selanjutnya?",[49.28,49.58,49.8,49.96,50.1,50.3,50.54]]];
+
+const canvas=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H,false);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x1b2128);
+scene.fog=new THREE.Fog(0x1b2128,30,75);
+const camera=new THREE.PerspectiveCamera(46,W/H,0.1,160);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,f)=>a+(b-a)*f;
+const sstep=(a,b,x)=>{const f=clamp((x-a)/(b-a),0,1);return f*f*(3-2*f)};
+let seed=20261221;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+const rr=(a,b)=>a+rnd()*(b-a);
+
+scene.add(new THREE.HemisphereLight(0xcfe4ff,0x2a2f26,0.95));
+const sun=new THREE.DirectionalLight(0xfff2dd,2.4);
+sun.position.set(7,12,3);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-14;sun.shadow.camera.right=14;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-14;
+sun.shadow.camera.far=45;sun.shadow.bias=-0.0005;scene.add(sun);
+const rim=new THREE.DirectionalLight(0x9fc4ff,0.7);rim.position.set(-7,5,-7);scene.add(rim);
+
+function tex(w,h,fn,rx=1,ry=1){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
+const M={
+  asphalt:new THREE.MeshStandardMaterial({map:tex(256,256,(g,w,h)=>{g.fillStyle='#33373c';g.fillRect(0,0,w,h);
+    for(let i=0;i<2600;i++){g.fillStyle=`rgba(${140+rnd()*80},${145+rnd()*80},${150+rnd()*80},${.12+rnd()*.25})`;
+    g.fillRect(rnd()*w,rnd()*h,1.6,1.6);}},10,44),roughness:.96}),
+  grass:new THREE.MeshStandardMaterial({color:0x2e4426,roughness:1}),
+  white:new THREE.MeshStandardMaterial({color:0xf2f2ee,roughness:.7}),
+  cone:new THREE.MeshStandardMaterial({color:0xe85d10,roughness:.6}),
+  box:new THREE.MeshStandardMaterial({map:tex(256,256,(g,w,h)=>{g.fillStyle='#a97c50';g.fillRect(0,0,w,h);
+    g.strokeStyle='rgba(90,60,30,.55)';g.lineWidth=5;g.strokeRect(4,4,w-8,h-8);
+    g.beginPath();g.moveTo(w/2,0);g.lineTo(w/2,h);g.stroke();
+    g.fillStyle='rgba(255,255,255,.75)';g.fillRect(w*.58,h*.6,w*.3,h*.2);}),roughness:.9}),
+  skid:new THREE.MeshBasicMaterial({color:0x0a0a0c,transparent:true,opacity:.78}),
+  trunk:new THREE.MeshStandardMaterial({color:0x4a3826,roughness:1}),
+  leaf:new THREE.MeshStandardMaterial({color:0x35592e,roughness:1}),
+  alu:new THREE.MeshStandardMaterial({color:0xb9c1c8,metalness:.75,roughness:.35}),
+  steel:new THREE.MeshStandardMaterial({color:0x6a737c,metalness:.7,roughness:.42}),
+  dark:new THREE.MeshStandardMaterial({color:0x22272c,metalness:.5,roughness:.6}),
+  rubber:new THREE.MeshStandardMaterial({color:0x17181a,roughness:.95}),
+  copper:new THREE.MeshStandardMaterial({color:0xb87333,metalness:.8,roughness:.35}),
+};
+function mesh(geo,mat,x=0,y=0,z=0,parent=scene){const m=new THREE.Mesh(geo,mat);
+  m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+
+/* ---------- diorama jalan ---------- */
+const road=mesh(new THREE.PlaneGeometry(7.4,80),M.asphalt,0,0,10);
+road.rotation.x=-Math.PI/2;road.castShadow=false;
+for(const sx of[-1,1]){
+  const g=mesh(new THREE.PlaneGeometry(18,80),M.grass,sx*12.7,-0.02,10);
+  g.rotation.x=-Math.PI/2;g.castShadow=false;
+  const edge=mesh(new THREE.PlaneGeometry(0.14,80),M.white,sx*3.45,0.005,10);
+  edge.rotation.x=-Math.PI/2;edge.castShadow=false;
+}
+for(let z=-20;z<40;z+=3.2){
+  const dash=mesh(new THREE.PlaneGeometry(0.16,1.7),M.white,0,0.006,z);
+  dash.rotation.x=-Math.PI/2;dash.castShadow=false;
+}
+for(let i=0;i<18;i++){
+  const sx=i%2?1:-1,x=sx*(5.8+rnd()*3.6),z=-16+i*3.6+rnd()*1.8,s=0.9+rnd()*0.8;
+  mesh(new THREE.CylinderGeometry(0.09*s,0.14*s,1.2*s,7),M.trunk,x,0.6*s,z);
+  const lv=mesh(new THREE.IcosahedronGeometry(0.95*s,1),M.leaf,x,2.0*s,z);
+  lv.scale.y=1.25;
+  const lv2=mesh(new THREE.IcosahedronGeometry(0.65*s,1),M.leaf,x+rr(-.4,.4),2.7*s,z+rr(-.3,.3));
+  lv2.scale.y=1.2;
+}
+const obstacle=new THREE.Group();obstacle.position.set(0.55,0,7.8);scene.add(obstacle);
+for(const [x,y,z,s,r] of [[0,0.42,0,0.85,0.15],[0.95,0.4,0.25,0.8,-0.2],[-0.9,0.38,0.3,0.76,0.3],[0.15,1.18,0.1,0.72,0.5],[1.7,0.36,-0.15,0.72,0.1],[-0.2,0.36,-0.55,0.72,0.9]])
+  {const b=mesh(new THREE.BoxGeometry(s,s,s),M.box,x,y,z,obstacle);b.rotation.y=r;}
+for(const [x,z] of [[-1.3,6.3],[2.4,6.5],[0.5,5.7],[-2.2,9.6],[2.6,9.8]]){
+  const cone=new THREE.Group();cone.position.set(x,0,z);scene.add(cone);
+  mesh(new THREE.ConeGeometry(0.19,0.55,20),M.cone,0,0.29,0,cone);
+  mesh(new THREE.CylinderGeometry(0.125,0.155,0.13,20),M.white,0,0.3,0,cone);
+  mesh(new THREE.BoxGeometry(0.42,0.04,0.42),M.cone,0,0.02,0,cone);
+}
+/* bekas selip: tumbuh mengikuti mobil (S1), lalu jejak belok ABS (S5) */
+const skids=[];
+for(const sx of[-1,1]){
+  const sk=mesh(new THREE.PlaneGeometry(0.26,1),M.skid,0.55+sx*0.8,0.012,-4);
+  sk.rotation.x=-Math.PI/2;sk.castShadow=false;skids.push(sk);
+}
+function ribbon(points,color,opacity){
+  const pts=points.map(p=>new THREE.Vector3(p[0],0.014,p[1]));
+  const curve=new THREE.CatmullRomCurve3(pts);
+  const geo=new THREE.TubeGeometry(curve,60,0.13,6);
+  geo.scale(1,0.12,1);
+  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity}));
+  m.receiveShadow=true;scene.add(m);return m;
+}
+const pathRed=ribbon([[0.55,1.5],[0.55,4.5],[0.55,6.9]],0xd92b2b,0);
+const pathGreen=ribbon([[0.55,1.5],[0.1,4.2],[-1.2,6.8],[-1.7,9.5],[-1.7,12]],0x1fae54,0);
+
+/* asap ban: sprite lembut bertekstur radial, bukan bola */
+const smokeTex=tex(128,128,(g,w,h)=>{
+  const gr=g.createRadialGradient(64,64,4,64,64,62);
+  gr.addColorStop(0,'rgba(235,238,242,0.85)');
+  gr.addColorStop(0.45,'rgba(210,216,224,0.42)');
+  gr.addColorStop(1,'rgba(200,208,216,0)');
+  g.fillStyle=gr;g.fillRect(0,0,w,h);
+  for(let i=0;i<260;i++){g.fillStyle=`rgba(255,255,255,${rnd()*.16})`;
+    g.beginPath();g.arc(20+rnd()*88,20+rnd()*88,rnd()*9+2,0,7);g.fill();}
+});
+const smokes=[];
+for(let i=0;i<46;i++){
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,opacity:0,depthWrite:false}));
+  sp.userData={ph:rnd(),side:i%2?1:-1,drift:rr(-.5,.9),rise:rr(.5,1.15)};
+  scene.add(sp);smokes.push(sp);
+}
+
+/* ---------- mobil ---------- */
+const gltf=await new GLTFLoader().loadAsync('fastback.glb');
+function prepCar(src,ghost){
+  const car=src.clone(true);
+  car.traverse(o=>{
+    if(o.name.includes('_LOD')||o.name.startsWith('COL_')){o.visible=false;return;}
+    if(o.isMesh){o.castShadow=!ghost;o.receiveShadow=true;
+      if(ghost){o.material=new THREE.MeshStandardMaterial({color:0xd92b2b,transparent:true,opacity:.34,roughness:.6,depthWrite:false});}
+      else if(o.material&&o.material.name==='Paint_Ice_White'){o.material=o.material.clone();o.material.color.set(0xc81e24);o.material.roughness=0.32;o.material.metalness=0.15;}
+      else if(o.material&&o.material.name==='Disc'){o.material=o.material.clone();o.material.color.set(0xd7dde3);o.material.metalness=.85;o.material.roughness=.25;}
+      else if(o.material&&o.material.name==='Caliper_Red'){o.material=o.material.clone();o.material.color.set(0xe02020);o.material.emissive=new THREE.Color(0x8a1010);}
+      else if(o.material&&o.material.name==='Alloy_Dark'){o.material=o.material.clone();o.material.color.set(0x9aa4ad);o.material.metalness=.8;o.material.roughness=.3;}
+      else if(o.material&&o.material.name==='Glass'){o.material=o.material.clone();o.material.color.set(0x1c2b38);o.material.roughness=0.12;o.material.metalness=0.4;}
+    }});
+  return car;
+}
+const car=prepCar(gltf.scene,false);scene.add(car);
+const ghost=prepCar(gltf.scene,true);ghost.visible=false;scene.add(ghost);
+const wheels={};
+for(const n of['Wheel_FL','Wheel_FR','Wheel_RL','Wheel_RR']){
+  const w=car.getObjectByName(n);w.rotation.order='YXZ';wheels[n]=w;
+}
+const steerWheel=car.getObjectByName('Steering_Wheel');
+const steerBase=steerWheel?steerWheel.quaternion.clone():null;
+
+/* ring sensor bergigi di hub roda depan kiri (sisi kamera) + sensor tetap */
+const ring=new THREE.Group();ring.position.set(0.84,0.345,1.46);car.add(ring);
+const ringDisc=mesh(new THREE.CylinderGeometry(0.21,0.21,0.035,36),M.steel,0,0,0,ring);
+ringDisc.rotation.z=Math.PI/2;
+for(let i=0;i<24;i++){const a=i/24*Math.PI*2;
+  const tooth=mesh(new THREE.BoxGeometry(0.035,0.055,0.045),M.dark,0,Math.cos(a)*0.225,Math.sin(a)*0.225,ring);
+  tooth.rotation.x=-a;}
+const sensorBody=mesh(new THREE.BoxGeometry(0.09,0.11,0.16),
+  new THREE.MeshStandardMaterial({color:0xffd400,roughness:.45,emissive:0x8a6d00,emissiveIntensity:.35}),
+  0.96,0.56,1.46,car);
+const sensorTip=mesh(new THREE.CylinderGeometry(0.028,0.028,0.14,12),M.dark,0.96,0.47,1.46,car);
+const pulseMat=new THREE.MeshBasicMaterial({color:0xffd400,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
+const pulse=mesh(new THREE.TorusGeometry(0.3,0.02,8,40),pulseMat,0.86,0.345,1.46,car);
+pulse.rotation.y=Math.PI/2;pulse.castShadow=false;
+
+/* modul ABS di ruang mesin: blok katup + motor pompa + pipa rem */
+const modulator=new THREE.Group();modulator.position.set(0.42,0.74,1.72);modulator.scale.setScalar(0.82);car.add(modulator);
+mesh(new THREE.BoxGeometry(0.34,0.2,0.3),M.alu,0,0,0,modulator);
+const pumpMotor=mesh(new THREE.CylinderGeometry(0.09,0.09,0.3,20),M.dark,-0.3,0.02,0,modulator);
+pumpMotor.rotation.z=Math.PI/2;
+const solenoids=[];
+for(let i=0;i<4;i++){
+  const s=mesh(new THREE.CylinderGeometry(0.035,0.04,0.11,14),M.copper,-0.12+i*0.08,0.15,-0.07,modulator);
+  solenoids.push(s);
+  const s2=mesh(new THREE.CylinderGeometry(0.035,0.04,0.11,14),M.steel,-0.12+i*0.08,0.15,0.07,modulator);
+  solenoids.push(s2);
+}
+for(let i=0;i<4;i++){
+  const curve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.12+i*0.08,0.1,-0.16),
+    new THREE.Vector3(-0.2+i*0.1,0.02,-0.34),
+    new THREE.Vector3(-0.34+i*0.16,-0.16,-0.5)]);
+  mesh(new THREE.TubeGeometry(curve,16,0.016,8),M.steel,0,0,0,modulator);
+}
+mesh(new THREE.BoxGeometry(1.35,0.1,1.15),M.dark,0,0.62,1.55,car);
+const ecu=mesh(new THREE.BoxGeometry(0.3,0.07,0.24),
+  new THREE.MeshStandardMaterial({color:0x1c2733,metalness:.4,roughness:.45}),-0.42,0.8,1.66,car);
+const ecuLed=mesh(new THREE.SphereGeometry(0.022,10,8),
+  new THREE.MeshBasicMaterial({color:0x35d0e0}),-0.42,0.85,1.66,car);
+ecuLed.castShadow=false;
+const bonnet=car.getObjectByName('Bonnet');
+const doorFL=car.getObjectByName('Door_FL');
+
+/* pedal rem di footwell + sepatu pengemudi sederhana */
+const pedalPivot=new THREE.Group();pedalPivot.position.set(0.37,0.52,0.72);car.add(pedalPivot);
+const pedalArm=mesh(new THREE.BoxGeometry(0.045,0.42,0.03),M.steel,0,-0.2,0.03,pedalPivot);
+pedalArm.rotation.x=0.35;
+const pedalPad=mesh(new THREE.BoxGeometry(0.13,0.2,0.035),M.rubber,0,-0.4,0.11,pedalPivot);
+pedalPad.rotation.x=0.35;
+for(let i=0;i<4;i++){const rib=mesh(new THREE.BoxGeometry(0.11,0.018,0.012),M.dark,0,-0.46+i*0.045,0.135-i*0.016,pedalPivot);rib.rotation.x=0.35;}
+const shoe=new THREE.Group();shoe.position.set(0.37,0.16,0.42);car.add(shoe);
+const shoeMat=new THREE.MeshStandardMaterial({color:0x2b4a7a,roughness:.8});
+const shoeBody=mesh(new THREE.BoxGeometry(0.13,0.09,0.34),shoeMat,0,0.02,0,shoe);
+shoeBody.rotation.x=-0.5;
+const sole=mesh(new THREE.BoxGeometry(0.14,0.035,0.36),M.white,0,-0.03,0.01,shoe);
+sole.rotation.x=-0.5;
+const toe=mesh(new THREE.SphereGeometry(0.07,16,12),shoeMat,0,0.1,0.15,shoe);
+toe.scale.set(0.95,0.75,1.1);
+
+/* ---------- gerak mobil deterministik ---------- */
+/* kunci posisi: [t, x, z, yaw, steer, noseDive] */
+const POS=[
+ [0,    0.55,-3.6,0.05,0.34,0.02],
+ [3.2,  0.55,-0.4,0.06,0.36,0.026],
+ [6.54, 0.55, 1.15,0.06,0.36,0.024],
+ [13.96,0.55, 1.55,0.05,0.3,0.02],
+ [21.64,0.55, 1.85,0.04,0.26,0.018],
+ [30.4, 0.55, 2.15,0.03,0.3,0.016],
+ [33.5, 0.05, 4.6,0.34,0.42,0.012],
+ [36.2, -1.35,7.4,0.3,0.3,0.008],
+ [37.74,-1.7, 9.3,0.06,0.08,0.004],
+ [43.34,-1.7,11.2,0.0,0.0,0.0],
+ [49.28,-1.7,12.3,0.0,0.0,0.0],
+ [51.36,-1.7,12.55,0.0,0.0,0.0],
+];
+function posAt(t){
+  let i=0;while(i<POS.length-2&&t>=POS[i+1][0])i++;
+  const a=POS[i],b=POS[i+1],f=sstep(a[0],b[0],t);
+  return{x:lerp(a[1],b[1],f),z:lerp(a[2],b[2],f),yaw:lerp(a[3],b[3],f),
+         steer:lerp(a[4],b[4],f),dive:lerp(a[5],b[5],f)};
+}
+/* putaran roda: terkunci S1 (spin ~0), berdenyut S2-S4, menggigit S5+ */
+function wheelRate(t){
+  if(t<6.54)return 0.6;                                   /* hampir terkunci, selip */
+  if(t<13.96)return 3.2+2.6*Math.sin(t*9.4);              /* mulai lepas-pasang */
+  if(t<21.64)return Math.max(0.2,2.6+2.4*Math.sin(t*7.5));
+  if(t<30.4){const c=(t*15)%1;return c<0.45?0.4:7.5;}     /* lepas-pasang belasan kali/dtk (visual diperlambat) */
+  if(t<37.74)return 9.5;
+  if(t<43.34)return 3.2;
+  return 1.2;
+}
+const DT=0.01,NT=Math.ceil(DUR/DT)+2,spinTab=new Float32Array(NT);
+{let a=0;for(let i=0;i<NT;i++){spinTab[i]=a;a+=wheelRate(i*DT)*DT;}}
+const spinAt=t=>{const f=clamp(t/DT,0,NT-1.001),i=Math.floor(f);return lerp(spinTab[i],spinTab[i+1],f-i);};
+
+/* ---------- kamera: satu jalur kontinu ---------- */
+const _car=new THREE.Vector3(),_wheel=new THREE.Vector3(),_mod=new THREE.Vector3(),
+      _pedal=new THREE.Vector3(),_sensor=new THREE.Vector3(),_ring=new THREE.Vector3(),
+      _ghostW=new THREE.Vector3(),_obs=new THREE.Vector3(0.55,0.7,7.8);
+/* kunci kamera: [t, jangkar, offset, jangkarLihat, offsetLihat] */
+const KEYS=[
+ [0,    'car',[4.9,2.5,-5.4],'car',[0,0.5,2.4]],
+ [3.2,  'car',[5.4,2.5,-5.0],'car',[0,0.55,1.4]],
+ [6.54, 'car',[4.6,2.1,-3.4],'wheel',[0,0.1,0.2]],
+ [9.5,  'wheel',[2.1,0.55,1.45],'wheel',[0,0.05,0]],
+ [13.96,'wheel',[1.95,0.5,1.25],'wheel',[-0.1,0.08,0]],
+ [17.5, 'wheel',[1.95,0.5,1.15],'sensor',[0,0,0]],
+ [21.64,'wheel',[2.3,0.85,1.6],'mod',[-0.15,-0.05,0]],
+ [24.5, 'mod',[1.55,0.95,1.75],'mod',[0,0,0]],
+ [30.4, 'mod',[2.4,1.5,2.6],'car',[0,0.5,0.6]],
+ [33.5, 'car',[6.4,3.0,-5.2],'car',[0,0.55,1.0]],
+ [37.74,'car',[5.2,2.4,-4.6],'car',[0,0.6,0.8]],
+ [39.5, 'car',[3.0,1.6,-0.6],'pedal',[0,0.05,0]],
+ [41.5, 'pedal',[1.9,0.85,-0.9],'pedal',[0,-0.02,0]],
+ [43.34,'car',[7.8,4.6,-2.6],'car',[1.1,0.3,-2.4]],
+ [46.5, 'car',[8.4,5.0,-1.6],'car',[1.1,0.3,-2.6]],
+ [49.28,'car',[5.4,2.9,-6.2],'car',[0.4,0.5,-0.6]],
+ [51.36,'car',[5.8,3.1,-7.0],'car',[0.4,0.5,-0.6]],
+];
+function anchor(name,out){
+  if(name==='car')return out.copy(_car);
+  if(name==='wheel')return out.copy(_wheel);
+  if(name==='mod')return out.copy(_mod);
+  if(name==='pedal')return out.copy(_pedal);
+  if(name==='sensor')return out.copy(_sensor);
+  return out.copy(_obs);
+}
+const _p1=new THREE.Vector3(),_p2=new THREE.Vector3(),_l1=new THREE.Vector3(),_l2=new THREE.Vector3();
+function camAt(t){
+  let i=0;while(i<KEYS.length-2&&t>=KEYS[i+1][0])i++;
+  const a=KEYS[i],b=KEYS[i+1],f=sstep(a[0],b[0],t);
+  anchor(a[1],_p1);_p1.x+=a[2][0];_p1.y+=a[2][1];_p1.z+=a[2][2];
+  anchor(b[1],_p2);_p2.x+=b[2][0];_p2.y+=b[2][1];_p2.z+=b[2][2];
+  anchor(a[3],_l1);_l1.x+=a[4][0];_l1.y+=a[4][1];_l1.z+=a[4][2];
+  anchor(b[3],_l2);_l2.x+=b[4][0];_l2.y+=b[4][1];_l2.z+=b[4][2];
+  camera.position.lerpVectors(_p1,_p2,f);
+  camera.lookAt(_l1.lerp(_l2,f));
+}
+
+const $=id=>document.getElementById(id);
+const _proj=new THREE.Vector3();
+function placeTag(text,world,dx,dy){
+  const tag=$('tag'),line=$('leadline'),dot=$('leaddot');
+  if(!text){tag.style.display='none';line.setAttribute('opacity','0');dot.setAttribute('opacity','0');return;}
+  _proj.copy(world).project(camera);
+  const x=(_proj.x*.5+.5)*720,y=(-_proj.y*.5+.5)*1280;
+  const half=Math.min(300,text.length*11+30);const tx=clamp(x+dx,half,720-half),ty=clamp(y+dy,170,1040);
+  tag.textContent=text;tag.style.display='block';
+  tag.style.left=(tx/720*100)+'%';tag.style.top=(ty/1280*100)+'%';
+  line.setAttribute('opacity','1');dot.setAttribute('opacity','1');
+  line.setAttribute('x1',tx);line.setAttribute('y1',ty+18);
+  line.setAttribute('x2',x);line.setAttribute('y2',y);
+  dot.setAttribute('cx',x);dot.setAttribute('cy',y);
+}
+function headline(t){
+  if(t<6.54)return null;
+  if(t<13.96)return 'Namanya <span class="y">ABS</span>, anti-lock braking system';
+  if(t<21.64)return 'Sensor membaca putaran <span class="y">tiap roda</span>';
+  if(t<26.82)return 'Tekanan dikurangi, lalu <span class="y">dipompa lagi</span>';
+  if(t<30.4)return 'Lepas, pasang, <span class="y">belasan kali</span> per detik';
+  if(t<37.74)return 'Ban menggigit, setir <span class="y">bisa menghindar</span>';
+  if(t<43.34)return 'Pedal bergetar itu <span class="y">bukan rusak</span>';
+  if(t<49.28)return 'ABS melepasnya supaya kamu <span class="y">tetap mengendalikan</span>';
+  return 'Video apa yang mau kamu tonton <span class="y">selanjutnya</span>?';
+}
+
+function draw(t){
+  const p=posAt(t);
+  const shake=(t>=37.74&&t<43.34)?Math.sin(t*55)*0.006:0;
+  car.position.set(p.x,shake,p.z);
+  car.rotation.set(p.dive,p.yaw,Math.sin(t*1.7)*0.004);
+  const spin=spinAt(t);
+  wheels.Wheel_FL.rotation.set(spin,p.steer,0);
+  wheels.Wheel_FR.rotation.set(-spin,Math.PI+p.steer,0);
+  wheels.Wheel_RL.rotation.set(spin*0.92,0,0);
+  wheels.Wheel_RR.rotation.set(-spin*0.92,Math.PI,0);
+  ring.rotation.x=spin;
+  if(steerWheel&&steerBase){
+    const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-p.steer*2.4+shake*22);
+    steerWheel.quaternion.copy(steerBase).multiply(q);
+  }
+  /* sensor pulse + LED ECU */
+  const pulseOn=t>=13.96&&t<30.4;
+  pulseMat.opacity=pulseOn?0.35+0.4*Math.abs(Math.sin(t*7.5)):0;
+  const ps=1+0.16*Math.sin(t*15);pulse.scale.set(ps,ps,ps);
+  ecuLed.material.color.setHex(Math.sin(t*15)>0?0x35d0e0:0x0e4a56);
+  /* katup + pompa berdenyut S4, pedal bergetar S6 */
+  const cyc=(t*15)%1, valveOn=t>=21.64&&t<43.34;
+  solenoids.forEach((s,i)=>{s.position.y=0.15+(valveOn?((i%2?cyc:1-cyc)-0.5)*0.035:0);});
+  modulator.position.y=0.74+(valveOn?Math.sin(t*94)*0.004:0);
+  const pedalPress=0.16+0.1*sstep(6.54,10.12,t);
+  pedalPivot.rotation.x=pedalPress+((t>=37.74&&t<43.34)?Math.sin(t*62)*0.045:0);
+  shoe.position.y=0.16+((t>=37.74&&t<43.34)?Math.sin(t*62+0.6)*0.012:0);
+  /* kap mesin transparan saat modul ditunjukkan */
+  const ghostBonnet=sstep(20.5,22.5,t)*(1-sstep(29.5,31.5,t));
+  if(bonnet){bonnet.traverse(o=>{if(o.isMesh){
+    if(!o.userData.origMat)o.userData.origMat=o.material;
+    if(ghostBonnet>0.02){o.material=o.userData.origMat.clone();o.material.transparent=true;o.material.opacity=1-ghostBonnet*0.82;o.material.depthWrite=false;}
+    else o.material=o.userData.origMat;
+  }});}
+  /* bekas selip tumbuh di belakang ban depan selama S1 */
+  const skidLen=clamp(p.z+3.4,0.1,5.2);
+  skids.forEach((sk,i)=>{
+    sk.scale.y=skidLen;
+    sk.position.z=p.z+1.46-skidLen/2;
+    sk.position.x=p.x+(i?0.8:-0.8)*Math.cos(p.yaw);
+    sk.material.opacity=t<30.4?0.78:0.4;
+  });
+  /* asap ban depan selama selip + denyut lepas-pasang */
+  const smokeAmt=t<6.54?1:(t<30.4?0.45:0.08);
+  for(const sp of smokes){
+    const life=((t*0.55+sp.userData.ph)%1);
+    const wx=p.x+sp.userData.side*0.82,wz=p.z+1.35;
+    sp.position.set(wx+sp.userData.drift*life*1.6,0.14+life*sp.userData.rise*0.75,wz-life*2.6);
+    const sc=0.55+life*1.9;sp.scale.set(sc,sc*0.72,1);
+    sp.material.opacity=smokeAmt*0.34*Math.sin(life*Math.PI);
+    sp.material.rotation=sp.userData.ph*6.28+life*1.4;
+  }
+  /* jalur perbandingan + mobil hantu rem biasa S7 */
+  const cmp=sstep(43.34,44.6,t);
+  pathRed.material.opacity=cmp*0.85*(1-sstep(49.28,50.3,t));
+  pathGreen.material.opacity=cmp*0.85*(1-sstep(49.28,50.3,t));
+  ghost.visible=t>=43.34&&t<49.28;
+  if(ghost.visible){
+    const gf=sstep(43.34,46.8,t);
+    ghost.position.set(0.55,0,lerp(0.4,5.15,gf));
+    ghost.rotation.set(0.02*(1-gf),0.05,0);
+  }
+  if(doorFL)doorFL.rotation.y=-0.95*(sstep(37.2,38.6,t)*(1-sstep(42.6,43.8,t)));
+  scene.updateMatrixWorld(true);
+  _car.set(p.x,0,p.z);
+  wheels.Wheel_FL.getWorldPosition(_wheel);
+  modulator.getWorldPosition(_mod);
+  pedalPad.getWorldPosition(_pedal);
+  sensorBody.getWorldPosition(_sensor);
+  ring.getWorldPosition(_ring);
+  const gw=ghost.getObjectByName('Wheel_FL');
+  if(gw)gw.getWorldPosition(_ghostW);
+  camAt(t);
+  renderer.render(scene,camera);
+
+  /* overlay */
+  const hookOn=t<6.54;
+  $('hook').style.display=hookOn?'block':'none';
+  $('flabel').style.display=(hookOn||t>=49.28)?'block':'none';
+  const h2=$('head2'),hl=headline(t);
+  if(hl){h2.style.display='block';h2.innerHTML=hl;}else h2.style.display='none';
+  $('cta').style.display=(t>=26.82&&t<30.4)?'block':'none';
+  const bn=$('bignum');
+  if(t>=26.82&&t<30.4){bn.style.display='block';bn.innerHTML='15×<small>LEPAS-PASANG / DETIK</small>';}
+  else bn.style.display='none';
+  /* titik penunjuk tepat di permukaan objek (proyeksi posisi dunia) */
+  const tyre=_wheel.clone();tyre.x+=0.14;tyre.y-=0.05;
+  if(hookOn)placeTag('RODA HAMPIR TERKUNCI',tyre,-120,-150);
+  else if(t>=8.28&&t<10.12)placeTag('CAKRAM + KALIPER',tyre,150,-120);
+  else if(t>=13.96&&t<17.24)placeTag('SENSOR RODA',_sensor,150,-110);
+  else if(t>=17.24&&t<21.64)placeTag('RODA MAU TERKUNCI',tyre,150,-130);
+  else if(t>=21.64&&t<26.82)placeTag('MODUL ABS: KATUP + POMPA',_mod,-40,-170);
+  else if(t>=30.4&&t<33.96)placeTag('RODA TETAP BERPUTAR',tyre,-110,-140);
+  else if(t>=37.74&&t<40.4)placeTag('PEDAL BERGETAR',_pedal,140,-120);
+  else if(t>=40.4&&t<43.34)placeTag('KATUP MEMBUKA-MENUTUP',_pedal,120,-150);
+  else if(t>=43.34&&t<44.96)placeTag('REM BIASA: MELUNCUR LURUS',_ghostW,60,-170);
+  else if(t>=44.96&&t<49.28)placeTag('ABS: BISA MENGHINDAR',tyre,-120,-160);
+  else placeTag(null);
+  let cue=CUES[0];for(const c of CUES)if(t>=c[0])cue=c;
+  const ws=cue[2].split(' ');let on=0;cue[3].forEach((s,j)=>{if(t>=s)on=j});
+  $('sub').innerHTML=ws.map((w,j)=>j===on?`<span class="on">${w}</span>`:w).join(' ');
+}
+const aud=document.getElementById('aud');let playing=false;
+function loop(){if(playing){draw(Math.min(aud.currentTime,DUR));if(!aud.paused)requestAnimationFrame(loop);}}
+const bar=document.getElementById('bar');
+SCENES.forEach((s,i)=>{const b=document.createElement('button');b.textContent='S'+(i+1);
+  b.onclick=()=>{aud.currentTime=s+.01;draw(s+.01);};bar.appendChild(b);});
+const play=document.createElement('button');play.textContent='▶ Putar Semua';
+play.onclick=()=>{aud.currentTime=0;aud.play();playing=true;loop();};bar.appendChild(play);
+const rec=document.createElement('button');rec.textContent='● REC';rec.className='rec';
+rec.onclick=async()=>{const cs=renderer.domElement.captureStream(30);
+  const ac=new AudioContext(),src=ac.createMediaElementSource(aud),dst=ac.createMediaStreamDestination();
+  src.connect(dst);src.connect(ac.destination);
+  const stream=new MediaStream([...cs.getVideoTracks(),...dst.stream.getAudioTracks()]);
+  const mr=new MediaRecorder(stream,{mimeType:'video/webm'}),ch=[];
+  mr.ondataavailable=e=>ch.push(e.data);
+  mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='rem-abs-rekaman.webm';a.click();};
+  aud.currentTime=0;await aud.play();playing=true;loop();mr.start();rec.textContent='■ STOP';
+  rec.onclick=()=>{mr.stop();aud.pause();};aud.onended=()=>{setTimeout(()=>{if(mr.state!=='inactive')mr.stop();},500);};};
+bar.appendChild(rec);
+const params=new URLSearchParams(location.search);
+draw(parseFloat(params.get('t')||'0'));
+if(params.get('still')==='1')bar.style.display='none';
+window.__ready=true;
+document.title='READY';
+</script></body></html>
