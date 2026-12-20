@@ -1,0 +1,330 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ELCB — 30 miliampere bisa fatal</title>
+<style>
+html,body{margin:0;background:#101418;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
+#stage{position:relative;width:100vw;height:100dvh;max-width:56.25dvh;margin:auto;background:#232a31;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ov{position:absolute;inset:0;pointer-events:none;color:#fff}
+#hook{position:absolute;top:3%;left:5%;right:5%;font-size:clamp(25px,7.4vw,52px);font-weight:900;line-height:1.14;text-shadow:0 3px 0 rgba(0,0,0,.8),0 0 18px rgba(0,0,0,.6)}
+#hook .y,#head2 .y{color:#ffd400}
+#head2{position:absolute;top:3.4%;left:5%;right:5%;font-size:clamp(22px,6.2vw,44px);font-weight:900;line-height:1.16;text-shadow:0 3px 0 rgba(0,0,0,.8),0 0 18px rgba(0,0,0,.6);display:none}
+#badge{position:absolute;top:16.5%;left:5%;background:#ffd400;color:#141414;font-weight:900;font-size:clamp(20px,6vw,44px);padding:.15em .5em;border-radius:.28em;transform:rotate(-3deg);box-shadow:0 4px 0 rgba(0,0,0,.4)}
+#sub{position:absolute;left:5%;right:5%;bottom:11.5%;text-align:center;font-size:clamp(16px,4.6vw,32px);font-weight:800;line-height:1.3;background:rgba(5,10,16,.45);border-radius:.45em;padding:.45em .5em;text-shadow:0 2px 0 #000}
+#sub .on{color:#ffd400}
+.tag{position:absolute;background:rgba(10,14,20,.85);border:2px solid #ffd400;color:#fff;font-weight:900;font-size:clamp(14px,4vw,27px);padding:.22em .5em;border-radius:.38em;text-shadow:0 2px 0 #000;white-space:nowrap}
+.tag .y{color:#ffd400}
+#tagkabel{right:5%;bottom:29%}
+#tagbocor{left:5%;bottom:23%}
+#bignum{position:absolute;top:18%;left:0;right:0;text-align:center;font-size:clamp(44px,13vw,96px);font-weight:900;color:#ffd400;text-shadow:0 4px 0 #000,0 0 26px rgba(255,160,0,.55);display:none}
+#leader{position:absolute;inset:0;width:100%;height:100%}
+#ptag{position:absolute;background:#ffd400;color:#141414;font-weight:900;letter-spacing:.04em;font-size:clamp(14px,3.9vw,27px);padding:.22em .5em;border-radius:.28em;transform:translate(-50%,-50%) rotate(-3deg);box-shadow:0 3px 10px rgba(0,0,0,.4);white-space:nowrap;display:none}
+#cta{position:absolute;top:11.5%;right:5%;background:rgba(0,0,0,.58);border-radius:.6em;padding:.4em .6em;font-weight:900;font-size:clamp(14px,4vw,28px);display:none;text-shadow:0 2px 0 #000}
+#bar{position:absolute;bottom:0;left:0;right:0;display:flex;gap:5px;padding:7px;background:rgba(8,16,24,.74);z-index:5;justify-content:center;flex-wrap:wrap}
+#bar button{background:#26303c;color:#fff;border:1px solid #46566a;border-radius:6px;padding:8px 11px;font-weight:700;font-size:14px}
+#bar button.rec{background:#7a1620}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.min.js","three/addons/":"./addons/"}}</script>
+</head><body>
+<div id="stage">
+<canvas id="gl"></canvas>
+<div id="ov">
+  <div id="hook"><span class="y">30 miliampere</span> lewat tubuhmu bisa fatal.</div>
+  <div id="head2"></div>
+  <div id="badge">ELCB</div>
+  <svg id="leader" viewBox="0 0 720 1280" preserveAspectRatio="none">
+    <line id="leadline" x1="0" y1="0" x2="0" y2="0" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <circle id="leaddot" cx="0" cy="0" r="9" fill="#ffd400" stroke="#fff" stroke-width="3"/>
+  </svg>
+  <div class="tag" id="tagkabel">KABEL RUSAK</div>
+  <div class="tag" id="tagbocor">ARUS BOCOR <span class="y">ke tanah</span></div>
+  <div id="bignum"></div>
+  <div id="ptag"></div>
+  <div id="cta">&#10084; Like &middot; &#8599; Share &middot; + Follow</div>
+  <div id="sub"></div>
+</div>
+<div id="bar"></div>
+</div>
+<audio id="aud" src="narasi.mp3" preload="auto"></audio>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+/* ELCB video penuh 8 adegan. Model "DIN Rail Breakers" vinish.dev CC BY 4.0.
+   Narasi Kore satu take naskah bersih 49,66 dtk, 133 kata/mnt. */
+const W=720,H=1280,DUR=49.66;
+const SCENES=[0,5.46,11.78,20.12,30.0,36.68,42.18,47.56];
+const CUES=[
+[0,2.84,"Tiga puluh miliampere lewat tubuhmu bisa fatal.",[0,.34,.9,1.26,1.6,2.1,2.38]],
+[3.36,5.0,"Alat kecil ini yang memutusnya.",[3.36,3.72,4.0,4.22,4.4]],
+[5.46,8.76,"Namanya ELCB, atau RCCB.",[5.46,6.14,7.16,7.56]],
+[8.82,11.06,"Dan ia tidak menunggu listriknya korslet dulu.",[8.82,9.08,9.34,9.54,9.98,10.42,10.82]],
+[11.78,15.74,"Di dalamnya, kabel fasa dan netral melewati satu cincin besi yang sama.",[11.78,12.84,13.1,13.46,13.7,14.04,14.44,14.72,15.08,15.34,15.46]],
+[16.5,19.42,"Arus keluar dan arus pulang harus selalu sama besar.",[16.5,16.8,17.08,17.38,17.64,18.02,18.48,18.92,19.08]],
+[20.12,25.04,"Kalau sebagian arus bocor ke tanah, apalagi lewat tubuhmu, arus pulangnya berkurang.",[20.12,20.36,20.8,21.1,21.38,21.54,22.18,22.64,22.9,23.78,24.02,24.5]],
+[25.62,29.34,"Selisih sekecil tiga puluh miliampere langsung terdeteksi cincin itu.",[25.62,26.14,26.66,27.06,27.86,28.28,28.84,29.14]],
+[30.0,32.74,"Mekanismenya lepas dan listrik terputus,",[30.0,30.9,31.08,31.66,32.12]],
+[33.16,36.42,"pada arus bocor besar hanya dalam empat puluh milidetik.",[33.16,33.48,33.7,33.94,34.32,34.74,35.06,35.56]],
+[36.68,41.52,"Itu penting, karena arus sekecil itu sudah bisa membuat tanganmu tidak mampu melepas pegangan.",[36.68,36.9,37.68,37.9,38.38,38.72,38.96,39.16,39.4,39.72,40.14,40.34,40.78,41.12]],
+[42.18,44.44,"MCB menjaga kabelmu dari korsleting.",[42.18,42.78,43.14,43.62,43.82]],
+[44.88,47.14,"Alat kecil ini menjaga manusianya.",[44.88,45.2,45.48,45.72,46.38]],
+[47.56,49.44,"Video apa yang mau kamu tonton selanjutnya?",[47.56,47.84,48.08,48.26,48.4,48.58,48.84]]];
+const canvas=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H,false);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,W/H,.05,30);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,f)=>a+(b-a)*f;
+const sstep=(a,b,x)=>{const f=clamp((x-a)/(b-a),0,1);return f*f*(3-2*f)};
+scene.add(new THREE.HemisphereLight(0xdfe8f2,0x2a2f26,.95));
+const key=new THREE.DirectionalLight(0xfff2dd,2.7);key.position.set(.8,1.2,1.4);
+key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+key.shadow.camera.left=-.7;key.shadow.camera.right=.7;key.shadow.camera.top=.8;key.shadow.camera.bottom=-.8;
+scene.add(key);
+const rim=new THREE.DirectionalLight(0xbfd9ff,1.15);rim.position.set(-.9,.5,.9);scene.add(rim);
+const wall=new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshStandardMaterial({color:0x2c343c,roughness:.96}));
+wall.position.set(0,.2,-.06);wall.receiveShadow=true;scene.add(wall);
+const M=(c,r=.5,m=.1)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const ghostMats=[];const cream=new THREE.Color(0xf3ead2);
+new GLTFLoader().load('./din-rail-breakers.glb',g=>{
+  const panel=g.scene;scene.add(panel);
+  panel.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    o.material=mats.map(mt=>{const c=mt.clone();
+      if(/Plastic_(White|Light|Grey)/.test(c.name)){c.transparent=true;c.userData.base=c.color.clone();ghostMats.push(c);}
+      if(c.name==='Plastic_Smoke'){c.transparent=true;c.userData.cover=true;ghostMats.push(c);}
+      return c;});
+    if(o.material.length===1)o.material=o.material[0];});
+  draw(curT);
+},undefined,e=>console.error(e));
+/* marking 30 mA di unit RCD */
+(function(){const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');
+x.fillStyle='#f4f6f8';x.fillRect(0,0,512,256);x.strokeStyle='#9aa4ae';x.lineWidth=10;x.strokeRect(8,8,496,240);
+x.fillStyle='#16202b';x.textAlign='center';x.font='900 118px Arial';x.fillText('30 mA',256,128);
+x.font='700 54px Arial';x.fillStyle='#3c4a58';x.fillText('RCCB · 40A · 230V',256,208);
+const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
+const plate=new THREE.Mesh(new THREE.PlaneGeometry(.040,.020),new THREE.MeshStandardMaterial({map:tex,roughness:.55}));
+plate.position.set(-.138,.2095,.0775);scene.add(plate);})();
+/* prop kabel rusak (sama proof v2) */
+const grp=new THREE.Group();grp.position.set(-.125,.104,-.045);scene.add(grp);
+const black=M(0x191d21,.6),copper=M(0xd97c3f,.35,.85);
+const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(.34,-.055,.20),new THREE.Vector3(.24,-.028,.215),new THREE.Vector3(.155,-.006,.225),new THREE.Vector3(.105,.012,.23)]);
+const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,32,.0095,14),black);cable.castShadow=true;grp.add(cable);
+const peel=new THREE.Mesh(new THREE.CylinderGeometry(.0045,.011,.03,14,1,true),black);
+peel.position.set(.093,.016,.231);peel.rotation.z=1.15;grp.add(peel);
+const core=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.04,10),copper);
+core.position.set(.072,.024,.232);core.rotation.z=1.25;grp.add(core);
+for(let i=0;i<7;i++){const s=new THREE.Mesh(new THREE.CylinderGeometry(.0008,.0008,.020,5),copper);
+  const a=(i/6-.5)*1.5;s.position.set(.058+Math.sin(a)*.008,.030+Math.cos(a)*.010,.232+(i%3-1)*.004);
+  s.rotation.z=1.25+a;grp.add(s);}
+const sparkPos=new THREE.Vector3(.052,.036,.235);
+const sc=document.createElement('canvas');sc.width=sc.height=256;const sx=sc.getContext('2d');sx.translate(128,128);
+const grd=sx.createRadialGradient(0,0,0,0,0,120);
+grd.addColorStop(0,'rgba(255,255,240,1)');grd.addColorStop(.25,'rgba(255,214,64,.95)');
+grd.addColorStop(.6,'rgba(255,122,0,.45)');grd.addColorStop(1,'rgba(255,90,0,0)');
+sx.fillStyle=grd;sx.beginPath();sx.arc(0,0,120,0,7);sx.fill();
+sx.strokeStyle='rgba(255,240,180,.95)';sx.lineCap='round';
+for(const[a,l,w]of[[.1,118,7],[1.2,92,5],[2.2,110,6],[3.3,84,5],[4.2,112,6],[5.3,90,5],[5.9,70,4]]){
+  sx.lineWidth=w;sx.beginPath();sx.moveTo(0,0);sx.lineTo(Math.cos(a)*l,Math.sin(a)*l);sx.stroke();}
+const spark=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(sc),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.9}));
+spark.position.copy(sparkPos);spark.scale.set(.068,.068,1);grp.add(spark);
+const glow=new THREE.PointLight(0xffa028,.10,.45);glow.position.copy(sparkPos);grp.add(glow);
+const yel=new THREE.MeshBasicMaterial({color:0xffd400});
+const leakPts=[[.052,.030],[.068,.008],[.046,-.012],[.062,-.030],[.050,-.046]];
+const leakSegs=[];
+for(let i=0;i<leakPts.length-1;i++){const a=new THREE.Vector3(leakPts[i][0],leakPts[i][1],.233),b=new THREE.Vector3(leakPts[i+1][0],leakPts[i+1][1],.233);
+  const seg=new THREE.Mesh(new THREE.CylinderGeometry(.0028,.0028,a.distanceTo(b),8),yel.clone());
+  seg.position.copy(a).lerp(b,.5);
+  seg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());
+  grp.add(seg);leakSegs.push(seg);}
+[[.052,.007],[.036,.014],[.020,.021]].forEach(([w,dy])=>{
+  const bar=new THREE.Mesh(new THREE.BoxGeometry(w,.0035,.0035),yel);
+  bar.position.set(.050,-.046-dy,.233);grp.add(bar);});
+/* pulsa bocor turun zigzag */
+const leakPulses=[];for(let i=0;i<5;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(.0045,10,10),new THREE.MeshBasicMaterial({color:0xffe45e}));grp.add(s);leakPulses.push(s);}
+/* mekanisme dalam RCD: toroid + konduktor + kontak */
+const mech=new THREE.Group();mech.position.set(-.138,.178,.042);mech.scale.setScalar(.58);scene.add(mech);
+const toroid=new THREE.Group();mech.add(toroid);
+const tcore=new THREE.Mesh(new THREE.TorusGeometry(.024,.0095,16,44),M(0x3a3f45,.42,.75));tcore.castShadow=true;toroid.add(tcore);
+for(let i=0;i<24;i++){const a=i/24*Math.PI*2;
+  const w=new THREE.Mesh(new THREE.TorusGeometry(.010,.0016,8,16),copper);
+  w.position.set(Math.cos(a)*.024,Math.sin(a)*.024,0);w.rotation.y=-a;w.rotation.x=Math.PI/2;w.rotateY(a);toroid.add(w);}
+const torGlow=new THREE.Mesh(new THREE.TorusGeometry(.024,.0115,16,44),
+  new THREE.MeshBasicMaterial({color:0xffd400,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+toroid.add(torGlow);
+function conductor(x,color){const c=new THREE.Mesh(new THREE.CylinderGeometry(.0035,.0035,.115,12),M(color,.45,.15));
+  c.position.set(x,0,.002);mech.add(c);return c;}
+conductor(-.007,0x7a3b16);conductor(.007,0x1c4fa0);
+const armPivot=new THREE.Group();armPivot.position.set(-.016,.040,.004);mech.add(armPivot);
+const arm=new THREE.Mesh(new THREE.BoxGeometry(.034,.004,.010),copper);arm.position.set(.016,0,0);armPivot.add(arm);
+for(const x of[-.007,.007]){const pad=new THREE.Mesh(new THREE.CylinderGeometry(.0045,.0045,.004,12),M(0xb9c1c9,.28,.95));
+  pad.position.set(x+.016,.004,0);armPivot.add(pad);
+  const fix=new THREE.Mesh(new THREE.CylinderGeometry(.0045,.0045,.004,12),M(0xb9c1c9,.28,.95));
+  fix.position.set(x,.048,.004);mech.add(fix);}
+mech.visible=false;
+/* pulsa fasa turun / netral naik */
+function mkPulses(color){const arr=[];for(let i=0;i<6;i++){
+  const s=new THREE.Mesh(new THREE.SphereGeometry(.0032,10,10),new THREE.MeshBasicMaterial({color}));
+  mech.add(s);arr.push(s);}return arr;}
+const pFasa=mkPulses(0xff7b00),pNetral=mkPulses(0x2f8fff);
+/* tuas biru overlay tepat di atas tuas asli, berputar saat trip */
+const leverPivot=new THREE.Group();leverPivot.position.set(-.138,.181,.080);scene.add(leverPivot);
+const lever=new THREE.Mesh(new THREE.BoxGeometry(.031,.016,.006),new THREE.MeshStandardMaterial({color:0x2f6fd0,roughness:.45,transparent:true}));
+lever.position.set(0,-.008,0);leverPivot.add(lever);
+/* tangan manekin menggenggam kabel (S6) */
+const hand=new THREE.Group();scene.add(hand);
+const skin=M(0xd9a077,.65);
+const palm=new THREE.Mesh(new THREE.SphereGeometry(.030,20,16),skin);
+palm.scale.set(1.25,.8,.75);palm.position.set(.045,-.028,0);palm.castShadow=true;hand.add(palm);
+for(let i=0;i<4;i++){const f=new THREE.Mesh(new THREE.CapsuleGeometry(.0075,.030,6,12),skin);
+  f.position.set(-.002+i*.013,-.006,.006);f.rotation.z=.5;f.rotation.x=.9;f.castShadow=true;hand.add(f);}
+const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.008,.026,6,12),skin);
+thumb.position.set(.018,.012,-.008);thumb.rotation.z=-.7;thumb.rotation.x=-.6;hand.add(thumb);
+hand.position.set(.02,.095,.20);hand.rotation.z=-.35;hand.scale.setScalar(.85);hand.visible=false;
+/* kamera satu jalur */
+const CAM=[[0,[-.05,.29,.74],[-.07,.17,.05]],[5.46,[-.035,.275,.63],[-.07,.17,.05]],
+[8.82,[-.095,.245,.40],[-.135,.185,.05]],[11.78,[-.095,.245,.40],[-.135,.185,.05]],
+[14.5,[-.075,.235,.345],[-.135,.180,.04]],[20.12,[-.06,.23,.40],[-.115,.17,.05]],
+[25.62,[-.07,.235,.36],[-.13,.18,.04]],[30.0,[-.085,.24,.37],[-.135,.183,.05]],
+[33.16,[-.085,.24,.37],[-.135,.183,.05]],[36.68,[-.085,.24,.37],[-.135,.183,.05]],
+[38.9,[-.01,.19,.48],[-.02,.115,.07]],[41.0,[.01,.17,.44],[0,.10,.09]],
+[42.18,[-.02,.24,.60],[-.045,.165,.04]],[47.56,[-.02,.24,.60],[-.045,.165,.04]],[49.66,[-.04,.28,.72],[-.07,.17,.05]]];
+const _p1=new THREE.Vector3(),_p2=new THREE.Vector3(),_l1=new THREE.Vector3(),_l2=new THREE.Vector3();
+function camAt(t){let i=0;CAM.forEach((c,j)=>{if(t>=c[0])i=j});
+  const a=CAM[i],b=CAM[Math.min(i+1,CAM.length-1)];
+  const f=b[0]>a[0]?sstep(a[0],b[0],t):0;
+  _p1.fromArray(a[1]);_p2.fromArray(b[1]);_l1.fromArray(a[2]);_l2.fromArray(b[2]);
+  camera.position.lerpVectors(_p1,_p2,f);camera.lookAt(_l1.lerp(_l2,f));}
+const $=id=>document.getElementById(id);
+const _proj=new THREE.Vector3();
+function placeTag(text,world,dx,dy){
+  const tag=$('ptag');
+  if(!text){tag.style.display='none';$('leadline').setAttribute('opacity','0');$('leaddot').setAttribute('opacity','0');return;}
+  _proj.copy(world).project(camera);
+  const x=(_proj.x*.5+.5)*720,y=(-_proj.y*.5+.5)*1280;
+  const tx=clamp(x+dx,150,570),ty=clamp(y+dy,170,1040);
+  tag.textContent=text;tag.style.display='block';
+  tag.style.left=(tx/720*100)+'%';tag.style.top=(ty/1280*100)+'%';
+  const line=$('leadline'),dot=$('leaddot');
+  line.setAttribute('opacity','1');dot.setAttribute('opacity','1');
+  line.setAttribute('x1',tx);line.setAttribute('y1',ty+20);
+  line.setAttribute('x2',x);line.setAttribute('y2',y);
+  dot.setAttribute('cx',x);dot.setAttribute('cy',y);}
+const RCD=new THREE.Vector3(-.138,.172,.083),TEST=new THREE.Vector3(-.138,.148,.083),
+TOR=new THREE.Vector3(-.138,.158,.055),FASA=new THREE.Vector3(-.142,.142,.05),
+NETRAL=new THREE.Vector3(-.134,.142,.05),MCB=new THREE.Vector3(-.064,.179,.083),
+SPARKW=new THREE.Vector3(-.073,.140,.190),HANDW=new THREE.Vector3(.015,.10,.21);
+function headline(t){
+  if(t<5.46)return null;
+  if(t<8.82)return 'Namanya <span class="y">ELCB</span>, atau RCCB';
+  if(t<11.78)return 'Tidak menunggu <span class="y">korslet</span> dulu';
+  if(t<16.5)return 'Fasa dan netral lewat <span class="y">satu cincin besi</span>';
+  if(t<20.12)return 'Arus keluar = arus pulang, <span class="y">selalu sama</span>';
+  if(t<25.62)return 'Arus bocor ke tanah, pulangnya <span class="y">berkurang</span>';
+  if(t<30.0)return 'Selisih <span class="y">30 miliampere</span> terdeteksi';
+  if(t<33.16)return 'Mekanismenya lepas, listrik <span class="y">terputus</span>';
+  if(t<36.68)return 'Hanya dalam <span class="y">40 milidetik</span>';
+  if(t<42.18)return 'Tanganmu <span class="y">tidak mampu melepas</span> pegangan';
+  if(t<44.88)return 'MCB menjaga <span class="y">kabelmu</span>';
+  if(t<47.56)return 'ELCB menjaga <span class="y">manusianya</span>';
+  return 'Video apa yang mau kamu tonton <span class="y">selanjutnya</span>?';}
+let curT=0;
+function draw(t){curT=t;
+  const trip=sstep(30.35,30.75,t);
+  const live=1-trip;
+  const ghost=sstep(11.9,13.2,t)*(1-sstep(35.8,36.9,t));
+  for(const m of ghostMats){
+    if(m.userData.cover)m.opacity=lerp(.45,.05,ghost);
+    else{m.opacity=lerp(1,.14,ghost);m.color.copy(m.userData.base).lerp(cream,ghost*.85);}}
+  mech.visible=ghost>.02;
+  torGlow.material.opacity=(t>=25.62&&t<30.4)?.55+.35*Math.sin(t*9):0;
+  armPivot.rotation.z=trip*.55;
+  leverPivot.rotation.x=-trip*.85;lever.material.opacity=1-.62*ghost;
+  /* percikan hidup sebelum trip, mati sesudah */
+  const flick=live*(0.75+0.25*Math.sin(t*37)+0.15*Math.sin(t*61));
+  spark.material.opacity=.9*flick;
+  const ss=.056*(0.85+0.3*flick);spark.scale.set(ss,ss,1);
+  spark.material.rotation=t*2.7;
+  glow.intensity=.10*flick;
+  leakSegs.forEach((s,i)=>{s.material.color.setHex(live>.5?0xffd400:0x6b5a14);});
+  leakPulses.forEach((s,i)=>{const f=((t*.55+i/5)%1);
+    const seg=Math.min(3,Math.floor(f*4)),lf=f*4-seg;
+    s.position.set(lerp(leakPts[seg][0],leakPts[seg+1][0],lf),lerp(leakPts[seg][1],leakPts[seg+1][1],lf),.236);
+    s.visible=live>.5;});
+  /* pulsa arus: sehat sama besar; S4 netral berkurang (lebih jarang+redup) */
+  const leakOn=sstep(20.12,21.5,t)*(1-trip);
+  pFasa.forEach((s,i)=>{const f=((t*.5+i/6)%1);s.position.set(-.007,.055-f*.11,.006);s.visible=mech.visible&&live>.1;});
+  pNetral.forEach((s,i)=>{const f=((t*.5+i/6)%1);s.position.set(.007,-.055+f*.11,.006);
+    s.visible=mech.visible&&live>.1&&!(leakOn>.5&&i%2===1);
+    s.scale.setScalar(1-.45*leakOn);});
+  toroid.rotation.z=Math.sin(t*2.2)*.02;
+  /* tangan S6 bergetar menggenggam, lepas setelah trip diceritakan */
+  const handOn=sstep(38.9,39.6,t)*(1-sstep(41.6,42.2,t));
+  hand.visible=handOn>.02;
+  if(hand.visible){hand.position.set(.02+Math.sin(t*43)*.0016*handOn,.095+Math.cos(t*51)*.0016*handOn,.20);
+    hand.scale.setScalar(Math.max(.01,handOn)*.85);}
+  camAt(t);
+  renderer.render(scene,camera);
+  /* overlay */
+  const hookOn=t<5.46;
+  $('hook').style.display=hookOn?'block':'none';
+  $('badge').style.display=hookOn?'block':'none';
+  $('tagkabel').style.display=hookOn?'block':'none';
+  $('tagbocor').style.display=hookOn?'block':'none';
+  const hl=headline(t),h2=$('head2');
+  if(hl){h2.style.display='block';h2.innerHTML=hl;}else h2.style.display='none';
+  $('cta').style.display=(t>=25.62&&t<29.34)?'block':'none';
+  const big=$('bignum');
+  if(t>=26.66&&t<30.0){big.style.display='block';big.textContent='SELISIH 30 mA';}
+  else if(t>=35.06&&t<36.68){big.style.display='block';big.textContent='40 ms';}
+  else big.style.display='none';
+  if(hookOn)placeTag('',RCD,0,0),placeDotOnly(RCD);
+  else if(t>=6.14&&t<8.82)placeTag('ELCB / RCCB',RCD,150,-110);
+  else if(t>=8.82&&t<11.78)placeTag('TOMBOL TEST',TEST,160,-70);
+  else if(t>=13.1&&t<14.04)placeTag('FASA',FASA,-130,-80);
+  else if(t>=13.7&&t<14.72)placeTag('NETRAL',NETRAL,140,-80);
+  else if(t>=14.72&&t<20.12)placeTag('CINCIN BESI',TOR,160,60);
+  else if(t>=21.1&&t<25.62)placeTag('ARUS BOCOR',SPARKW,60,-230);
+  else if(t>=25.62&&t<30.0)placeTag('TERDETEKSI',TOR,-160,70);
+  else if(t>=30.0&&t<33.16)placeTag('TRIP!',RCD,150,-90);
+  else if(t>=39.72&&t<42.18)placeTag('TIDAK BISA MELEPAS',HANDW,120,-110);
+  else if(t>=42.18&&t<44.88)placeTag('MCB',MCB,130,-100);
+  else if(t>=44.88&&t<47.56)placeTag('ELCB',RCD,-140,-100);
+  else placeTag(null);
+  let cue=CUES[0];for(const c of CUES)if(t>=c[0])cue=c;
+  const ws=cue[2].split(' ');let on=0;cue[3].forEach((s,j)=>{if(t>=s)on=j});
+  $('sub').innerHTML=ws.map((w,j)=>j===on?`<span class="on">${w}</span>`:w).join(' ');
+}
+function placeDotOnly(world){
+  _proj.copy(world).project(camera);
+  const x=(_proj.x*.5+.5)*720,y=(-_proj.y*.5+.5)*1280;
+  const line=$('leadline'),dot=$('leaddot');
+  line.setAttribute('opacity','1');dot.setAttribute('opacity','1');
+  line.setAttribute('x1',150);line.setAttribute('y1',255);
+  line.setAttribute('x2',x);line.setAttribute('y2',y);
+  dot.setAttribute('cx',x);dot.setAttribute('cy',y);}
+const aud=$('aud');let playing=false;
+function loop(){if(playing){draw(Math.min(aud.currentTime,DUR));if(!aud.paused)requestAnimationFrame(loop);}}
+const bar=$('bar');
+SCENES.forEach((s,i)=>{const b=document.createElement('button');b.textContent='S'+(i+1);
+  b.onclick=()=>{aud.currentTime=s+.01;draw(s+.01);};bar.appendChild(b);});
+const play=document.createElement('button');play.textContent='▶ Putar Semua';
+play.onclick=()=>{aud.currentTime=0;aud.play();playing=true;loop();};bar.appendChild(play);
+const rec=document.createElement('button');rec.textContent='● REC';rec.className='rec';
+rec.onclick=async()=>{const cs=renderer.domElement.captureStream(30);
+  const ac=new AudioContext(),src=ac.createMediaElementSource(aud),dst=ac.createMediaStreamDestination();
+  src.connect(dst);src.connect(ac.destination);
+  const stream=new MediaStream([...cs.getVideoTracks(),...dst.stream.getAudioTracks()]);
+  const mr=new MediaRecorder(stream,{mimeType:'video/webm'}),ch=[];
+  mr.ondataavailable=e=>ch.push(e.data);
+  mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='elcb-rekaman.webm';a.click();};
+  aud.currentTime=0;await aud.play();playing=true;loop();mr.start();rec.textContent='■ STOP';
+  rec.onclick=()=>{mr.stop();aud.pause();};aud.onended=()=>{setTimeout(()=>{if(mr.state!=='inactive')mr.stop();},500);};};
+bar.appendChild(rec);
+const params=new URLSearchParams(location.search);
+draw(parseFloat(params.get('t')||'0'));
+if(params.get('still')==='1')bar.style.display='none';
+window.__ready=true;document.title='READY';
+</script></body></html>
