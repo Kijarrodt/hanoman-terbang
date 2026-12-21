@@ -9,7 +9,7 @@
 #badge{position:absolute;left:5%;top:19%;background:#c8102e;border:3px solid #fff;border-radius:14px;padding:1cqw 3cqw;font-weight:900;font-size:6cqw;text-shadow:0 2px 0 #000}
 #big{position:absolute;right:4%;top:26%;font-weight:900;font-size:12.5cqw;color:#bfe9ff;text-shadow:0 3px 0 #000,0 0 18px #38b6ff}
 #tag{position:absolute;background:rgba(10,14,20,.88);border:2px solid #ffd21a;border-radius:10px;padding:.8cqw 2.4cqw;font-weight:800;font-size:4.6cqw;white-space:nowrap;transform:translate(-50%,-50%)}
-#cta{position:absolute;left:50%;top:52%;transform:translateX(-50%);background:rgba(200,16,46,.92);border:3px solid #fff;border-radius:999px;padding:1.6cqw 5cqw;font-weight:900;font-size:5.2cqw;white-space:nowrap;display:none}
+#cta{position:absolute;left:50%;top:44%;transform:translateX(-50%);background:rgba(200,16,46,.92);border:3px solid #fff;border-radius:999px;padding:1.6cqw 5cqw;font-weight:900;font-size:5.2cqw;white-space:nowrap;display:none}
 #sub{position:absolute;bottom:9%;left:5%;right:5%;text-align:center;font-size:6cqw;font-weight:800;line-height:1.25;text-shadow:0 2px 0 #000,0 0 12px #000}
 #sub .on{color:#ffd21a}
 #stage{container-type:size}
@@ -269,7 +269,7 @@ const TAGS=[
  ['CO₂ CAIR · ±57 BAR',liquidPos,190,-40],
  ['PIPA CELUP',dipPos,200,-190],
  ['ES KERING −78°C',mouth,150,-70],
- ['OKSIGEN TERDESAK',fireBase,175,-390],
+ ['OKSIGEN TERDESAK',fireBase,175,-110],
  ['API LISTRIK',panelPos,-150,-130],
  ['JANGAN PEGANG CORONG',hornSide,120,130],
  ['DASAR API',fireBase,90,-170]];
@@ -351,7 +351,7 @@ function draw(t){
  $('badge').style.display=si===0?'block':'none';
  $('big').style.display=(si===0||si===3||si===6)?'block':'none';
  $('cta').style.display=(si===4&&lt>1.6)?'block':'none';
- const tg=TAGS[si];placeTag(tg[0],tg[1],tg[2],tg[3]);
+ cam.updateMatrixWorld();const tg=TAGS[si];placeTag(tg[0],tg[1],tg[2],tg[3]);
  let cue=CUES[0];for(const c of CUES)if(t>=c[0])cue=c;
  const ws=cue[2].split(' ');let on=0;cue[3].forEach((s,j)=>{if(t>=s)on=j;});
  $('sub').innerHTML=ws.map((w,j)=>j===on?`<span class="on">${w}</span>`:w).join(' ');
