@@ -1,0 +1,265 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{margin:0;box-sizing:border-box}html,body{background:#0b0e13;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:none;text-size-adjust:none}
+#stage{position:absolute;left:50%;top:50%;width:720px;height:1280px;transform-origin:center;background:#141a22;overflow:hidden}
+#gl,#ov{position:absolute;inset:0;width:720px;height:1280px}
+#ov{pointer-events:none;color:#fff}
+.hook{position:absolute;top:44px;left:36px;right:36px;font-size:49px;font-weight:800;line-height:1.16;text-shadow:0 3px 10px #000}
+.hook .y{color:#ffd21f}
+.badge{position:absolute;top:300px;left:36px;background:#c8102e;border:3px solid #fff;border-radius:14px;padding:12px 22px;font-size:40px;font-weight:800}
+.big{position:absolute;top:392px;right:30px;font-size:96px;font-weight:900;color:#ffd21f;text-shadow:0 0 24px rgba(255,210,31,.55),0 4px 8px #000}
+.big small{display:block;font-size:30px;color:#fff;text-align:right;letter-spacing:2px}
+.tag{font-size:27px;position:absolute;background:rgba(0,0,0,.72);border:2px solid #ffd21f;border-radius:10px;padding:9px 14px;font-weight:800;white-space:nowrap}
+.sub{position:absolute;left:36px;right:36px;bottom:170px;text-align:center;font-size:43px;font-weight:800;line-height:1.2;text-shadow:0 3px 10px #000}
+.sub .on{color:#ffd21f}
+#dot{position:absolute;width:30px;height:30px;border-radius:50%;background:transparent;border:5px solid #ffd21f;box-shadow:0 0 0 2px #111;transform:translate(-50%,-50%)}
+#line{position:absolute;height:4px;background:#ffd21f;transform-origin:0 50%}
+#cta{position:absolute;top:210px;right:30px;background:rgba(0,0,0,.72);border:2px solid #ffd21f;border-radius:14px;padding:14px 20px;font-size:32px;font-weight:800;display:none}
+#bar{position:absolute;bottom:15px;left:0;right:0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;z-index:5}
+#bar button{background:#22262e;color:#fff;border:1px solid #555;border-radius:12px;padding:13px 20px;font-weight:700;font-size:26px}
+#bar button.rec{background:#c8102e}
+</style></head><body>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas>
+<div id="ov"><div class="hook" id="hook"></div><div class="badge" id="badge">DONGKRAK HIDROLIK</div>
+<div class="big" id="big">2 TON<small>KAPASITAS MAKSIMUM</small></div>
+<div id="cta">👍 Like · ↗ Share · ＋ Follow</div>
+<div id="line"></div><div id="dot"></div><div class="tag" id="tag"></div><div class="sub" id="sub"></div></div>
+<div id="bar"></div></div>
+<audio id="aud" src="narasi.mp3" preload="auto"></audio>
+<script>
+function fit(){const s=Math.min(innerWidth/720,innerHeight/1280);document.getElementById('stage').style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();
+</script>
+<script type="importmap">{"imports":{"three":"./three.module.min.js","three/addons/":"./addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const $=id=>document.getElementById(id);
+const DUR=45.44, SCENES=[0,4.56,8.64,12.56,16.82,23.48,32.92,37.72];
+const CUES=[[0,3.08,"Alat sekecil ini mengangkat satu sisi mobil.",[0,0.44,0.88,1.32,1.76,2.2,2.64]],[3.08,4.56,"Tenaganya dari mana?",[3.08,3.57,4.07]],[4.56,8.64,"Di dalam tabungnya bukan per atau roda gigi, melainkan oli.",[4.56,4.97,5.38,5.78,6.19,6.6,7.01,7.42,7.82,8.23]],[8.64,12.56,"Tuas kecil ini menekan piston pompa yang sempit.",[8.64,9.13,9.62,10.11,10.6,11.09,11.58,12.07]],[12.56,16.82,"Oli hampir tidak bisa dimampatkan, jadi tekanan menyebar ke segala arah.",[12.56,12.95,13.33,13.72,14.11,14.5,14.88,15.27,15.66,16.05,16.43]],[16.82,23.48,"Tekanan yang sama mendorong piston besar di tengah, dan piston besar menghasilkan gaya jauh lebih besar.",[16.82,17.24,17.65,18.07,18.48,18.9,19.32,19.73,20.15,20.57,20.98,21.4,21.82,22.23,22.65,23.06]],[23.48,27.94,"Katup satu arah menahan oli supaya ram tidak turun di antara pompaan.",[23.48,23.85,24.22,24.59,24.97,25.34,25.71,26.08,26.45,26.83,27.2,27.57]],[27.94,32.92,"Setiap pompaan hanya menaikkan ram sedikit, tetapi bebannya ikut naik.",[27.94,28.44,28.94,29.43,29.93,30.43,30.93,31.43,31.92,32.42]],[32.92,37.72,"Untuk menurunkan, katup pelepas dibuka perlahan dan oli kembali ke tabung.",[32.92,33.36,33.79,34.23,34.67,35.1,35.54,35.97,36.41,36.85,37.28]],[37.72,40.06,"Ingat, dongkrak hanya untuk mengangkat.",[37.72,38.19,38.66,39.12,39.59]],[40.06,43.3,"Sebelum bekerja di bawah mobil, pasang jack stand.",[40.06,40.47,40.87,41.27,41.68,42.09,42.49,42.89]],[43.3,45.44,"Video apa yang mau kamu tonton selanjutnya?",[43.3,43.61,43.91,44.22,44.52,44.83,45.13]]];
+const HEAD=['Alat sekecil ini mengangkat <span class="y">satu sisi mobil.</span> Tenaganya dari mana?','Di dalamnya bukan per, melainkan <span class="y">oli.</span>','Tuas menekan <span class="y">piston pompa sempit.</span>','Tekanan menyebar <span class="y">ke segala arah.</span>','Piston besar, <span class="y">gaya jauh lebih besar.</span>','Katup satu arah <span class="y">menahan ram.</span>','Katup pelepas dibuka, <span class="y">oli kembali.</span>','Dongkrak mengangkat. <span class="y">Jack stand menahan.</span>'];
+const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true});
+renderer.setSize(720,1280,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x141a22);scene.fog=new THREE.Fog(0x141a22,90,190);
+const cam=new THREE.PerspectiveCamera(38,720/1280,.1,400);
+scene.add(new THREE.HemisphereLight(0xdfeaff,0x2a2118,1.15));
+const key=new THREE.DirectionalLight(0xffffff,2.6);key.position.set(-30,55,45);key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-60;key.shadow.camera.right=60;key.shadow.camera.top=70;key.shadow.camera.bottom=-20;scene.add(key);
+const rim=new THREE.DirectionalLight(0x9fc4ff,1.1);rim.position.set(40,30,-35);scene.add(rim);
+const M=(c,r=.45,m=.25)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+function mesh(g,mat,x=0,y=0,z=0,parent=scene){const o=new THREE.Mesh(g,mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+const cyl=(rt,rb,h,s=48)=>new THREE.CylinderGeometry(rt,rb,h,s);
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const ground=mesh(new THREE.PlaneGeometry(240,160),M(0x2b2f36,.95,0),0,0,-6);ground.rotation.x=-Math.PI/2;ground.castShadow=false;
+mesh(box(150,.12,2.2),M(0xd8b62a,.8,0),0,.07,17).castShadow=false;
+for(let i=-3;i<=3;i++)mesh(box(.35,.06,90),M(0x1d2127,.95,0),i*22,.05,8).castShadow=false;
+for(let i=0;i<4;i++)mesh(box(160,.06,.35),M(0x1d2127,.95,0),0,.05,-18+i*20).castShadow=false;
+for(let i=-2;i<=2;i++)mesh(box(34,80,1),M(i%2?0x1c242f:0x202a36,.9,0),i*34,40,-34).castShadow=false;
+// ===== JACK =====
+const jack=new THREE.Group();jack.scale.setScalar(.327);scene.add(jack);
+const red=M(0xb30f22,.34,.35),redD=M(0x8c0b1b,.4,.3),steel=M(0xc9d2da,.22,.9),dark=M(0x24282e,.55,.6),brass=M(0xc9973f,.3,.85);
+const ghostMats=[red,redD];
+const base=mesh(cyl(8.6,9.6,2.6,8),redD,0,1.3,0,jack);base.scale.z=.72;
+mesh(cyl(7.4,8.4,1.6,8),red,0,3.2,0,jack).scale.z=.72;
+const housing=mesh(cyl(4.9,5.3,11.5),red,0,9.4,0,jack);housing.renderOrder=3;
+mesh(new THREE.TorusGeometry(4.95,.42,14,48),redD,0,15.1,0,jack).rotation.x=Math.PI/2;
+mesh(cyl(4.15,4.7,2.2),redD,0,15.9,0,jack);
+const lc=document.createElement('canvas');lc.width=512;lc.height=384;const g=lc.getContext('2d');
+g.fillStyle='#f4f1e8';g.fillRect(0,0,512,384);g.fillStyle='#b30f22';g.fillRect(0,0,512,86);
+g.fillStyle='#fff';g.font='bold 52px Arial';g.textAlign='center';g.fillText('HIDROLIK',256,60);
+g.fillStyle='#16181c';g.font='900 150px Arial';g.fillText('2 TON',256,225);
+g.font='bold 40px Arial';g.fillText('BOTTLE JACK',256,290);g.font='30px Arial';g.fillStyle='#555';g.fillText('JANGAN DI BAWAH BEBAN',256,342);
+const ltex=new THREE.CanvasTexture(lc);ltex.colorSpace=THREE.SRGBColorSpace;
+const labelMat=new THREE.MeshStandardMaterial({map:ltex,roughness:.5,transparent:true});
+mesh(new THREE.CylinderGeometry(5.06,5.34,8.6,48,1,true,-.72,1.44),labelMat,0,9.3,0,jack);
+// internals: oli reservoir + kolom oli utama + saluran + katup bola
+const oilMat=new THREE.MeshStandardMaterial({color:0xd97706,roughness:.25,metalness:0,emissive:0x92400e,emissiveIntensity:.55});
+const oilRes=mesh(cyl(4.25,4.55,8.6),oilMat,0,8.2,0,jack);
+const oilCol=mesh(cyl(1.85,1.85,1),oilMat,0,14,0,jack);
+const channel=mesh(cyl(.62,.62,7.2,16),oilMat,3.1,4.6,1.1,jack);channel.rotation.z=Math.PI/2.25;
+const ball=mesh(new THREE.SphereGeometry(1.05,24,18),brass,4.9,3.4,1.1,jack);
+mesh(cyl(1.35,1.35,2.6,20),dark,4.9,4.6,1.1,jack); // rumah katup
+// panah tekanan
+const arrows=new THREE.Group();jack.add(arrows);
+for(let i=0;i<8;i++){const a=i/8*Math.PI*2;const cone=mesh(new THREE.ConeGeometry(.55,1.7,12),new THREE.MeshBasicMaterial({color:0xffd21f,depthTest:false,transparent:true}),Math.cos(a)*2.9,10.5+Math.sin(a)*2.6,3.2,arrows);cone.rotation.z=a-Math.PI/2;cone.castShadow=false;cone.renderOrder=5}
+// partikel aliran oli pompa->utama
+const flowGeo=new THREE.BufferGeometry();const FN=60;const fpos=new Float32Array(FN*3);
+flowGeo.setAttribute('position',new THREE.BufferAttribute(fpos,3));
+const flow=new THREE.Points(flowGeo,new THREE.PointsMaterial({color:0xffd21f,size:.85}));jack.add(flow);
+// ram group (naik/turun)
+const ramG=new THREE.Group();jack.add(ramG);
+const ramPiston=mesh(cyl(2.9,2.9,2.2),steel,0,15.4,0,ramG); // piston besar di dalam
+const ram=mesh(cyl(2.05,2.05,7.5),steel,0,20.2,0,ramG);
+mesh(cyl(2.35,2.35,1.1),dark,0,17.2,0,ramG);
+mesh(cyl(1.35,1.35,3.4),steel,0,25.2,0,ramG);
+for(let i=0;i<6;i++){const t=mesh(new THREE.TorusGeometry(1.38,.17,8,28),dark,0,24+i*.48,0,ramG);t.rotation.x=Math.PI/2}
+mesh(cyl(2.7,2.15,1.5,24),dark,0,27.4,0,ramG);
+for(let i=0;i<12;i++){const a=i/12*Math.PI*2;mesh(box(.55,.8,.55),steel,Math.cos(a)*2.35,28.35,Math.sin(a)*2.35,ramG)}
+// pompa
+const pump=new THREE.Group();pump.position.set(6.4,0,2.2);jack.add(pump);
+const pumpBody=mesh(cyl(2.1,2.45,8.5),red,0,6.6,0,pump);
+mesh(cyl(2.3,2.3,1.2),redD,0,11.2,0,pump);
+const pumpOil=mesh(cyl(1.55,1.55,6.5),oilMat,0,6.2,0,pump);
+const pumpPiston=mesh(cyl(.85,.85,4.6),steel,0,13.6,0,pump);
+mesh(cyl(1.3,1.3,1.4),dark,0,11.6,0,pump);
+const socket=mesh(cyl(1.25,1.25,5.2,20),dark,1.8,16.4,0,pump);socket.rotation.z=-.62;
+const link=mesh(box(6.4,.9,1.1),dark,-1.6,14.6,0,pump);link.rotation.z=.18;
+mesh(new THREE.SphereGeometry(.95,20,16),brass,-4.4,15.1,0,pump);
+const lever=new THREE.Group();lever.position.set(8.2,18.6,2.2);lever.rotation.y=-2.5;jack.add(lever);
+const leverArm=new THREE.Group();lever.add(leverArm);
+const barM=mesh(cyl(.62,.62,34,20),steel,17,0,0,leverArm);barM.rotation.z=Math.PI/2;
+const grip=mesh(cyl(.85,.85,9,20),dark,30.5,0,0,leverArm);grip.rotation.z=Math.PI/2;
+const valve=mesh(cyl(.8,.8,3.4,16),brass,-5.6,4.6,3.4,jack);valve.rotation.z=Math.PI/2.4;valve.rotation.y=.5;
+const knob=mesh(cyl(1.35,1.35,1.1,12),dark,-7.1,5.5,4.3,jack);knob.rotation.z=Math.PI/2.4;
+for(const [x,z] of [[-6.5,3.6],[6.5,3.6],[-6.5,-3.6],[6.5,-3.6]])mesh(cyl(.75,.75,.9,6),dark,x,2.9,z,jack);
+// jack stand
+const stand=new THREE.Group();scene.add(stand);
+const standMat=M(0x2563eb,.4,.4);
+for(let i=0;i<4;i++){const a=i/4*Math.PI*2+.4;const leg=mesh(box(.7,7,.7),standMat,Math.cos(a)*2.4,3.2,Math.sin(a)*2.4,stand);leg.rotation.z=Math.cos(a)*.32;leg.rotation.x=-Math.sin(a)*.32}
+mesh(box(5.4,.8,5.4),standMat,0,.4,0,stand);
+mesh(cyl(1.1,1.3,4.6,16),standMat,0,6.4,0,stand);
+mesh(box(3.6,1,2.2),dark,0,9.1,0,stand); // sadel stand
+stand.position.set(6,0,10);
+// ===== CAR =====
+const gltf=await new GLTFLoader().loadAsync('fastback.glb');
+const car=gltf.scene;
+car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+ if(o.material&&o.material.name==='Paint_Ice_White'){o.material=o.material.clone();o.material.color.set(0x1f6fd0);o.material.roughness=.3;o.material.metalness=.2}
+ if(o.material&&o.material.name==='Glass'){o.material=o.material.clone();o.material.color.set(0x16222e);o.material.roughness=.12;o.material.metalness=.4}}});
+car.scale.setScalar(19);car.rotation.y=Math.PI/2;
+const pivot=new THREE.Group();pivot.position.set(-48,0,0);scene.add(pivot);
+car.position.set(27.7,0,-15);pivot.add(car);
+// flange pinch weld + tab (posisi mengikuti JP tiap frame)
+const flangeG=new THREE.Group();scene.add(flangeG);
+mesh(box(30,2.4,.5),M(0x333a42,.45,.8),-11,1.2,0,flangeG);
+mesh(box(5.2,2.4,1.0),M(0x707b88,.4,.85),0,1.2,0,flangeG);
+for(const dx of[-2,2])mesh(box(.55,1.7,1.2),M(0x2e343c,.5,.7),dx,.85,0,flangeG);
+const fill=new THREE.DirectionalLight(0xffffff,.9);fill.position.set(-5,12,60);scene.add(fill);
+const sh=mesh(new THREE.CircleGeometry(10,36),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.42}),6,.09,.5);
+sh.rotation.x=-Math.PI/2;sh.scale.y=.6;sh.castShadow=false;
+const chock=mesh(box(7,4.5,6),M(0xd8b62a,.8,.1),-55,2.2,0);chock.rotation.z=.5;
+// ===== animasi =====
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+const ease=x=>x*x*(3-2*x);
+function liftAt(t){
+ if(t<4.56)return .78+.1*ease(seg(t,0,4.56));
+ if(t<16.82)return .88;
+ if(t<23.48)return .88+.07*ease(seg(t,16.82,23.48));
+ if(t<32.92){const p=seg(t,23.48,32.92);return .95+.05*Math.floor(p*5)/5+.01*Math.sin(p*Math.PI*10)}
+ if(t<37.72)return 1-.38*ease(seg(t,32.92,37.72));
+ return .62-.04*ease(seg(t,40.06,42.5));
+}
+function pumpPhase(t){ // -1..1 gerakan tuas
+ const active=(t>8.64&&t<32.92);
+ return active?Math.sin((t-8.64)*Math.PI*1.15):Math.sin(t*.8)*.25;
+}
+const CAMS=[ // pos, look
+ [[-4,15,62],[-3,11,0]],[[-2,13,44],[-4,8,0]],[[-1,12,40],[-3,7,0]],[[-1,12,38],[-3,7,0]],
+ [[-2,13,42],[-4,8,0]],[[-1,11,38],[-3,6.5,0]],[[-3,13,48],[-4,8,0]],[[-4,15,62],[-3,11,0]]];
+function sceneIdx(t){let i=0;SCENES.forEach((s,j)=>{if(t>=s)i=j});return i}
+const TAGS=[
+ ['SADEL DI TITIK DONGKRAK',()=>saddleWorld(),330,120],
+ ['OLI DI DALAM TABUNG',()=>jackLocal(0,8.2,4.4),330,60],
+ ['PISTON POMPA SEMPIT',()=>jackLocal(6.4,12.6,3.4),300,40],
+ ['TEKANAN KE SEGALA ARAH',()=>jackLocal(0,10.5,4.6),250,30],
+ ['PISTON BESAR = GAYA BESAR',()=>jackLocal(0,15.4+ramOff,3.2),220,-150],
+ ['KATUP SATU ARAH',()=>jackLocal(4.9,3.4,2.4),320,-40],
+ ['KATUP PELEPAS',()=>jackLocal(-7.1,5.5,4.6),330,30],
+ ['JACK STAND MENAHAN',()=>new THREE.Vector3(stand.position.x,7.9,stand.position.z),300,60]];
+let ramOff=0;
+function jackLocal(x,y,z){return new THREE.Vector3(x,y,z).multiplyScalar(.327).add(jack.position)}
+function saddleWorld(){return jackLocal(0,28.7+ramOff,0)}
+function placeTag(text,world,tx,dy){
+ const p=world.clone().project(cam);
+ const x=(p.x*.5+.5)*720,y=(-p.y*.5+.5)*1280;
+ const dot=$('dot');dot.style.left=x+'px';dot.style.top=y+'px';
+ const tag=$('tag');tag.textContent=text;
+ const ty=clamp(y+dy,360,980);tx=clamp(tx,20,700-tag.offsetWidth);tag.style.left=tx+'px';tag.style.top=ty+'px';
+ const line=$('line');const dx=tx-x,dyy=(ty+24)-y;
+ line.style.left=x+'px';line.style.top=y+'px';line.style.width=Math.hypot(dx,dyy)+'px';
+ line.style.transform=`rotate(${Math.atan2(dyy,dx)}rad)`;
+}
+function draw(t){
+ const si=sceneIdx(t),lt=t-SCENES[si];
+ const lift=liftAt(t),ang=.02+.12*lift;
+ pivot.rotation.z=ang;
+ // JP: titik dongkrak, vektor dari pivot (43,9.4) pada ang=.14
+ const dAng=ang-.14,cos=Math.cos(dAng),sin=Math.sin(dAng);
+ const JP=new THREE.Vector3(-48+43*cos-9.4*sin,43*sin+9.4*cos,.9);
+ flangeG.position.copy(JP);flangeG.rotation.z=ang;
+ // dongkrak tegak persis di bawah JP; sadel menyentuh tab (kecuali S8 lepas)
+ let saddleY=JP.y;
+ if(t>41.5)saddleY=JP.y-1.6*ease(seg(t,41.5,43.3)); // ram turun, lepas dari tab
+ jack.position.set(JP.x,0,.9);
+ ramOff=saddleY/.327-28.7;
+ ramG.position.y=ramOff;
+ const colH=Math.max(1,(15.4+ramOff)-11);oilCol.scale.y=colH;oilCol.position.y=11+colH/2;
+ // ghost
+ const ghost=ease(seg(t,4.56,6.2))*(1-ease(seg(t,42.5,44.5)));
+ for(const m of ghostMats){m.transparent=ghost>0;m.opacity=1-.82*ghost;m.depthWrite=ghost<.5}
+ red.color.setHex(0xb30f22).lerp(new THREE.Color(0xf3e9d2),ghost*.85);redD.color.setHex(0x8c0b1b).lerp(new THREE.Color(0xe8dcc4),ghost*.85);
+ labelMat.opacity=1-ghost;
+ arrows.visible=si===3;arrows.scale.setScalar(1+.12*Math.sin(t*6));
+ // pompa + tuas
+ const ph=pumpPhase(t);
+ leverArm.rotation.z=-.06+ph*.38;
+ pumpPiston.position.y=13.6+ph*1.5;
+ link.rotation.z=.18+ph*.22;
+ // aliran oli
+ const flowing=(si>=2&&si<=5)||si===6;
+ flow.visible=flowing&&ghost>.3;
+ if(flow.visible){for(let i=0;i<FN;i++){let u=((t*.55+i/FN)%1);
+   if(si===6)u=1-u;
+   const x=6.4-6.4*u,y=4.2+9.5*u*u,z=2.2-1.1*u;
+   fpos[i*3]=x;fpos[i*3+1]=y;fpos[i*3+2]=z}
+  flowGeo.attributes.position.needsUpdate=true}
+ // katup bola: menutup saat tuas naik (S6), terbuka saat pompa turun
+ ball.position.y=3.4+(ph>0?-.55:.35)*(si===5?1:.4);
+ // katup pelepas berputar S7
+ knob.rotation.y=si===6?ease(seg(t,32.92,35))*4:0;
+ // jack stand masuk S8 ke bawah sill dekat dongkrak
+ const st=ease(seg(t,38.2,40.4));
+ stand.position.set(6-18.5*st,0,10-9.1*st);stand.scale.setScalar(.88);
+ stand.visible=t>37.72;
+ // kamera lerp antar adegan
+ const c0=CAMS[si],c1=CAMS[Math.min(si+1,7)],k=ease(seg(lt,SCENES[si+1]? (SCENES[si+1]-SCENES[si]-1.2):1,SCENES[si+1]?(SCENES[si+1]-SCENES[si]):2));
+ const lp=(a,b)=>a+(b-a)*clamp(k,0,1);
+ cam.position.set(lp(c0[0][0],c1[0][0]),lp(c0[0][1],c1[0][1]),lp(c0[0][2],c1[0][2]));
+ cam.lookAt(lp(c0[1][0],c1[1][0]),lp(c0[1][1],c1[1][1]),0);
+ // overlay
+ $('hook').innerHTML=HEAD[si];
+ $('badge').style.display=si===0?'block':'none';
+ $('big').style.display=si===0?'block':'none';
+ $('cta').style.display=(si===4&&lt>2.2&&lt<6.2)?'block':'none';
+ cam.updateMatrixWorld();
+ const tg=TAGS[si];placeTag(tg[0],tg[1](),tg[2],tg[3]);
+ let cue=CUES[0];for(const c of CUES)if(t>=c[0])cue=c;
+ const ws=cue[2].split(' ');let on=0;cue[3].forEach((s,j)=>{if(t>=s)on=j});
+ $('sub').innerHTML=ws.map((w,j)=>j===on?`<span class="on">${w}</span>`:w).join(' ');
+ renderer.render(scene,cam);
+}
+const aud=$('aud');let playing=false;
+function loop(){if(playing){draw(Math.min(aud.currentTime,DUR));if(!aud.paused)requestAnimationFrame(loop)}}
+const bar=$('bar');
+SCENES.forEach((s,i)=>{const b=document.createElement('button');b.textContent='S'+(i+1);
+ b.onclick=()=>{aud.currentTime=s+.01;draw(s+.01)};bar.appendChild(b)});
+const play=document.createElement('button');play.textContent='▶ Putar Semua';
+play.onclick=()=>{aud.currentTime=0;aud.play();playing=true;loop()};bar.appendChild(play);
+const rec=document.createElement('button');rec.textContent='● REC';rec.className='rec';
+rec.onclick=async()=>{const cs=renderer.domElement.captureStream(30);
+ const ac=new AudioContext(),src=ac.createMediaElementSource(aud),dst=ac.createMediaStreamDestination();
+ src.connect(dst);src.connect(ac.destination);
+ const stream=new MediaStream([...cs.getVideoTracks(),...dst.stream.getAudioTracks()]);
+ const mr=new MediaRecorder(stream,{mimeType:'video/webm'}),ch=[];
+ mr.ondataavailable=e=>ch.push(e.data);
+ mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='dongkrak-rekaman.webm';a.click()};
+ aud.currentTime=0;await aud.play();playing=true;loop();mr.start();rec.textContent='■ STOP';
+ rec.onclick=()=>{mr.stop();aud.pause()};
+ aud.onended=()=>{setTimeout(()=>{if(mr.state!=='inactive')mr.stop()},500)}};
+bar.appendChild(rec);
+const params=new URLSearchParams(location.search);
+draw(parseFloat(params.get('t')||'0'));
+if(params.get('still')==='1')bar.style.display='none';
+window.__draw=draw;window.__ready=true;document.title='READY';
+</script></body></html>
