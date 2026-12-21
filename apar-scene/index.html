@@ -1,21 +1,20 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;height:100%;background:#14171c;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
-#stage{position:relative;width:100vw;height:100vh;margin:auto}
-@media(min-aspect-ratio:9/16){#stage{width:56.25vh}}
-#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+<style>html,body{margin:0;height:100%;background:#14171c;overflow:hidden;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:none}
+body{display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:720px;height:1280px;flex:none;transform-origin:center center;overflow:hidden;background:#23272e}
+#gl,#ov{position:absolute;inset:0;width:720px;height:1280px}
 #ov{pointer-events:none;color:#fff}
-#hook{position:absolute;top:3.5%;left:5%;right:5%;font-size:6.8cqw;font-weight:900;line-height:1.18;text-shadow:0 2px 0 #000,0 0 14px #000}
+#hook{position:absolute;top:45px;left:36px;right:36px;font-size:49px;font-weight:900;line-height:1.18;text-shadow:0 2px 0 #000,0 0 14px #000;overflow-wrap:break-word}
 #hook b{color:#ffd21a}
-#badge{position:absolute;left:5%;top:19%;background:#c8102e;border:3px solid #fff;border-radius:14px;padding:1cqw 3cqw;font-weight:900;font-size:6cqw;text-shadow:0 2px 0 #000}
-#big{position:absolute;right:4%;top:26%;font-weight:900;font-size:12.5cqw;color:#bfe9ff;text-shadow:0 3px 0 #000,0 0 18px #38b6ff}
-#tag{position:absolute;background:rgba(10,14,20,.88);border:2px solid #ffd21a;border-radius:10px;padding:.8cqw 2.4cqw;font-weight:800;font-size:4.6cqw;white-space:nowrap;transform:translate(-50%,-50%)}
-#cta{position:absolute;left:50%;top:44%;transform:translateX(-50%);background:rgba(200,16,46,.92);border:3px solid #fff;border-radius:999px;padding:1.6cqw 5cqw;font-weight:900;font-size:5.2cqw;white-space:nowrap;display:none}
-#sub{position:absolute;bottom:9%;left:5%;right:5%;text-align:center;font-size:6cqw;font-weight:800;line-height:1.25;text-shadow:0 2px 0 #000,0 0 12px #000}
+#badge{position:absolute;left:36px;top:243px;background:#c8102e;border:3px solid #fff;border-radius:14px;padding:7px 22px;font-weight:900;font-size:43px;text-shadow:0 2px 0 #000}
+#big{position:absolute;right:29px;top:333px;font-weight:900;font-size:90px;color:#bfe9ff;text-shadow:0 3px 0 #000,0 0 18px #38b6ff}
+#tag{position:absolute;background:rgba(10,14,20,.88);border:2px solid #ffd21a;border-radius:10px;padding:6px 17px;font-weight:800;font-size:33px;white-space:nowrap;max-width:660px;transform:translate(-50%,-50%)}
+#cta{position:absolute;left:50%;top:44%;transform:translateX(-50%);background:rgba(200,16,46,.92);border:3px solid #fff;border-radius:999px;padding:12px 36px;font-weight:900;font-size:37px;white-space:nowrap;max-width:660px;display:none}
+#sub{position:absolute;bottom:180px;left:36px;right:36px;text-align:center;font-size:43px;font-weight:800;line-height:1.25;text-shadow:0 2px 0 #000,0 0 12px #000;overflow-wrap:break-word}
 #sub .on{color:#ffd21a}
-#stage{container-type:size}
-svg{position:absolute;inset:0;width:100%;height:100%}
-#bar{position:absolute;bottom:1.2%;left:0;right:0;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;z-index:5}
-#bar button{background:#22262e;color:#fff;border:1px solid #555;border-radius:8px;padding:7px 11px;font-weight:700;font-size:14px}
+svg{position:absolute;inset:0;width:720px;height:1280px}
+#bar{position:absolute;bottom:15px;left:0;right:0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;z-index:5}
+#bar button{background:#22262e;color:#fff;border:1px solid #555;border-radius:12px;padding:13px 20px;font-weight:700;font-size:26px}
 #bar button.rec{background:#c8102e}
 </style></head><body>
 <div id="stage"><canvas id="gl" width="720" height="1280"></canvas>
@@ -24,6 +23,7 @@ svg{position:absolute;inset:0;width:100%;height:100%}
 <div id="tag"></div><div id="cta">👍 Like &nbsp;↗ Share &nbsp;＋ Follow</div><div id="sub"></div></div>
 <div id="bar"></div></div>
 <audio id="aud" src="narasi.mp3" preload="auto"></audio>
+<script>function fitStage(){var s=Math.min(innerWidth/720,innerHeight/1280);document.getElementById('stage').style.transform='scale('+s+')';}addEventListener('resize',fitStage);addEventListener('orientationchange',fitStage);fitStage();</script>
 <script type="importmap">{"imports":{"three":"./three.module.min.js","three/addons/":"./addons/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -252,7 +252,7 @@ function placeTag(text,world,dx,dy){
  _v.copy(world).project(cam);
  const x=(_v.x*0.5+0.5)*720,y=(-_v.y*0.5+0.5)*1280;
  tag.style.display='block';tag.textContent=text;
- const hw=tag.offsetWidth*(720/$('stage').clientWidth)/2+20;
+ const hw=tag.offsetWidth/2+16;
  const tx=Math.max(hw,Math.min(720-hw,x+dx)),ty=Math.max(180,Math.min(1050,y+dy));
  tag.style.left=(tx/720*100)+'%';tag.style.top=(ty/1280*100)+'%';
  line.setAttribute('opacity','1');dot.setAttribute('opacity','1');
