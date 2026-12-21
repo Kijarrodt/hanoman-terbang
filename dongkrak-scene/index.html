@@ -58,7 +58,7 @@ for(let i=-2;i<=2;i++)mesh(box(34,80,1),M(i%2?0x1c242f:0x202a36,.9,0),i*34,40,-3
 // ===== JACK =====
 const jack=new THREE.Group();jack.scale.setScalar(.327);scene.add(jack);
 const red=M(0xb30f22,.34,.35),redD=M(0x8c0b1b,.4,.3),steel=M(0xc9d2da,.22,.9),dark=M(0x24282e,.55,.6),brass=M(0xc9973f,.3,.85);
-const ghostMats=[red,redD];
+const ghostMats=[red,redD];for(const m of ghostMats){m.transparent=true;m.opacity=1}
 const base=mesh(cyl(8.6,9.6,2.6,8),redD,0,1.3,0,jack);base.scale.z=.72;
 mesh(cyl(7.4,8.4,1.6,8),red,0,3.2,0,jack).scale.z=.72;
 const housing=mesh(cyl(4.9,5.3,11.5),red,0,9.4,0,jack);housing.renderOrder=3;
@@ -70,25 +70,34 @@ g.fillStyle='#fff';g.font='bold 52px Arial';g.textAlign='center';g.fillText('HID
 g.fillStyle='#16181c';g.font='900 150px Arial';g.fillText('2 TON',256,225);
 g.font='bold 40px Arial';g.fillText('BOTTLE JACK',256,290);g.font='30px Arial';g.fillStyle='#555';g.fillText('JANGAN DI BAWAH BEBAN',256,342);
 const ltex=new THREE.CanvasTexture(lc);ltex.colorSpace=THREE.SRGBColorSpace;
-const labelMat=new THREE.MeshStandardMaterial({map:ltex,roughness:.5,transparent:true});
-mesh(new THREE.CylinderGeometry(5.06,5.34,8.6,48,1,true,-.72,1.44),labelMat,0,9.3,0,jack);
+const labelMat=new THREE.MeshStandardMaterial({map:ltex,roughness:.5,transparent:true,depthWrite:false});
+const labelMesh=mesh(new THREE.CylinderGeometry(5.06,5.34,8.6,48,1,true,-.72,1.44),labelMat,0,9.3,0,jack);labelMesh.renderOrder=2;
 // internals: oli reservoir + kolom oli utama + saluran + katup bola
-const oilMat=new THREE.MeshStandardMaterial({color:0xd97706,roughness:.25,metalness:0,emissive:0x92400e,emissiveIntensity:.55});
-const oilRes=mesh(cyl(4.25,4.55,8.6),oilMat,0,8.2,0,jack);
+const oilMat=new THREE.MeshBasicMaterial({color:0xe8850c,transparent:true,opacity:.88,depthWrite:false});
+const oilRes=mesh(cyl(4.35,4.65,9.2),oilMat,0,8.4,0,jack);oilRes.renderOrder=1;
+// dinding silinder utama (tembus pandang) mengelilingi piston besar
+const cylWall=mesh(new THREE.CylinderGeometry(3.35,3.35,9,40,1,true),new THREE.MeshStandardMaterial({color:0x9fc4ff,transparent:true,opacity:.16,roughness:.15,metalness:.1,side:THREE.DoubleSide,depthWrite:false}),0,13.5,0,jack);cylWall.renderOrder=4;
+const cylRim=mesh(new THREE.TorusGeometry(3.35,.22,10,44),steel,0,17.9,0,jack);cylRim.rotation.x=Math.PI/2;
 const oilCol=mesh(cyl(1.85,1.85,1),oilMat,0,14,0,jack);
-const channel=mesh(cyl(.62,.62,7.2,16),oilMat,3.1,4.6,1.1,jack);channel.rotation.z=Math.PI/2.25;
-const ball=mesh(new THREE.SphereGeometry(1.05,24,18),brass,4.9,3.4,1.1,jack);
-mesh(cyl(1.35,1.35,2.6,20),dark,4.9,4.6,1.1,jack); // rumah katup
+const channel=mesh(cyl(.68,.68,7.4,16),oilMat,3.0,4.4,1.3,jack);channel.renderOrder=2;channel.rotation.z=Math.PI/2.25;
+const ball=mesh(new THREE.SphereGeometry(1.55,28,22),brass,4.9,3.6,2.7,jack);ball.renderOrder=2;
+const seat=mesh(new THREE.ConeGeometry(1.7,1.6,24,1,true),steel,4.9,5.6,2.7,jack);seat.rotation.x=Math.PI; // dudukan katup
+mesh(new THREE.CylinderGeometry(2.0,2.0,4.6,24,1,true),new THREE.MeshStandardMaterial({color:0x9fc4ff,transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false}),4.9,4.4,1.8,jack).renderOrder=4;
 // panah tekanan
 const arrows=new THREE.Group();jack.add(arrows);
-for(let i=0;i<8;i++){const a=i/8*Math.PI*2;const cone=mesh(new THREE.ConeGeometry(.55,1.7,12),new THREE.MeshBasicMaterial({color:0xffd21f,depthTest:false,transparent:true}),Math.cos(a)*2.9,10.5+Math.sin(a)*2.6,3.2,arrows);cone.rotation.z=a-Math.PI/2;cone.castShadow=false;cone.renderOrder=5}
+const arrowMat=new THREE.MeshBasicMaterial({color:0xffd21f,depthTest:false,transparent:true});
+for(let i=0;i<8;i++){const a=i/8*Math.PI*2;const grp=new THREE.Group();grp.position.set(0,9.6,4.9);grp.rotation.z=a;arrows.add(grp);
+ const shaft=mesh(cyl(.26,.26,2.4,10),arrowMat,2.2,0,0,grp);shaft.rotation.z=Math.PI/2;shaft.castShadow=false;shaft.renderOrder=6;
+ const cone=mesh(new THREE.ConeGeometry(.72,1.9,14),arrowMat,4.2,0,0,grp);cone.rotation.z=-Math.PI/2;cone.castShadow=false;cone.renderOrder=6}
 // partikel aliran oli pompa->utama
 const flowGeo=new THREE.BufferGeometry();const FN=60;const fpos=new Float32Array(FN*3);
 flowGeo.setAttribute('position',new THREE.BufferAttribute(fpos,3));
-const flow=new THREE.Points(flowGeo,new THREE.PointsMaterial({color:0xffd21f,size:.85}));jack.add(flow);
+const flow=new THREE.Points(flowGeo,new THREE.PointsMaterial({color:0xffe45e,size:1.5}));flow.renderOrder=5;jack.add(flow);
 // ram group (naik/turun)
 const ramG=new THREE.Group();jack.add(ramG);
-const ramPiston=mesh(cyl(2.9,2.9,2.2),steel,0,15.4,0,ramG); // piston besar di dalam
+const ramPiston=mesh(cyl(3.25,3.25,2.6),steel,0,15.4,0,ramG); // piston besar di dalam
+const seal=mesh(new THREE.TorusGeometry(3.25,.34,12,44),dark,0,16.4,0,ramG);seal.rotation.x=Math.PI/2;
+const oilUnder=mesh(cyl(3.1,3.1,1),oilMat,0,13.6,0,ramG); // oli menekan bawah piston besar
 const ram=mesh(cyl(2.05,2.05,7.5),steel,0,20.2,0,ramG);
 mesh(cyl(2.35,2.35,1.1),dark,0,17.2,0,ramG);
 mesh(cyl(1.35,1.35,3.4),steel,0,25.2,0,ramG);
@@ -99,8 +108,10 @@ for(let i=0;i<12;i++){const a=i/12*Math.PI*2;mesh(box(.55,.8,.55),steel,Math.cos
 const pump=new THREE.Group();pump.position.set(6.4,0,2.2);jack.add(pump);
 const pumpBody=mesh(cyl(2.1,2.45,8.5),red,0,6.6,0,pump);
 mesh(cyl(2.3,2.3,1.2),redD,0,11.2,0,pump);
-const pumpOil=mesh(cyl(1.55,1.55,6.5),oilMat,0,6.2,0,pump);
-const pumpPiston=mesh(cyl(.85,.85,4.6),steel,0,13.6,0,pump);
+const pumpOil=mesh(cyl(1.75,1.75,7.2),new THREE.MeshBasicMaterial({color:0xe8850c,transparent:true,opacity:.45,depthWrite:false}),0,6.0,0,pump);pumpOil.renderOrder=1;
+const pumpPiston=mesh(cyl(.8,.8,5.2),steel,0,13.4,0,pump);
+const pumpHead=mesh(cyl(1.5,1.5,1.7),steel,0,9.6,0,pump); // kepala piston pompa SEMPIT
+const pumpSeal=mesh(new THREE.TorusGeometry(1.5,.26,10,32),dark,0,10.3,0,pump);pumpSeal.rotation.x=Math.PI/2;
 mesh(cyl(1.3,1.3,1.4),dark,0,11.6,0,pump);
 const socket=mesh(cyl(1.25,1.25,5.2,20),dark,1.8,16.4,0,pump);socket.rotation.z=-.62;
 const link=mesh(box(6.4,.9,1.1),dark,-1.6,14.6,0,pump);link.rotation.z=.18;
@@ -112,6 +123,19 @@ const grip=mesh(cyl(.85,.85,9,20),dark,30.5,0,0,leverArm);grip.rotation.z=Math.P
 const valve=mesh(cyl(.8,.8,3.4,16),brass,-5.6,4.6,3.4,jack);valve.rotation.z=Math.PI/2.4;valve.rotation.y=.5;
 const knob=mesh(cyl(1.35,1.35,1.1,12),dark,-7.1,5.5,4.3,jack);knob.rotation.z=Math.PI/2.4;
 for(const [x,z] of [[-6.5,3.6],[6.5,3.6],[-6.5,-3.6],[6.5,-3.6]])mesh(cyl(.75,.75,.9,6),dark,x,2.9,z,jack);
+function hiRing(r,x,y,z,parent=jack){const o=mesh(new THREE.TorusGeometry(r,.3,12,44),new THREE.MeshBasicMaterial({color:0xffd21f,depthTest:false,transparent:true}),x,y,z,parent);o.castShadow=false;o.renderOrder=7;o.visible=false;return o}
+const pumpRing=hiRing(2.0,6.4,9.6,2.2);
+const mainRing=hiRing(3.9,0,15.4,0);
+const ballRing=hiRing(2.2,4.9,3.6,2.7);
+const upArrows=new THREE.Group();jack.add(upArrows);
+for(const dx of[-2.2,0,2.2]){const sh=mesh(cyl(.34,.34,3.4,10),arrowMat,dx,11.6,4.6,upArrows);sh.castShadow=false;sh.renderOrder=6;
+ const cn=mesh(new THREE.ConeGeometry(.95,2.2,14),arrowMat,dx,14.4,4.6,upArrows);cn.castShadow=false;cn.renderOrder=6}
+upArrows.visible=false;
+const ruler=new THREE.Group();jack.add(ruler);
+mesh(box(.5,13,.5),new THREE.MeshBasicMaterial({color:0xffffff}),-6.2,20,2.5,ruler).castShadow=false;
+for(let i=0;i<=6;i++)mesh(box(i%2?1.1:1.8,.32,.4),new THREE.MeshBasicMaterial({color:0xffd21f}),-5.6,14.5+i*1.9,2.5,ruler).castShadow=false;
+const rulerMark=mesh(box(3.4,.5,.5),new THREE.MeshBasicMaterial({color:0xff3b30,depthTest:false}),-4.6,20,2.6,ruler);rulerMark.castShadow=false;rulerMark.renderOrder=6;
+ruler.visible=false;
 // jack stand
 const stand=new THREE.Group();scene.add(stand);
 const standMat=M(0x2563eb,.4,.4);
@@ -154,17 +178,17 @@ function pumpPhase(t){ // -1..1 gerakan tuas
  const active=(t>8.64&&t<32.92);
  return active?Math.sin((t-8.64)*Math.PI*1.15):Math.sin(t*.8)*.25;
 }
-const CAMS=[ // pos, look
- [[-4,15,62],[-3,11,0]],[[-2,13,44],[-4,8,0]],[[-1,12,40],[-3,7,0]],[[-1,12,38],[-3,7,0]],
- [[-2,13,42],[-4,8,0]],[[-1,11,38],[-3,6.5,0]],[[-3,13,48],[-4,8,0]],[[-4,15,62],[-3,11,0]]];
+const CAMS=[ // pos, look — S2-S7 kamera DEKAT ke dongkrak, isi besar terbaca
+ [[-4,15,62],[-3,11,0]],[[-4.6,6.2,27],[-4.8,4.6,0]],[[-3.2,6.4,25],[-3.6,4.8,0]],[[-4.6,6.0,24],[-4.8,4.4,0]],
+ [[-4.6,6.8,25],[-4.8,5.0,0]],[[-3.4,5.2,23],[-3.8,3.6,0]],[[-5.6,5.6,25],[-5.2,4.2,0]],[[-4,15,62],[-3,11,0]]];
 function sceneIdx(t){let i=0;SCENES.forEach((s,j)=>{if(t>=s)i=j});return i}
 const TAGS=[
  ['SADEL DI TITIK DONGKRAK',()=>saddleWorld(),330,120],
  ['OLI DI DALAM TABUNG',()=>jackLocal(0,8.2,4.4),330,60],
  ['PISTON POMPA SEMPIT',()=>jackLocal(6.4,12.6,3.4),300,40],
- ['TEKANAN KE SEGALA ARAH',()=>jackLocal(0,10.5,4.6),250,30],
- ['PISTON BESAR = GAYA BESAR',()=>jackLocal(0,15.4+ramOff,3.2),220,-150],
- ['KATUP SATU ARAH',()=>jackLocal(4.9,3.4,2.4),320,-40],
+ ['TEKANAN KE SEGALA ARAH',()=>jackLocal(-3.4,13.2,4.6),300,-160],
+ ['PISTON BESAR = GAYA BESAR',()=>jackLocal(3.25,15.4+ramOff,1.5),330,-190],
+ ['KATUP SATU ARAH: BOLA MENUTUP',()=>jackLocal(4.9,ball.position.y,4.2),210,-120],
  ['KATUP PELEPAS',()=>jackLocal(-7.1,5.5,4.6),330,30],
  ['JACK STAND MENAHAN',()=>new THREE.Vector3(stand.position.x,7.9,stand.position.z),300,60]];
 let ramOff=0;
@@ -197,14 +221,22 @@ function draw(t){
  const colH=Math.max(1,(15.4+ramOff)-11);oilCol.scale.y=colH;oilCol.position.y=11+colH/2;
  // ghost
  const ghost=ease(seg(t,4.56,6.2))*(1-ease(seg(t,42.5,44.5)));
- for(const m of ghostMats){m.transparent=ghost>0;m.opacity=1-.82*ghost;m.depthWrite=ghost<.5}
- red.color.setHex(0xb30f22).lerp(new THREE.Color(0xf3e9d2),ghost*.85);redD.color.setHex(0x8c0b1b).lerp(new THREE.Color(0xe8dcc4),ghost*.85);
- labelMat.opacity=1-ghost;
- arrows.visible=si===3;arrows.scale.setScalar(1+.12*Math.sin(t*6));
- // pompa + tuas
+ for(const m of ghostMats){m.opacity=1-.86*ghost;m.depthWrite=ghost<.5}
+ red.color.setHex(0xb30f22).lerp(new THREE.Color(0xf3e9d2),ghost*.38);redD.color.setHex(0x8c0b1b).lerp(new THREE.Color(0xe8dcc4),ghost*.38);
+ labelMat.opacity=1-ghost;labelMesh.visible=ghost<.85;
  const ph=pumpPhase(t);
+ arrows.visible=si===3;arrows.scale.setScalar(.8+.14*Math.max(0,Math.sin(t*5)));
+ upArrows.visible=si===4;upArrows.position.y=(si===4?ramOff:0)+.25*Math.sin(t*5);
+ pumpRing.visible=si===2;pumpRing.position.y=9.6+ph*1.6;pumpRing.scale.setScalar(1+.07*Math.sin(t*7));
+ mainRing.visible=si===4;mainRing.position.y=15.4+ramOff;mainRing.scale.setScalar(1+.05*Math.sin(t*7));
+ ballRing.visible=si===5;ballRing.position.y=ball.position.y;
+ // pompa + tuas
  leverArm.rotation.z=-.06+ph*.38;
- pumpPiston.position.y=13.6+ph*1.5;
+ pumpPiston.position.y=13.4+ph*1.6;
+ pumpHead.position.y=9.6+ph*1.6;pumpSeal.position.y=10.3+ph*1.6;
+ pumpOil.scale.y=1+ph*.1;
+ ruler.visible=(t>=27.94&&t<32.92);
+ rulerMark.position.y=14.5+ramOff*1.0;
  link.rotation.z=.18+ph*.22;
  // aliran oli
  const flowing=(si>=2&&si<=5)||si===6;
@@ -215,7 +247,7 @@ function draw(t){
    fpos[i*3]=x;fpos[i*3+1]=y;fpos[i*3+2]=z}
   flowGeo.attributes.position.needsUpdate=true}
  // katup bola: menutup saat tuas naik (S6), terbuka saat pompa turun
- ball.position.y=3.4+(ph>0?-.55:.35)*(si===5?1:.4);
+ ball.position.y=3.6+(ph>0?-.95:.75)*(si===5?1:.5); // bola naik menutup dudukan / turun membuka
  // katup pelepas berputar S7
  knob.rotation.y=si===6?ease(seg(t,32.92,35))*4:0;
  // jack stand masuk S8 ke bawah sill dekat dongkrak
@@ -228,12 +260,15 @@ function draw(t){
  cam.position.set(lp(c0[0][0],c1[0][0]),lp(c0[0][1],c1[0][1]),lp(c0[0][2],c1[0][2]));
  cam.lookAt(lp(c0[1][0],c1[1][0]),lp(c0[1][1],c1[1][1]),0);
  // overlay
- $('hook').innerHTML=HEAD[si];
+ $('hook').innerHTML=(t>=27.94&&t<32.92)?'Tiap pompaan ram naik <span class="y">sedikit, beban ikut naik.</span>':HEAD[si];
  $('badge').style.display=si===0?'block':'none';
  $('big').style.display=si===0?'block':'none';
  $('cta').style.display=(si===4&&lt>2.2&&lt<6.2)?'block':'none';
  cam.updateMatrixWorld();
- const tg=TAGS[si];placeTag(tg[0],tg[1](),tg[2],tg[3]);
+ let tg=TAGS[si];
+ if(t>=27.94&&t<32.92)tg=['RAM NAIK SEDIKIT TIAP POMPAAN',()=>jackLocal(-4.6,14.5+ramOff,2.6),120,-170];
+ if(t>=37.72&&t<40.06)tg=['DONGKRAK HANYA MENGANGKAT',()=>saddleWorld(),300,80];
+ placeTag(tg[0],tg[1](),tg[2],tg[3]);
  let cue=CUES[0];for(const c of CUES)if(t>=c[0])cue=c;
  const ws=cue[2].split(' ');let on=0;cue[3].forEach((s,j)=>{if(t>=s)on=j});
  $('sub').innerHTML=ws.map((w,j)=>j===on?`<span class="on">${w}</span>`:w).join(' ');
