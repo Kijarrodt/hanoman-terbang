@@ -1,0 +1,383 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#14171c;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
+#stage{position:relative;width:100vw;height:100vh;margin:auto}
+@media(min-aspect-ratio:9/16){#stage{width:56.25vh}}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+#ov{pointer-events:none;color:#fff}
+#hook{position:absolute;top:3.5%;left:5%;right:5%;font-size:6.8cqw;font-weight:900;line-height:1.18;text-shadow:0 2px 0 #000,0 0 14px #000}
+#hook b{color:#ffd21a}
+#badge{position:absolute;left:5%;top:19%;background:#c8102e;border:3px solid #fff;border-radius:14px;padding:1cqw 3cqw;font-weight:900;font-size:6cqw;text-shadow:0 2px 0 #000}
+#big{position:absolute;right:4%;top:26%;font-weight:900;font-size:12.5cqw;color:#bfe9ff;text-shadow:0 3px 0 #000,0 0 18px #38b6ff}
+#tag{position:absolute;background:rgba(10,14,20,.88);border:2px solid #ffd21a;border-radius:10px;padding:.8cqw 2.4cqw;font-weight:800;font-size:4.6cqw;white-space:nowrap;transform:translate(-50%,-50%)}
+#cta{position:absolute;left:50%;top:52%;transform:translateX(-50%);background:rgba(200,16,46,.92);border:3px solid #fff;border-radius:999px;padding:1.6cqw 5cqw;font-weight:900;font-size:5.2cqw;white-space:nowrap;display:none}
+#sub{position:absolute;bottom:9%;left:5%;right:5%;text-align:center;font-size:6cqw;font-weight:800;line-height:1.25;text-shadow:0 2px 0 #000,0 0 12px #000}
+#sub .on{color:#ffd21a}
+#stage{container-type:size}
+svg{position:absolute;inset:0;width:100%;height:100%}
+#bar{position:absolute;bottom:1.2%;left:0;right:0;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;z-index:5}
+#bar button{background:#22262e;color:#fff;border:1px solid #555;border-radius:8px;padding:7px 11px;font-weight:700;font-size:14px}
+#bar button.rec{background:#c8102e}
+</style></head><body>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas>
+<div id="ov"><div id="hook"></div><div id="badge">APAR CO₂</div><div id="big">−78°C</div>
+<svg viewBox="0 0 720 1280" preserveAspectRatio="none"><line id="leadline" stroke="#ffd21a" stroke-width="3" opacity="0"/><circle id="leaddot" r="11" fill="#ffd21a" stroke="#000" stroke-width="3" opacity="0"/></svg>
+<div id="tag"></div><div id="cta">👍 Like &nbsp;↗ Share &nbsp;＋ Follow</div><div id="sub"></div></div>
+<div id="bar"></div></div>
+<audio id="aud" src="narasi.mp3" preload="auto"></audio>
+<script type="importmap">{"imports":{"three":"./three.module.min.js","three/addons/":"./addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const $=id=>document.getElementById(id);
+let seed=42;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
+const DUR=54.89;
+const SCENES=[0.0, 7.58, 15.44, 20.9, 27.54, 37.96, 43.62, 48.78];
+const CUES=[[0.0, 4.7, "Tabung pemadam ini menyemprot salju minus tujuh puluh delapan derajat.", [0.0, 0.47, 0.94, 1.41, 1.88, 2.35, 2.82, 3.29, 3.76, 4.23]], [4.7, 7.58, "Corongnya jangan sekali-kali kamu pegang.", [4.7, 5.28, 5.85, 6.43, 7.0]], [7.58, 10.22, "Di dalam tabung merah ini tidak ada air.", [7.58, 7.91, 8.24, 8.57, 8.9, 9.23, 9.56, 9.89]], [10.22, 15.44, "Isinya karbon dioksida cair, ditekan sampai sekitar lima puluh tujuh bar.", [10.22, 10.69, 11.17, 11.64, 12.12, 12.59, 13.07, 13.54, 14.02, 14.49, 14.97]], [15.44, 20.9, "Saat tuas ditekan, cairan itu naik lewat pipa celup sampai ke katup di leher tabung.", [15.44, 15.8, 16.17, 16.53, 16.9, 17.26, 17.62, 17.99, 18.35, 18.72, 19.08, 19.44, 19.81, 20.17, 20.54]], [20.9, 24.8, "Begitu keluar dari corong besar ini, tekanannya jatuh mendadak.", [20.9, 21.33, 21.77, 22.2, 22.63, 23.07, 23.5, 23.93, 24.37]], [24.8, 27.54, "Sebagian berubah jadi gas, sebagian membeku jadi salju es kering.", [24.8, 25.07, 25.35, 25.62, 25.9, 26.17, 26.44, 26.72, 26.99, 27.27]], [27.54, 32.22, "Salju itulah yang minus tujuh puluh delapan derajat.", [27.54, 28.12, 28.71, 29.29, 29.88, 30.46, 31.05, 31.63]], [32.22, 37.96, "Ia menyelimuti api dan mendesak oksigen di dasarnya, jadi api kehabisan napas.", [32.22, 32.7, 33.18, 33.66, 34.13, 34.61, 35.09, 35.57, 36.05, 36.52, 37.0, 37.48]], [37.96, 43.62, "Karena tidak meninggalkan residu, APAR ini dipakai untuk api listrik dan cairan mudah terbakar.", [37.96, 38.36, 38.77, 39.17, 39.58, 39.98, 40.39, 40.79, 41.19, 41.6, 42.0, 42.41, 42.81, 43.22]], [43.62, 45.26, "Tapi corongnya ikut membeku.", [43.62, 44.03, 44.44, 44.85]], [45.26, 48.78, "Pegang corongnya, kulitmu bisa melepuh seperti terbakar.", [45.26, 45.76, 46.27, 46.77, 47.27, 47.77, 48.28]], [48.78, 53.76, "Jadi pegang gagangnya, arahkan ke dasar api, dan sapu perlahan.", [48.78, 49.28, 49.78, 50.27, 50.77, 51.27, 51.77, 52.27, 52.76, 53.26]], [53.76, 54.89, "Video apa selanjutnya?", [53.76, 54.14, 54.51]]];
+const HEAD=[
+ 'Tabung pemadam ini menyemprot <b>salju minus 78 derajat</b>',
+ 'Di dalamnya <b>tidak ada air</b>',
+ 'Cairan naik lewat <b>pipa celup</b>',
+ 'Tekanannya <b>jatuh mendadak</b>',
+ 'Api <b>kehabisan napas</b>',
+ '<b>Tanpa residu</b> sama sekali',
+ 'Corongnya <b>ikut membeku</b>',
+ 'Pegang gagangnya, <b>sapu perlahan</b>'];
+const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true});
+renderer.setSize(720,1280,false);renderer.setPixelRatio(1);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x23272e);
+const cam=new THREE.PerspectiveCamera(38,720/1280,0.01,100);
+scene.add(new THREE.HemisphereLight(0xffffff,0x333a44,1.1));
+const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(3,5,4);key.castShadow=true;
+key.shadow.mapSize.set(1024,1024);scene.add(key);
+const fill=new THREE.DirectionalLight(0xbfd9ff,0.7);fill.position.set(-4,2,3);scene.add(fill);
+// lantai ubin
+const fcv=document.createElement('canvas');fcv.width=fcv.height=512;const fg2=fcv.getContext('2d');
+fg2.fillStyle='#3a4048';fg2.fillRect(0,0,512,512);
+for(let i=0;i<9000;i++){fg2.fillStyle=`rgba(${20+rnd()*70|0},${24+rnd()*70|0},${30+rnd()*70|0},0.25)`;fg2.fillRect(rnd()*512,rnd()*512,2,2);}
+fg2.strokeStyle='rgba(12,14,18,0.85)';fg2.lineWidth=5;
+for(let i=0;i<=2;i++){fg2.beginPath();fg2.moveTo(i*256,0);fg2.lineTo(i*256,512);fg2.stroke();fg2.beginPath();fg2.moveTo(0,i*256);fg2.lineTo(512,i*256);fg2.stroke();}
+const floorTex=new THREE.CanvasTexture(fcv);floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;floorTex.repeat.set(4,4);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.MeshStandardMaterial({map:floorTex,color:0x4d545e,roughness:0.95}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const wall=new THREE.Mesh(new THREE.PlaneGeometry(30,12),new THREE.MeshStandardMaterial({color:0x272c34,roughness:1}));
+wall.position.set(0,3,-1.6);wall.receiveShadow=true;scene.add(wall);
+
+const gltf=await new GLTFLoader().loadAsync('apar-co2-prosedural.glb');
+const model=gltf.scene;scene.add(model);
+model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+const box=new THREE.Box3().setFromObject(model);const size=box.getSize(new THREE.Vector3());const ctr=box.getCenter(new THREE.Vector3());
+const s=1.58/size.y;model.scale.setScalar(s);
+model.position.set(-ctr.x*s-0.24,-box.min.y*s,-ctr.z*s);
+model.rotation.y=0.10;model.updateMatrixWorld(true);
+const N=n=>model.getObjectByName(n);
+const mouth=N('HornMouth').getWorldPosition(new THREE.Vector3());
+const hornSide=N('HornSide').getWorldPosition(new THREE.Vector3());
+const tabung=N('Tabung'),tuas=N('TuasAtas'),pin=N('PinPengaman'),ringPin=N('RingPin'),label=N('Label');
+const tabPos=tabung.getWorldPosition(new THREE.Vector3());
+const tuasBase=tuas.rotation.clone(),pinBase=pin.position.clone(),ringBase=ringPin.position.clone();
+// material tabung digandakan agar ghost tidak mengubah bagian merah lain
+tabung.material=tabung.material.clone();
+const labelMat=label.material;label.material=labelMat.clone();
+
+function softTex(){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
+ const gr=g.createRadialGradient(64,64,2,64,64,64);
+ gr.addColorStop(0,'rgba(255,255,255,0.9)');gr.addColorStop(0.55,'rgba(255,255,255,0.35)');gr.addColorStop(1,'rgba(255,255,255,0)');
+ g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(cv);}
+const fogTex=softTex();
+
+// --- isi tabung: CO2 cair + pipa celup + gelembung (terlihat saat ghost) ---
+const inner=new THREE.Group();scene.add(inner);
+const tankC=new THREE.Vector3(tabPos.x,0,tabPos.z);
+const liquid=new THREE.Mesh(new THREE.CylinderGeometry(0.155,0.155,1.02,32),
+ new THREE.MeshStandardMaterial({color:0x7fd4ff,transparent:true,opacity:0.75,roughness:0.15,emissive:0x1a5a80,emissiveIntensity:0.5}));
+liquid.position.set(tankC.x,0.59,tankC.z);inner.add(liquid);
+const surf=new THREE.Mesh(new THREE.CircleGeometry(0.155,32),
+ new THREE.MeshBasicMaterial({color:0xd8f4ff,transparent:true,opacity:0.9}));
+surf.rotation.x=-Math.PI/2;surf.position.set(tankC.x,1.105,tankC.z);inner.add(surf);
+const dip=new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.022,1.34,16),
+ new THREE.MeshStandardMaterial({color:0xc8ccd4,roughness:0.3,metalness:0.9}));
+dip.position.set(tankC.x,0.75,tankC.z);inner.add(dip);
+const bubbles=[];
+for(let i=0;i<46;i++){const b=new THREE.Mesh(new THREE.SphereGeometry(0.008+rnd()*0.014,8,8),
+ new THREE.MeshBasicMaterial({color:0xeaf9ff,transparent:true,opacity:0.85}));
+ b.userData={a:rnd()*Math.PI*2,r:rnd()*0.12,y:rnd(),sp:0.25+rnd()*0.5};inner.add(b);bubbles.push(b);}
+const flowP=[];
+for(let i=0;i<26;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(0.016,8,8),
+ new THREE.MeshBasicMaterial({color:0xbfe9ff}));
+ p.userData={u:i/26};inner.add(p);flowP.push(p);}
+inner.visible=false;
+
+// --- frost corong ---
+const horn=N('Corong');
+const fc=document.createElement('canvas');fc.width=fc.height=256;const fg=fc.getContext('2d');
+for(let i=0;i<4200;i++){const x=rnd()*256,y=rnd()*256,r=2+rnd()*9;
+ const gr=fg.createRadialGradient(x,y,0,x,y,r);
+ gr.addColorStop(0,'rgba(255,255,255,0.85)');gr.addColorStop(1,'rgba(255,255,255,0)');
+ fg.fillStyle=gr;fg.beginPath();fg.arc(x,y,r,0,7);fg.fill();}
+const frostTex=new THREE.CanvasTexture(fc);frostTex.wrapS=frostTex.wrapT=THREE.RepeatWrapping;frostTex.repeat.set(3,2);
+const frostMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:0.72,alphaMap:frostTex,depthWrite:false,emissive:0x9fc4dd,emissiveIntensity:0.55});
+const frost=new THREE.Mesh(horn.geometry,frostMat);
+frost.position.copy(horn.position);frost.quaternion.copy(horn.quaternion);frost.scale.setScalar(1.055);
+horn.parent.add(frost);
+const frostSprites=[];
+horn.updateWorldMatrix(true,false);
+const hp=horn.geometry.attributes.position;const hv=new THREE.Vector3();
+for(let i=0;i<hp.count;i+=2){hv.fromBufferAttribute(hp,i).applyMatrix4(horn.matrixWorld);
+ if(rnd()<0.35)continue;
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fogTex,color:0xf4fbff,transparent:true,opacity:0.4,depthWrite:false}));
+ sp.position.copy(hv).add(new THREE.Vector3((rnd()-0.5)*0.015,(rnd()-0.5)*0.015,0.03+rnd()*0.03));
+ const sc=0.04+rnd()*0.06;sp.scale.set(sc,sc,1);sp.userData.o=0.32+rnd()*0.3;scene.add(sp);frostSprites.push(sp);}
+for(let i=0;i<40;i++){const a=rnd()*Math.PI*2;
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fogTex,color:0xffffff,transparent:true,opacity:0.8,depthWrite:false}));
+ sp.position.copy(mouth).add(new THREE.Vector3(Math.cos(a)*0.055,Math.sin(a)*0.055,0.01+rnd()*0.03));
+ const sc=0.04+rnd()*0.05;sp.scale.set(sc,sc,1);sp.userData.o=0.65+rnd()*0.35;scene.add(sp);frostSprites.push(sp);}
+
+// --- wajan + api ---
+const firePos=new THREE.Vector3(0.44,0,0.30);
+const pan=new THREE.Mesh(new THREE.CylinderGeometry(0.40,0.32,0.07,40),
+ new THREE.MeshStandardMaterial({color:0x14161a,roughness:0.45,metalness:0.6}));
+pan.position.set(firePos.x,0.10,firePos.z);pan.castShadow=pan.receiveShadow=true;scene.add(pan);
+const handle=new THREE.Mesh(new THREE.BoxGeometry(0.30,0.025,0.05),
+ new THREE.MeshStandardMaterial({color:0x14161a,roughness:0.5,metalness:0.5}));
+handle.position.set(firePos.x+0.52,0.12,firePos.z);handle.rotation.y=0.3;scene.add(handle);
+const stove=new THREE.Mesh(new THREE.CylinderGeometry(0.46,0.50,0.07,40),
+ new THREE.MeshStandardMaterial({color:0x1c1f24,roughness:0.4,metalness:0.7}));
+stove.position.set(firePos.x,0.035,firePos.z);stove.castShadow=stove.receiveShadow=true;scene.add(stove);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(0.30,0.018,10,40),
+ new THREE.MeshStandardMaterial({color:0x33373e,roughness:0.35,metalness:0.8}));
+ring.rotation.x=Math.PI/2;ring.position.set(firePos.x,0.075,firePos.z);scene.add(ring);
+const oilMat=new THREE.MeshBasicMaterial({color:0xff6a00,transparent:true,opacity:0.35});
+const oil=new THREE.Mesh(new THREE.CircleGeometry(0.36,40),oilMat);
+oil.rotation.x=-Math.PI/2;oil.position.set(firePos.x,0.137,firePos.z);scene.add(oil);
+
+function flameTexture(){const cv=document.createElement('canvas');cv.width=384;cv.height=512;const g=cv.getContext('2d');
+ let sd=7;const R=()=>{sd=(sd*1103515245+12345)%2147483648;return sd/2147483648;};
+ const tongue=(cx,base,w,h,stops,lean,wob)=>{const gr=g.createLinearGradient(0,base,0,base-h);
+  stops.forEach(([o,c])=>gr.addColorStop(o,c));g.fillStyle=gr;g.beginPath();g.moveTo(cx-w/2,base);
+  const n=5;
+  for(let i=1;i<=n;i++){const t=i/n;g.quadraticCurveTo(cx-w/2*(1-t*0.85)+(R()-0.5)*wob+lean*t*t,base-h*(t-0.5/n),cx-w/2*(1-t*0.9)+(R()-0.5)*wob*0.6+lean*t*t,base-h*t);}
+  for(let i=n-1;i>=0;i--){const t=i/n;g.quadraticCurveTo(cx+w/2*(1-t*0.85)+(R()-0.5)*wob+lean*t*t,base-h*(t+0.5/n),cx+w/2*(1-t*0.9)+(R()-0.5)*wob*0.6+lean*t*t,base-h*t);}
+  g.closePath();g.fill();};
+ for(let i=0;i<16;i++)tongue(40+R()*300,508,36+R()*58,180+R()*300,[[0,'rgba(190,35,0,0.9)'],[0.5,'rgba(240,80,0,0.66)'],[1,'rgba(255,70,0,0)']],26+R()*40,26);
+ for(let i=0;i<13;i++)tongue(70+R()*240,508,30+R()*44,140+R()*240,[[0,'rgba(250,105,0,0.92)'],[0.55,'rgba(255,150,10,0.70)'],[1,'rgba(255,140,0,0)']],18+R()*30,20);
+ for(let i=0;i<9;i++)tongue(100+R()*180,508,24+R()*34,70+R()*130,[[0,'rgba(255,225,150,0.97)'],[0.6,'rgba(255,245,205,0.85)'],[1,'rgba(255,220,120,0)']],8+R()*16,12);
+ const bg=g.createLinearGradient(0,508,0,452);
+ bg.addColorStop(0,'rgba(70,130,255,0.55)');bg.addColorStop(1,'rgba(70,130,255,0)');
+ g.fillStyle=bg;g.beginPath();g.ellipse(192,505,150,26,0,0,7);g.fill();
+ g.globalCompositeOperation='destination-out';
+ for(let i=0;i<350;i++){const x=R()*384,y=512-Math.pow(R(),0.6)*512,r=1+R()*7;
+  const gr=g.createRadialGradient(x,y,0,x,y,r);
+  gr.addColorStop(0,`rgba(0,0,0,${0.25+R()*0.55})`);gr.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();}
+ return new THREE.CanvasTexture(cv);}
+const ftex=flameTexture();const flames=[];
+[[0.54,0.92,0,0.26,0.92],[0.44,0.72,0.9,-0.08,0.82],[0.48,0.80,1.9,0.08,0.78],[0.36,0.56,2.7,-0.16,0.72],[0.40,0.66,-0.7,0.16,0.78]]
+.forEach(([w,h,ry,dx,op],i)=>{
+ const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
+  new THREE.MeshBasicMaterial({map:ftex,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));
+ p.position.set(firePos.x+dx,0.13+h/2,firePos.z+(ry%2)*0.03);p.rotation.y=ry;p.rotation.z=-0.06;
+ p.userData={h,op,ph:i*1.7};scene.add(p);flames.push(p);});
+const smoke=[];
+for(let i=0;i<14;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fogTex,color:0x2a2d33,transparent:true,opacity:0.12,depthWrite:false}));
+ sp.userData={x:firePos.x+0.08+rnd()*0.30,y:rnd(),z:firePos.z-0.06+rnd()*0.1,sc:0.22+rnd()*0.34};
+ scene.add(sp);smoke.push(sp);}
+const fireLight=new THREE.PointLight(0xff7a1a,7,3.2);fireLight.position.set(firePos.x,0.55,firePos.z+0.35);scene.add(fireLight);
+const embers=[];
+for(let i=0;i<22;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fogTex,color:0xffa030,transparent:true,opacity:0.8,depthWrite:false,blending:THREE.AdditiveBlending}));
+ sp.userData={x:firePos.x+(rnd()-0.5)*0.45,y:rnd(),z:firePos.z+(rnd()-0.5)*0.2,sc:0.015+rnd()*0.03};
+ scene.add(sp);embers.push(sp);}
+
+// --- jet CO2 ---
+const jetTo=new THREE.Vector3(firePos.x-0.10,0.20,firePos.z);
+const jetDir=jetTo.clone().sub(mouth);const jetLen=jetDir.length();
+function makeCone(r,op){const c=new THREE.Mesh(new THREE.ConeGeometry(r,jetLen,32,1,true),
+ new THREE.MeshBasicMaterial({color:0xeaf6ff,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide}));
+ c.position.copy(mouth).lerp(jetTo,0.5);
+ c.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),jetDir.clone().normalize());
+ c.userData.op=op;scene.add(c);return c;}
+const cones=[makeCone(0.16,0.17),makeCone(0.085,0.20)];
+const snow=[];
+for(let i=0;i<240;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fogTex,transparent:true,opacity:0.7,depthWrite:false}));
+ sp.userData={u:rnd(),ox:(rnd()-0.5),oy:(rnd()-0.5),oz:(rnd()-0.5),sp:0.9+rnd()*0.5};
+ scene.add(sp);snow.push(sp);}
+const splash=[];
+for(let i=0;i<50;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fogTex,transparent:true,opacity:0.5,depthWrite:false}));
+ sp.userData={x:jetTo.x+(rnd()-0.5)*0.42,y:0.14+rnd()*0.20,z:jetTo.z+(rnd()-0.5)*0.3,sc:0.04+rnd()*0.08,o:0.35+rnd()*0.3,ph:rnd()*7};
+ scene.add(sp);splash.push(sp);}
+const floorFog=[];
+for(let i=0;i<26;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fogTex,transparent:true,opacity:0.1,depthWrite:false}));
+ sp.userData={x:-0.3+rnd()*1.7,y:0.03+rnd()*0.10,z:0.15+rnd()*0.65,sc:0.4+rnd()*0.6,o:0.06+rnd()*0.08,ph:rnd()*7};
+ scene.add(sp);floorFog.push(sp);}
+
+// --- ikon S6: panel listrik + jeriken ---
+const icons=new THREE.Group();scene.add(icons);
+const panelBox=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.58,0.10),
+ new THREE.MeshStandardMaterial({color:0x8a939e,roughness:0.4,metalness:0.7}));
+panelBox.position.set(0.60,1.08,-0.62);panelBox.castShadow=true;icons.add(panelBox);
+for(let i=0;i<6;i++){const br=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.11,0.03),
+ new THREE.MeshStandardMaterial({color:i%2?0x22262e:0xc8102e,roughness:0.5}));
+ br.position.set(0.47+i*0.055,1.15,-0.56);icons.add(br);}
+const boltCv=document.createElement('canvas');boltCv.width=boltCv.height=128;const bg2=boltCv.getContext('2d');
+bg2.fillStyle='#ffd21a';bg2.beginPath();bg2.moveTo(72,4);bg2.lineTo(30,72);bg2.lineTo(58,72);bg2.lineTo(48,124);bg2.lineTo(100,52);bg2.lineTo(70,52);bg2.closePath();bg2.fill();
+const bolt=new THREE.Mesh(new THREE.PlaneGeometry(0.20,0.20),
+ new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(boltCv),transparent:true,toneMapped:false}));
+bolt.position.set(0.60,0.91,-0.56);icons.add(bolt);
+const jerry=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.46,0.16),
+ new THREE.MeshStandardMaterial({color:0xb8860b,roughness:0.55,metalness:0.3}));
+jerry.position.set(-0.54,0.23,-0.42);jerry.castShadow=true;icons.add(jerry);
+const jerryHandle=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.05,0.06),
+ new THREE.MeshStandardMaterial({color:0x8a6508,roughness:0.55}));
+jerryHandle.position.set(-0.54,0.49,-0.42);icons.add(jerryHandle);
+icons.visible=false;
+
+const bb=new THREE.Box3().setFromObject(model);const bc=bb.getCenter(new THREE.Vector3());
+const CAMS=[
+ [[0.08,bc.y+0.10,3.95],[0.04,bc.y-0.12,0]],
+ [[-0.05,0.95,2.45],[-0.22,0.72,0]],
+ [[0.05,1.45,2.15],[-0.18,1.22,0]],
+ [[mouth.x+0.62,mouth.y+0.34,2.35],[mouth.x+0.14,mouth.y-0.16,mouth.z]],
+ [[0.30,0.78,2.85],[0.28,0.38,0.1]],
+ [[0.08,1.00,3.95],[0.02,0.78,0]],
+ [[mouth.x+0.50,mouth.y+0.28,2.15],[mouth.x+0.05,mouth.y-0.10,mouth.z]],
+ [[0.10,0.95,3.95],[0.05,0.72,0]]];
+const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+const lerp=(a,b,k)=>a+(b-a)*k;
+function sceneAt(t){let i=0;SCENES.forEach((s,j)=>{if(t>=s)i=j;});return i;}
+const _v=new THREE.Vector3();
+function placeTag(text,world,dx,dy){
+ const tag=$('tag'),line=$('leadline'),dot=$('leaddot');
+ if(!text){tag.style.display='none';line.setAttribute('opacity','0');dot.setAttribute('opacity','0');return;}
+ _v.copy(world).project(cam);
+ const x=(_v.x*0.5+0.5)*720,y=(-_v.y*0.5+0.5)*1280;
+ tag.style.display='block';tag.textContent=text;
+ const hw=tag.offsetWidth*(720/$('stage').clientWidth)/2+20;
+ const tx=Math.max(hw,Math.min(720-hw,x+dx)),ty=Math.max(180,Math.min(1050,y+dy));
+ tag.style.left=(tx/720*100)+'%';tag.style.top=(ty/1280*100)+'%';
+ line.setAttribute('opacity','1');dot.setAttribute('opacity','1');
+ line.setAttribute('x1',tx);line.setAttribute('y1',ty);line.setAttribute('x2',x);line.setAttribute('y2',y);
+ dot.setAttribute('cx',x);dot.setAttribute('cy',y);}
+const valvePos=N('BadanKatup').getWorldPosition(new THREE.Vector3());
+const labelPos=new THREE.Vector3(tankC.x,0.72,tankC.z+0.17);
+const liquidPos=new THREE.Vector3(tankC.x,0.55,tankC.z+0.10);
+const dipPos=new THREE.Vector3(tankC.x,0.95,tankC.z+0.05);
+const fireBase=new THREE.Vector3(firePos.x,0.16,firePos.z);
+const panelPos=new THREE.Vector3(0.60,1.08,-0.56);
+const TAGS=[
+ ['CORONG BEREMBUN BEKU',hornSide,150,60],
+ ['CO₂ CAIR · ±57 BAR',liquidPos,190,-40],
+ ['PIPA CELUP',dipPos,200,-190],
+ ['ES KERING −78°C',mouth,150,-70],
+ ['OKSIGEN TERDESAK',fireBase,175,-390],
+ ['API LISTRIK',panelPos,-150,-130],
+ ['JANGAN PEGANG CORONG',hornSide,120,130],
+ ['DASAR API',fireBase,90,-170]];
+
+function draw(t){
+ const si=sceneAt(t),st=SCENES[si],lt=t-st;
+ const prev=CAMS[Math.max(0,si-1)],cur=CAMS[si];
+ const k=si===0?1:smooth(lt/1.4);
+ cam.position.set(lerp(prev[0][0],cur[0][0],k),lerp(prev[0][1],cur[0][1],k),lerp(prev[0][2],cur[0][2],k));
+ const drift=Math.sin(t*0.5)*0.055;
+ cam.lookAt(lerp(prev[1][0],cur[1][0],k)+drift*0.4,lerp(prev[1][1],cur[1][1],k),lerp(prev[1][2],cur[1][2],k));
+ // api: S1 menyala ditekan jet, S5 padam, S8 kecil lalu padam
+ let fire=0.85;
+ if(si===4)fire=lerp(0.8,0,smooth(lt/3.2));
+ else if(si>4&&si<7)fire=0;
+ else if(si===7)fire=lerp(0.35,0,smooth(lt/3.5));
+ else if(si===1||si===2||si===3)fire=0.95;
+ flames.forEach(f=>{const fl=0.9+0.20*Math.sin(t*11+f.userData.ph)+0.09*Math.sin(t*23+f.userData.ph*2);
+  f.scale.set(1,Math.max(0.001,fire*fl),1);
+  f.position.y=0.13+f.userData.h*fire*fl/2;
+  f.material.opacity=f.userData.op*Math.min(1,fire*1.6);f.visible=fire>0.01;});
+ fireLight.intensity=7*fire*(0.9+0.15*Math.sin(t*13));
+ oilMat.opacity=0.35*Math.min(1,fire+0.15);
+ smoke.forEach(sp=>{const u=(sp.userData.y+t*0.07)%1;
+  sp.position.set(sp.userData.x+u*0.25,0.7+u*0.95,sp.userData.z);
+  const sc=sp.userData.sc*(0.6+u);sp.scale.set(sc,sc,1);
+  sp.material.opacity=0.13*fire*(1-u);});
+ embers.forEach(sp=>{const u=(sp.userData.y+t*0.16)%1;
+  sp.position.set(sp.userData.x+Math.sin(t*3+u*9)*0.03,0.15+u*0.8,sp.userData.z);
+  sp.scale.set(sp.userData.sc,sp.userData.sc,1);sp.material.opacity=0.8*fire*(1-u);});
+ // jet aktif S1,S4,S5,S7(lemah),S8
+ let jet=0;
+ if(si===0)jet=1;else if(si===3)jet=smooth(lt/0.8);else if(si===4)jet=1;
+ else if(si===5)jet=0.30;else if(si===6)jet=0.35;else if(si===7)jet=lt<4?1:Math.max(0,1-(lt-4));
+ cones.forEach(c=>{c.material.opacity=c.userData.op*jet;c.visible=jet>0.02;});
+ snow.forEach(sp=>{const u=(sp.userData.u+t*0.55*sp.userData.sp)%1;
+  const p=mouth.clone().lerp(jetTo,Math.pow(u,0.8));
+  const spread=0.015+0.15*u;
+  p.x+=sp.userData.ox*spread;p.y+=sp.userData.oy*spread*0.8;p.z+=sp.userData.oz*spread*0.6;
+  sp.position.copy(p);const sc=0.025+0.075*u;sp.scale.set(sc,sc,1);
+  sp.material.opacity=(0.7-0.3*u)*jet;sp.visible=jet>0.02;});
+ splash.forEach(sp=>{sp.position.set(sp.userData.x+Math.sin(t*2.2+sp.userData.ph)*0.02,
+  sp.userData.y+Math.sin(t*3.1+sp.userData.ph)*0.015,sp.userData.z);
+  sp.scale.set(sp.userData.sc,sp.userData.sc*0.7,1);sp.material.opacity=sp.userData.o*jet;});
+ floorFog.forEach(sp=>{sp.position.set(sp.userData.x+Math.sin(t*0.35+sp.userData.ph)*0.09,sp.userData.y,sp.userData.z);
+  sp.scale.set(sp.userData.sc,sp.userData.sc*0.35,1);
+  sp.material.opacity=sp.userData.o*(0.4+0.6*Math.max(jet,si>=4?0.7:0.2));});
+ // frost menyebar
+ let frostK=0.72;
+ if(si===3)frostK=lerp(0.72,0.92,smooth(lt/3));
+ else if(si>=4)frostK=0.92;
+ frostMat.opacity=frostK;
+ frostSprites.forEach(sp=>sp.material.opacity=sp.userData.o*(frostK/0.72));
+ // ghost tabung S2-S3
+ const ghost=(si===1)?smooth(lt/1.2):(si===2?1:(si===3?1-smooth(lt/1.0):0));
+ tabung.material.transparent=ghost>0.01;
+ tabung.material.opacity=1-0.74*ghost;
+ label.material.transparent=ghost>0.01;label.material.opacity=1-0.85*ghost;
+ inner.visible=ghost>0.03;
+ bubbles.forEach(b=>{const u=(b.userData.y+t*0.05*b.userData.sp*(si===2?3:1))%1;
+  b.position.set(tankC.x+Math.cos(b.userData.a)*b.userData.r,0.10+u*0.98,tankC.z+Math.sin(b.userData.a)*b.userData.r);});
+ const flowOn=si===2?smooth(lt/1.0):0;
+ flowP.forEach(p=>{const u=(p.userData.u+t*0.35)%1;
+  p.position.set(tankC.x,0.12+u*1.24,tankC.z);p.visible=flowOn>0.05;
+  p.scale.setScalar(flowOn);});
+ // pin + tuas S3
+ const pinK=si<2?0:(si===2?smooth(lt/0.9):1);
+ pin.position.copy(pinBase);pin.position.x+=pinK*0.05;
+ ringPin.position.copy(ringBase);ringPin.position.x+=pinK*0.05;ringPin.position.y-=pinK*0.03;
+ const press=si<2?0:(si===2?smooth((lt-1.0)/0.7):1);
+ tuas.rotation.z=tuasBase.z-press*0.16;
+ // ikon S6
+ icons.visible=si===5;
+ if(si===5){bolt.material.opacity=0.65+0.35*Math.sin(t*6);const bs=1+0.18*Math.sin(t*6);bolt.scale.set(bs,bs,1);icons.position.y=Math.sin(t*1.6)*0.015;}
+ // sapuan S8: model berputar halus
+ model.rotation.y=0.10+(si===7?Math.sin(lt*0.9)*0.07:0);
+ // overlay
+ $('hook').innerHTML=HEAD[si];
+ $('badge').style.display=si===0?'block':'none';
+ $('big').style.display=(si===0||si===3||si===6)?'block':'none';
+ $('cta').style.display=(si===4&&lt>1.6)?'block':'none';
+ const tg=TAGS[si];placeTag(tg[0],tg[1],tg[2],tg[3]);
+ let cue=CUES[0];for(const c of CUES)if(t>=c[0])cue=c;
+ const ws=cue[2].split(' ');let on=0;cue[3].forEach((s,j)=>{if(t>=s)on=j;});
+ $('sub').innerHTML=ws.map((w,j)=>j===on?`<span class="on">${w}</span>`:w).join(' ');
+ renderer.render(scene,cam);
+}
+const aud=$('aud');let playing=false;
+function loop(){if(playing){draw(Math.min(aud.currentTime,DUR));if(!aud.paused)requestAnimationFrame(loop);}}
+const bar=$('bar');
+SCENES.forEach((s,i)=>{const b=document.createElement('button');b.textContent='S'+(i+1);
+ b.onclick=()=>{aud.currentTime=s+0.01;draw(s+0.01);};bar.appendChild(b);});
+const play=document.createElement('button');play.textContent='▶ Putar Semua';
+play.onclick=()=>{aud.currentTime=0;aud.play();playing=true;loop();};bar.appendChild(play);
+const rec=document.createElement('button');rec.textContent='● REC';rec.className='rec';
+rec.onclick=async()=>{const cs=renderer.domElement.captureStream(30);
+ const ac=new AudioContext(),src=ac.createMediaElementSource(aud),dst=ac.createMediaStreamDestination();
+ src.connect(dst);src.connect(ac.destination);
+ const stream=new MediaStream([...cs.getVideoTracks(),...dst.stream.getAudioTracks()]);
+ const mr=new MediaRecorder(stream,{mimeType:'video/webm'}),ch=[];
+ mr.ondataavailable=e=>ch.push(e.data);
+ mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='apar-rekaman.webm';a.click();};
+ aud.currentTime=0;await aud.play();playing=true;loop();mr.start();rec.textContent='■ STOP';
+ rec.onclick=()=>{mr.stop();aud.pause();};
+ aud.onended=()=>{setTimeout(()=>{if(mr.state!=='inactive')mr.stop();},500);};};
+bar.appendChild(rec);
+const params=new URLSearchParams(location.search);
+draw(parseFloat(params.get('t')||'0'));
+if(params.get('still')==='1')bar.style.display='none';
+window.__ready=true;document.title='READY';
+</script></body></html>
