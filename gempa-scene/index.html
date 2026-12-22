@@ -1,0 +1,572 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{margin:0;box-sizing:border-box}html,body{background:#0b0e13;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:none;text-size-adjust:none}
+#stage{position:absolute;left:50%;top:50%;width:720px;height:1280px;transform-origin:center;background:#141a22;overflow:hidden}
+#gl,#ov{position:absolute;inset:0;width:720px;height:1280px}
+#ov{pointer-events:none;color:#fff}
+.hook{position:absolute;top:42px;left:36px;right:36px;font-size:50px;font-weight:800;line-height:1.16;text-shadow:0 3px 10px #000}
+.hook .y{color:#ffd21f}
+.badge{position:absolute;top:282px;left:36px;background:#c8102e;border:3px solid #fff;border-radius:14px;padding:12px 22px;font-size:40px;font-weight:800;letter-spacing:.5px}
+.tag{font-size:27px;position:absolute;background:rgba(0,0,0,.75);border:2px solid #ffd21f;border-radius:10px;padding:9px 14px;font-weight:800;white-space:nowrap}
+.sub{position:absolute;left:36px;right:36px;bottom:170px;text-align:center;font-size:43px;font-weight:800;line-height:1.2;text-shadow:0 3px 10px #000}
+.sub .on{color:#ffd21f}
+#dot{position:absolute;width:30px;height:30px;border-radius:50%;background:transparent;border:5px solid #ffd21f;box-shadow:0 0 0 2px #111;transform:translate(-50%,-50%)}
+#line{position:absolute;height:4px;background:#ffd21f;transform-origin:0 50%}
+#cta{position:absolute;top:205px;right:30px;background:rgba(0,0,0,.72);border:2px solid #ffd21f;border-radius:14px;padding:14px 20px;font-size:32px;font-weight:800;display:none}
+#bar{position:absolute;bottom:15px;left:0;right:0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;z-index:5}
+#bar button{background:#22262e;color:#fff;border:1px solid #555;border-radius:12px;padding:13px 20px;font-weight:700;font-size:26px}
+#bar button.rec{background:#c8102e}
+</style></head><body>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas>
+<div id="ov"><div class="hook" id="hook"></div><div class="badge" id="badge">BANTALAN GEMPA</div>
+<div id="cta">👍 Like · ↗ Share · ＋ Follow</div>
+<div id="line"></div><div id="dot"></div><div class="tag" id="tag"></div><div class="sub" id="sub"></div></div>
+<div id="bar"></div></div>
+<audio id="aud" src="narasi.mp3" preload="auto"></audio>
+<script>
+function fit(){const s=Math.min(innerWidth/720,innerHeight/1280);document.getElementById('stage').style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();
+</script>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const $=id=>document.getElementById(id);
+const DUR=55.58, SCENES=[0,7.82,15.28,22.04,30.28,36.6,43.04,49.72];
+const CUES=[[0, 3.82, "Saat gempa, gedung ini bergeser lalu kembali sendiri.", [0.0, 0.42, 0.84, 1.26, 1.68, 2.1, 2.52, 2.94]], [3.82, 7.82, "Rahasianya bukan di dindingnya, melainkan di bawah tanah.", [3.82, 4.24, 4.66, 5.08, 5.5, 5.92, 6.34, 6.76]], [7.82, 10.64, "Gedung ini tidak berdiri kaku di atas fondasi.", [7.82, 8.17, 8.53, 8.88, 9.23, 9.58, 9.94, 10.29]], [10.64, 15.28, "Di basement-nya ada bantalan gempa, namanya base isolator.", [10.64, 11.06, 11.48, 11.9, 12.32, 12.74, 13.16, 13.58]], [15.28, 18.0, "Saat tanah bergeser, fondasi ikut bergerak.", [15.28, 15.7, 16.12, 16.54, 16.96, 17.38]], [18.0, 22.04, "Bantalannya miring, gedung di atasnya hampir tetap tegak.", [18.0, 18.42, 18.84, 19.26, 19.68, 20.1, 20.52, 20.94]], [22.04, 25.68, "Di dalam bantalan ada lapisan karet dan pelat baja bergantian.", [22.04, 22.4, 22.77, 23.13, 23.5, 23.86, 24.22, 24.59, 24.95, 25.32]], [25.68, 30.28, "Karetnya lentur menyamping, pelat bajanya menahan berat gedung.", [25.68, 26.1, 26.52, 26.94, 27.36, 27.78, 28.2, 28.62]], [30.28, 32.64, "Di tengahnya ada inti timbal.", [30.28, 30.7, 31.12, 31.54, 31.96]], [32.64, 36.6, "Inti ini berubah bentuk dan menyerap energi gempa menjadi panas.", [32.64, 33.04, 33.43, 33.83, 34.22, 34.62, 35.02, 35.41, 35.81, 36.2]], [36.6, 43.04, "Karena itu guncangan yang sampai ke gedung jauh lebih pelan, seperti digeser, bukan diguncang.", [36.6, 37.02, 37.44, 37.86, 38.28, 38.7, 39.12, 39.54, 39.96, 40.38, 40.8, 41.22, 41.64, 42.06]], [43.04, 45.24, "Di sekeliling gedung ada celah kosong.", [43.04, 43.41, 43.77, 44.14, 44.51, 44.87]], [45.24, 49.72, "Celah ini memberi ruang gedung bergeser tanpa menabrak tanah di sebelahnya.", [45.24, 45.65, 46.05, 46.46, 46.87, 47.28, 47.68, 48.09, 48.5, 48.91, 49.31]], [49.72, 52.94, "Saat gempa berhenti, karetnya menarik gedung kembali ke tengah.", [49.72, 50.08, 50.44, 50.79, 51.15, 51.51, 51.87, 52.22, 52.58]], [52.94, 55.58, "Video apa yang mau kamu tonton selanjutnya?", [52.94, 53.32, 53.69, 54.07, 54.45, 54.83, 55.2]]];
+const HEAD=['Saat gempa, gedung ini <span class="y">bergeser</span> lalu <span class="y">kembali sendiri.</span>',
+'Gedung ini tidak menempel kaku. Ada <span class="y">bantalan gempa</span> di basement.',
+'Tanah bergeser, <span class="y">bantalannya yang miring.</span>',
+'Lapisan <span class="y">karet dan pelat baja</span> bergantian.',
+'Inti timbal <span class="y">menyerap energi gempa.</span>',
+'Gedungnya <span class="y">digeser pelan,</span> bukan diguncang.',
+'Ada <span class="y">celah kosong</span> di sekeliling gedung.',
+'Karetnya menarik gedung <span class="y">kembali ke tengah.</span>'];
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),antialias:true});
+renderer.setSize(720,1280,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x11161f);
+scene.fog=new THREE.Fog(scene.background,120,260);
+const cam=new THREE.PerspectiveCamera(36,720/1280,.1,500);
+scene.add(new THREE.HemisphereLight(0xdfeaff,0x33261a,1.25));
+const key=new THREE.DirectionalLight(0xfff2dd,2.7);key.position.set(-42,70,55);key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-55;key.shadow.camera.right=55;key.shadow.camera.top=75;key.shadow.camera.bottom=-25;scene.add(key);
+const rim=new THREE.DirectionalLight(0x9fc4ff,1.15);rim.position.set(48,34,-40);scene.add(rim);
+const basement=new THREE.PointLight(0xffe6c0,520,70,1.8);basement.position.set(0,7,26);scene.add(basement);
+const M=(c,r=.6,m=.1)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+function mesh(g,mat,x=0,y=0,z=0,parent=scene){const o=new THREE.Mesh(g,mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const cyl=(rt,rb,h,s=40)=>new THREE.CylinderGeometry(rt,rb,h,s);
+
+// ---------- tekstur prosedural ----------
+// RNG berbenih agar tekstur konsisten antar-render
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function cnv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]}
+function tex(c,rx=1,ry=1){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=8;return t}
+function speckle(g,R,w,h,n,cols,aMax,sMax=2.4){
+  for(let i=0;i<n;i++){g.fillStyle=cols[(R()*cols.length)|0];g.globalAlpha=.12+R()*aMax;
+    g.fillRect(R()*w,R()*h,1+R()*sMax,1+R()*sMax);}
+  g.globalAlpha=1;
+}
+// Fasad: panel beton berjoint, jendela berbingkai + mullion, kaca gradasi
+// reflektif dengan streak diagonal, sebagian menyala hangat; lantai dasar
+// (baris bawah kanvas) kaca lobby tinggi di antara pier batu.
+function facadeTex(cols,rows,base,glass){
+  const R=rng(cols*131+rows*17);
+  const [c,g]=cnv(1024,1024),[rc,rg]=cnv(1024,1024);
+  g.fillStyle=base;g.fillRect(0,0,1024,1024);
+  rg.fillStyle='#d8d8d8';rg.fillRect(0,0,1024,1024);
+  speckle(g,R,1024,1024,7000,['#ffffff','#8d939b','#6f767e','#c9ced4'],.16);
+  const cw=1024/cols,rh=1024/rows;
+  for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+    const x=i*cw,y=j*rh,ground=j===rows-1;
+    // joint panel vertikal + garis lantai
+    g.fillStyle='rgba(40,44,50,.55)';g.fillRect(x-2,y,4,rh);g.fillRect(x,y+rh-3,cw,5);
+    g.fillStyle='rgba(255,255,255,.28)';g.fillRect(x+2,y,2,rh);
+    // spandrel bawah jendela sedikit lebih gelap
+    g.fillStyle='rgba(70,76,84,.35)';g.fillRect(x+4,y+rh*.78,cw-8,rh*.18);
+    const wx=x+cw*(ground?.10:.16),wy=y+rh*(ground?.06:.14),
+          ww=cw*(ground?.80:.68),wh=rh*(ground?.86:.60);
+    // bingkai jendela gelap + bayangan inset
+    g.fillStyle='#22282f';g.fillRect(wx-5,wy-5,ww+10,wh+10);
+    g.fillStyle='rgba(0,0,0,.45)';g.fillRect(wx-5,wy+wh+3,ww+10,5);
+    const lit=R()<.20;
+    const grad=g.createLinearGradient(wx,wy,wx+ww*.4,wy+wh);
+    if(lit){grad.addColorStop(0,'#ffe3a1');grad.addColorStop(.55,'#f7bd63');grad.addColorStop(1,'#d98f3e');}
+    else{grad.addColorStop(0,'#a9c8dd');grad.addColorStop(.38,glass);grad.addColorStop(1,'#16222e');}
+    g.fillStyle=grad;g.fillRect(wx,wy,ww,wh);
+    // streak refleksi diagonal
+    g.save();g.beginPath();g.rect(wx,wy,ww,wh);g.clip();
+    g.fillStyle=lit?'rgba(255,255,255,.14)':'rgba(255,255,255,.30)';
+    g.beginPath();g.moveTo(wx+ww*.08,wy+wh);g.lineTo(wx+ww*.52,wy);g.lineTo(wx+ww*.78,wy);g.lineTo(wx+ww*.34,wy+wh);g.closePath();g.fill();
+    if(lit){ // tirai/blind ruangan menyala
+      g.fillStyle='rgba(120,70,20,.35)';
+      for(let b=0;b<6;b++)g.fillRect(wx,wy+wh*(.12+b*.15),ww,3);
+    }
+    g.restore();
+    // mullion vertikal + transom horizontal
+    g.fillStyle='#1c222a';
+    g.fillRect(wx+ww/2-3,wy,6,wh);
+    if(ground){g.fillRect(wx+ww/4-2,wy,4,wh);g.fillRect(wx+ww*3/4-2,wy,4,wh);}
+    g.fillRect(wx,wy+wh*(ground?.22:.34),ww,5);
+    // sill terang di bawah jendela
+    g.fillStyle='rgba(240,244,248,.75)';g.fillRect(wx-7,wy+wh+6,ww+14,4);
+    // roughness: kaca licin, sisanya kasar
+    rg.fillStyle='#262626';rg.fillRect(wx,wy,ww,wh);
+  }
+  const map=tex(c);map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;
+  const rough=new THREE.CanvasTexture(rc);rough.wrapS=rough.wrapT=THREE.ClampToEdgeWrapping;
+  return{map,rough,bump:rough};
+}
+function groundTex(){
+  const R=rng(77);const [c,g]=cnv(512,512);
+  g.fillStyle='#33302c';g.fillRect(0,0,512,512);
+  speckle(g,R,512,512,11000,['#8c8478','#5c564c','#a49a88','#45413b'],.3);
+  for(let i=0;i<26;i++){g.strokeStyle='rgba(20,18,16,.5)';g.lineWidth=1+R()*2;g.beginPath();
+    let x=R()*512,y=R()*512;g.moveTo(x,y);
+    for(let k=0;k<5;k++){x+=(R()-.5)*90;y+=(R()-.5)*90;g.lineTo(x,y);}g.stroke();}
+  return tex(c,6,6);
+}
+// Tanah potongan bumi: strata bergelombang tidak rata, berbutir, kerikil
+// ber-ellips dengan bayangan+highlight, streak horizontal, retak, akar di atas.
+function soilCanvas(seed){
+  const R=rng(seed);const [c,g]=cnv(1024,640);
+  const layers=[ // [warna dasar, fraksi bawah, warna butir]
+    ['#3d2c1e',.13,['#5a4230','#2a1e13','#77573a']],
+    ['#6b4a2c',.34,['#8a6238','#4e341e','#a37c4c']],
+    ['#8a6b42',.55,['#ab8a58','#6b4f2e','#c2a26e']],
+    ['#5f554b',.76,['#7d7264','#463e35','#998c7a']],
+    ['#43484f',1.01,['#5d646d','#2f3339','#7a828c']],
+  ];
+  const bound=layers.map((L,i)=>x=>640*L[1]+Math.sin(x*.011+i*2.1)*13+Math.sin(x*.033+i*5.3)*6);
+  for(let x=0;x<1024;x+=4){
+    let top=0;
+    layers.forEach((L,i)=>{const b=bound[i](x);g.fillStyle=L[0];g.fillRect(x,top,4,b-top+2);top=b;});
+  }
+  // butiran per lapisan
+  layers.forEach((L,i)=>{
+    const y0=i?640*layers[i-1][1]:0,y1=640*L[1];
+    for(let n=0;n<5200;n++){g.fillStyle=L[2][(R()*3)|0];g.globalAlpha=.15+R()*.4;
+      g.fillRect(R()*1024,y0+R()*(y1-y0),1+R()*3,1+R()*3);}
+    g.globalAlpha=1;
+    // streak horizontal tipis
+    for(let n=0;n<34;n++){g.fillStyle=R()<.5?'rgba(0,0,0,.20)':'rgba(255,240,210,.13)';
+      g.fillRect(R()*900,y0+R()*(y1-y0),40+R()*160,1.6);}
+  });
+  // kerikil/batu ellips: bayangan bawah + highlight atas
+  for(let n=0;n<340;n++){
+    const x=R()*1024,y=30+R()*600,r=2.5+R()*(y>470?13:7),sq=.55+R()*.4;
+    g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.ellipse(x,y+r*.45,r,r*sq,0,0,7);g.fill();
+    const tones=['#8d8578','#6e675c','#a39a8a','#7a6a55','#5d646d'];
+    g.fillStyle=tones[(R()*tones.length)|0];
+    g.beginPath();g.ellipse(x,y,r,r*sq,(R()-.5)*.7,0,7);g.fill();
+    g.fillStyle='rgba(255,255,255,.35)';
+    g.beginPath();g.ellipse(x-r*.3,y-r*sq*.4,r*.45,r*sq*.4,-.5,0,7);g.fill();
+  }
+  // retakan gelap menjalar
+  for(let n=0;n<22;n++){g.strokeStyle='rgba(15,11,8,.55)';g.lineWidth=1+R()*1.8;g.beginPath();
+    let x=R()*1024,y=R()*300;g.moveTo(x,y);
+    for(let k=0;k<7;k++){x+=(R()-.5)*70;y+=18+R()*46;g.lineTo(x,y);}g.stroke();}
+  // akar halus dari permukaan
+  g.strokeStyle='rgba(46,32,20,.8)';
+  for(let n=0;n<70;n++){g.lineWidth=.8+R();g.beginPath();
+    let x=R()*1024,y=0;g.moveTo(x,y);
+    for(let k=0;k<5;k++){x+=(R()-.5)*26;y+=12+R()*20;g.lineTo(x,y);}g.stroke();}
+  return c;
+}
+const soilCnv=soilCanvas(1234);
+function soilMat(w){
+  const t=tex(soilCnv,Math.max(1,w/30),1);
+  return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:1.6,roughness:1,metalness:0});
+}
+// Paving plaza/trotoar: ubin berjoint, berbutir, noda
+function pavingTex(rx,ry){
+  const R=rng(991);const [c,g]=cnv(512,512);
+  g.fillStyle='#8f9296';g.fillRect(0,0,512,512);
+  speckle(g,R,512,512,9000,['#b9bcc0','#6e7276','#a6a9ad','#7d8085'],.3);
+  for(let i=0;i<14;i++){g.fillStyle='rgba(52,52,50,.16)';g.beginPath();
+    g.ellipse(R()*512,R()*512,20+R()*70,12+R()*40,R()*3,0,7);g.fill();}
+  g.fillStyle='#4c4f52';
+  for(let i=0;i<=4;i++){g.fillRect(i*128-3,0,6,512);g.fillRect(0,i*128-3,512,6);}
+  g.fillStyle='rgba(255,255,255,.22)';
+  for(let i=0;i<=4;i++){g.fillRect(i*128+3,0,2,512);g.fillRect(0,i*128+3,512,2);}
+  return tex(c,rx,ry);
+}
+// Batu cladding lantai dasar: panel besar berjoint
+function stoneTex(rx,ry){
+  const R=rng(555);const [c,g]=cnv(512,512);
+  g.fillStyle='#5d6066';g.fillRect(0,0,512,512);
+  speckle(g,R,512,512,8000,['#7c8087','#45484e','#8f939a','#55585e'],.3);
+  g.fillStyle='#2e3034';
+  for(let i=0;i<=2;i++){g.fillRect(i*256-3,0,6,512);g.fillRect(0,i*256-3,512,6);}
+  g.fillStyle='rgba(255,255,255,.18)';
+  for(let i=0;i<=2;i++){g.fillRect(i*256+3,0,2,512);g.fillRect(0,i*256+3,512,2);}
+  return tex(c,rx,ry);
+}
+const conc=M(0x9aa0a6,.92,0),concD=M(0x6e747b,.95,0),steel=M(0xd4dde6,.24,.9),steelD=M(0x565e66,.4,.85),
+      rubber=M(0x2e3236,.94,0),lead=M(0xc7b299,.4,.7);
+lead.emissive=new THREE.Color(0xff5a00);lead.emissiveIntensity=0;
+const rubberHi=M(0x2e3236,.94,0);rubberHi.emissive=new THREE.Color(0xffd21f);rubberHi.emissiveIntensity=0;
+const steelHi=M(0xd4dde6,.24,.9);steelHi.emissive=new THREE.Color(0x7fd4ff);steelHi.emissiveIntensity=0;
+const isoParts=[];
+
+// ---------- potongan bumi: isolator di basement BAWAH tanah ----------
+// Permukaan tanah/jalan di level lantai dasar gedung (y=8.8); basement
+// ditampilkan sebagai potongan bumi: lapisan tanah/batuan di kiri-kanan
+// dan di bawah raft, muka potongan rata di depan agar isolator terlihat.
+const SHIFT=2.6; const bld=new THREE.Group();scene.add(bld);               // fondasi/tanah bergeser ke +X
+const SURFACE=8.8;                     // level permukaan tanah = lantai dasar
+const earth=new THREE.Group();earth.position.x=SHIFT;scene.add(earth);
+const SOIL_H=13;                       // tebal potongan bumi dari permukaan
+function soilBlock(cx,w,cz,d,parent=earth,top=SURFACE){
+  const o=mesh(box(w,SOIL_H,d),soilMat(w),cx,top-SOIL_H/2,cz,parent);
+  o.castShadow=false;
+  return top-SOIL_H;
+}
+// kerikil/batu menonjol di muka potongan depan agar butiran terbaca 3D
+function frontPebbles(){
+  const R=rng(31337);
+  const tones=[0x8d8578,0x6e675c,0xa39a8a,0x7a6a55,0x5d646d,0x97795a];
+  for(let i=0;i<170;i++){
+    const side=R()<.62;
+    const x=side?(R()<.5?-1:1)*(16.6+R()*40):(R()-.5)*30;
+    const y=side?-3.6+R()*12:-3.8+R()*3.4;      // tengah hanya di bawah raft
+    const r=.16+R()*(y<-1?.5:.3);
+    const p=mesh(new THREE.DodecahedronGeometry(r,0),M(tones[(R()*tones.length)|0],.95,0),
+                 x,y,17.02,earth);
+    p.scale.set(1,.72,.38);p.rotation.set(R()*3,R()*3,R()*3);p.castShadow=false;
+  }
+}
+if(true){
+  // blok tanah kiri & kanan basement (rongga basement x -16..16 terbuka di muka potongan)
+  soilBlock(-38,44,0,34);
+  soilBlock(38,44,0,34);
+  // tanah/batuan di bawah raft fondasi
+  soilBlock(0,32,0,34,earth,0);
+  // dinding tanah belakang basement
+  soilBlock(0,32,-14,6);
+  // permukaan: jalan aspal + trotoar paving berkanstin di kiri-kanan gedung.
+  // Level: jalan = SURFACE, trotoar & plaza sedikit lebih tinggi (kanstin).
+  const roadMat=new THREE.MeshStandardMaterial({map:groundTex(),roughness:.97});
+  const walkMat=new THREE.MeshStandardMaterial({map:pavingTex(10,1.4),bumpMap:pavingTex(10,1.4),bumpScale:.5,roughness:.94});
+  const curbMat=M(0xb9bcbf,.9,0);
+  for(const sx of[-1,1]){
+    const top=mesh(box(44,.35,34),roadMat,sx*38,SURFACE-.175,0,earth);top.castShadow=false;
+    const walk=mesh(box(44,.62,5.4),walkMat,sx*38,SURFACE-.16,14.2,earth);walk.castShadow=false;
+    // kanstin: balok tepi trotoar menghadap jalan, bersegmen
+    for(let i=0;i<11;i++)
+      mesh(box(3.85,.78,.55),curbMat,sx*38-20+i*4,SURFACE-.08,11.35,earth).castShadow=false;
+    const yl=mesh(box(40,.1,1.3),M(0xd8b62a,.85,0),sx*38,SURFACE+.06,4,earth);yl.castShadow=false;
+  }
+  // plaza depan pintu: paving menyambung trotoar kiri-kanan (x -16..16),
+  // ditopang balok tepi depan + dinding pipi segaris dinding basement,
+  // kanstin di tepi depan, tangga turun ke trotoar di kedua ujung.
+  const plazaTop=SURFACE+.15;
+  const plazaMats=[concD,concD,
+    new THREE.MeshStandardMaterial({map:pavingTex(7,1.3),bumpMap:pavingTex(7,1.3),bumpScale:.5,roughness:.94}),
+    concD,concD,concD];
+  const plaza=mesh(box(32,.5,5.7),plazaMats,0,plazaTop-.25,11.1,bld);plaza.castShadow=false;
+  mesh(box(32,1.15,.65),concD,0,plazaTop-.82,13.75,bld).castShadow=false;   // balok tepi
+  for(const sx of[-1,1]){
+    mesh(box(1.2,5.9,3.6),concD,sx*15.4,SURFACE-3.05,12.1,bld).castShadow=false; // dinding pipi penopang
+    // tangga 2 anak dari plaza ke level jalan di ujung plaza
+    mesh(box(3.4,.3,1.1),conc,sx*14.2,plazaTop-.32,14.35,bld).castShadow=false;
+    mesh(box(3.4,.3,1.1),conc,sx*14.2,plazaTop-.62,15.15,bld).castShadow=false;
+  }
+  for(let i=0;i<8;i++)  // kanstin tepi depan plaza
+    mesh(box(3.85,.62,.5),curbMat,-14+i*4,plazaTop-.16,13.98,bld).castShadow=false;
+  // planter batu + semak + bollard mengapit pintu, plaza terbaca terpakai
+  const shrubM=M(0x3d6034,.95,0),shrubM2=M(0x4d7340,.95,0);
+  for(const sx of[-1,1]){
+    mesh(box(4.6,.95,1.5),new THREE.MeshStandardMaterial({map:stoneTex(2,.5),roughness:.92}),
+         sx*9.3,plazaTop+.48,12.5,bld);
+    mesh(box(4.3,.3,1.25),M(0x3a2c1e,1,0),sx*9.3,plazaTop+1.02,12.5,bld).castShadow=false;
+    const R=rng(sx>0?42:43);
+    for(let i=0;i<7;i++){
+      const b=mesh(new THREE.IcosahedronGeometry(.52+R()*.34,1),i%2?shrubM:shrubM2,
+                   sx*9.3-1.8+i*.6,plazaTop+1.45+R()*.25,12.5+(R()-.5)*.5,bld);
+      b.scale.y=.78;
+    }
+    for(const bx of[4.6,13.6]){
+      mesh(cyl(.17,.2,1.05,16),steelD,sx*bx,plazaTop+.52,13.35,bld);
+      mesh(cyl(.185,.185,.16,16),M(0xd8b62a,.7,.2),sx*bx,plazaTop+.88,13.35,bld).castShadow=false;
+    }
+  }
+  // retakan bergerigi di permukaan jalan kanan + puing
+  for(let i=0;i<26;i++){
+    const z=-14+i*1.15,s=.3+Math.random()*.9;
+    const r=mesh(new THREE.DodecahedronGeometry(s,0),M(0x5c564c,.95,0),19+Math.sin(i*1.7)*1.6,SURFACE+.45,z,earth);
+    r.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);r.scale.y=.5;
+  }
+  frontPebbles();
+}
+if(false){
+  soilBlock(-38,44,0,34);soilBlock(38,44,0,34);soilBlock(0,32,0,34,earth,0);soilBlock(0,32,-14,6);
+  const roadMat=new THREE.MeshStandardMaterial({map:groundTex(),roughness:.97});
+  for(const sx of[-1,1]){const top=mesh(box(44,.35,34),roadMat,sx*38,SURFACE-.175,0,earth);top.castShadow=false;}
+  frontPebbles();
+}
+// gedung latar siluet berdiri di permukaan tanah
+for(const [x,z,w,h] of [[-46,-38,18,44],[-30,-48,14,58],[42,-44,20,52],[58,-34,15,36],[24,-56,16,66]]){
+  const b=mesh(box(w,h,14),(()=>{const f=facadeTex(5,12,'#232a34','#2e3d4f');return new THREE.MeshStandardMaterial({map:f.map,roughnessMap:f.rough,roughness:.9})})(),x,SURFACE+h/2,z);
+  b.castShadow=false;
+}
+
+// ---------- fondasi (ikut tanah bergeser) ----------
+const found=new THREE.Group();found.position.x=SHIFT;scene.add(found);
+mesh(box(31,2.4,21),concD,0,1.2,0,found);                 // raft fondasi
+mesh(box(31,.5,21),conc,0,2.65,0,found);                  // permukaan raft
+// dinding basement samping (cutaway: depan terbuka agar isolator terlihat)
+mesh(box(1.2,6.4,21),concD,-15.4,5.6,0,found);
+mesh(box(1.2,6.4,21),concD,15.4,5.6,0,found);
+mesh(box(31,6.4,1.2),concD,0,5.6,-10.4,found);
+
+// ---------- isolator lead rubber bearing ----------
+const ISO_Y0=2.9, ISO_H=4.4;            // dasar isolator di raft, tinggi total
+function isolator(parent,x,z,shear,cut){
+  const g=new THREE.Group();g.position.set(x,ISO_Y0,z);parent.add(g);
+  const parts={layers:[],lead:[],top:null,topBolts:[]};
+  const plate=(y,dx,top)=>{ 
+    const p=mesh(box(5.2,.5,5.2),steelD,dx,y,0,g);
+    const bolts=[];
+    for(const bx of[-2.1,2.1])for(const bz of[-2.1,2.1])
+      bolts.push([mesh(cyl(.21,.21,.5,6),steel,dx+bx,y+.32,bz,g),bx]);
+    if(top){parts.top=p;parts.topBolts=bolts;}
+  };
+  plate(.21,0,false);
+  const layers=11,lh=(ISO_H-1)/layers;
+  for(let i=0;i<layers;i++){
+    const t=(i+.5)/layers,dx=shear*t,y=.5+lh*(i+.5);
+    let m;
+    if(i%2===0){m=mesh(cyl(2.05,2.05,lh*.96,40),cut?rubberHi:rubber,dx,y,0,g);}
+    else m=mesh(cyl(1.98,1.98,lh*.96,40),cut?steelHi:steel,dx,y,0,g);
+    parts.layers.push([m,t,i%2===0]);
+  }
+  if(cut)for(let i=0;i<layers;i++){
+    const t=(i+.5)/layers;
+    parts.lead.push([mesh(cyl(.85,.85,lh*1.02,28),lead,shear*t,.5+lh*(i+.5),1.5,g),t]);
+  }
+  plate(ISO_H-.25,shear,true);
+  isoParts.push(parts);
+  return g;
+}
+// ---------- gedung (tetap di posisi semula, di atas isolator) ----------
+const SHEAR=-SHIFT;             // atas isolator menahan gedung: geser relatif
+const isoPos=[];
+for(const x of[-11.4,-3.8,3.8,11.4])for(const z of[-6.4,0,6.4])isoPos.push([x,z]);
+// isolator dibangun dari fondasi (bawah ikut tanah), atasnya bergeser relatif ke gedung
+let frontIso=null;
+for(const [x,z] of isoPos){
+  const iso=isolator(found,x,z,SHEAR,z===6.4&&x===3.8);
+  if(z===6.4&&x===3.8)frontIso=iso;
+}
+const SLAB_Y=ISO_Y0+ISO_H;              // 6.0 permukaan plat atas isolator
+mesh(box(30,1.5,20),conc,0,SLAB_Y+.75,0,bld);            // transfer slab duduk di plat atas
+// kolom perimeter dari slab ke lantai 1
+const FLOORS=6,FH=5.1,BW=26,BD=16.5,BY=SLAB_Y+1.5;
+const fF=facadeTex(8,FLOORS,'#bcc2c9','#2f4a63'),fS=facadeTex(4,FLOORS,'#b7bcc2','#2c465e');
+const facade=new THREE.MeshStandardMaterial({map:fF.map,roughnessMap:fF.rough,bumpMap:fF.bump,bumpScale:.6,roughness:1,metalness:.22});
+const facadeSide=new THREE.MeshStandardMaterial({map:fS.map,roughnessMap:fS.rough,bumpMap:fS.bump,bumpScale:.6,roughness:1,metalness:.22});
+const roofMat=M(0x4a5058,.9,0);
+const tower=new THREE.Mesh(box(BW,FLOORS*FH,BD),[facadeSide,facadeSide,roofMat,roofMat,facade,facadeSide]);
+tower.position.set(0,BY+FLOORS*FH/2,0);tower.castShadow=true;tower.receiveShadow=true;bld.add(tower);
+// garis lantai + kolom sudut tegas
+for(let i=0;i<=FLOORS;i++)mesh(box(BW+.5,.42,BD+.5),concD,0,BY+i*FH,0,bld);
+for(const sx of[-1,1])for(const sz of[-1,1])
+  mesh(box(1.1,FLOORS*FH,1.1),conc,sx*(BW/2-.2),BY+FLOORS*FH/2,sz*(BD/2-.2),bld);
+// sirip vertikal (fin) antar-bay di fasad depan lantai 2-6: kedalaman fasad
+const finMat=M(0x8b929a,.45,.55);
+for(let i=0;i<=8;i++)
+  mesh(box(.3,(FLOORS-1)*FH,.85),finMat,-BW/2+i*(BW/8),BY+FH+(FLOORS-1)*FH/2,BD/2+.3,bld);
+// rak peneduh horizontal di atas jendela tiap lantai depan
+for(let i=1;i<FLOORS;i++)
+  mesh(box(BW-.6,.16,.95),finMat,0,BY+i*FH+FH*.72,BD/2+.42,bld);
+// lantai dasar beda: cladding batu gelap + kaca storefront berbingkai
+const stoneMat=new THREE.MeshStandardMaterial({map:stoneTex(6,1),bumpMap:stoneTex(6,1),bumpScale:.7,roughness:.92});
+mesh(box(BW+.35,FH,.4),stoneMat,0,BY+FH/2,BD/2+.08,bld);
+for(const sx of[-1,1]){
+  mesh(box(.4,FH,BD+.35),stoneMat,sx*(BW/2+.08),BY+FH/2,0,bld);
+  const gl=mesh(box(7.6,3.7,.16),new THREE.MeshStandardMaterial({color:0x86aec9,roughness:.1,metalness:.85,emissive:0x2a3d4a,emissiveIntensity:.55}),
+                sx*7.6,BY+2.35,BD/2+.32,bld);
+  gl.castShadow=false;
+  for(let mI=-2;mI<=2;mI++)
+    mesh(box(.14,3.7,.1),steelD,sx*7.6+mI*1.9,BY+2.35,BD/2+.42,bld).castShadow=false;
+  mesh(box(7.6,.14,.1),steelD,sx*7.6,BY+3.6,BD/2+.42,bld).castShadow=false;
+}
+// parapet + coping metal + rumah lift + unit AC atap + penangkal petir
+mesh(box(BW+.6,1.1,BD+.6),concD,0,BY+FLOORS*FH+.55,0,bld);
+mesh(box(BW+.95,.32,BD+.95),finMat,0,BY+FLOORS*FH+1.22,0,bld);
+mesh(box(7,2.6,6),conc,-5,BY+FLOORS*FH+2.4,0,bld);
+mesh(box(7.4,.35,6.4),concD,-5,BY+FLOORS*FH+3.85,0,bld);
+const acMat=M(0xaeb6bd,.5,.6);
+for(const [ax,az] of [[5.5,-2.5],[9.5,2.5]]){
+  mesh(box(3.4,2.1,2.6),acMat,ax,BY+FLOORS*FH+2.15,az,bld);
+  const fan=mesh(cyl(.85,.85,.18,28),steelD,ax,BY+FLOORS*FH+3.28,az,bld);
+  fan.castShadow=false;
+  for(let gi=0;gi<4;gi++)
+    mesh(box(3.0,.1,.06),steelD,ax,BY+FLOORS*FH+1.5+gi*.42,az+1.32,bld).castShadow=false;
+}
+mesh(cyl(.05,.09,4.6,8),steel,11.8,BY+FLOORS*FH+3.4,-6.5,bld).castShadow=false;
+// pintu masuk + kanopi lantai dasar
+mesh(box(5.4,4.4,.4),M(0x1d2c3a,.3,.4),0,BY+2.2,BD/2+.15,bld);
+mesh(box(8,.45,3.2),concD,0,BY+4.8,BD/2+1.5,bld);
+for(const cx of[-3.4,3.4])mesh(cyl(.22,.22,4.8,14),steel,cx,BY+2.4,BD/2+2.7,bld);
+
+// panah arah gerak tanah (hook saja)
+const arrowsG=new THREE.Group();scene.add(arrowsG);const dusts=[];
+if(true){
+  const arrowMat=new THREE.MeshBasicMaterial({color:0xffd21f});
+  const mkArrow=(x,y,z,dir)=>{
+    const g=new THREE.Group();g.position.set(x,y,z);arrowsG.add(g);
+    const shaft=new THREE.Mesh(cyl(.32,.32,7,16),arrowMat);shaft.rotation.z=Math.PI/2;shaft.position.x=dir*1.6;g.add(shaft);
+    const head=new THREE.Mesh(new THREE.ConeGeometry(1.05,2.6,20),arrowMat);
+    head.rotation.z=dir>0?-Math.PI/2:Math.PI/2;head.position.x=dir*6.2;g.add(head);
+  };
+  mkArrow(19.5,SURFACE+2.4,14.5,1);        // tanah/fondasi bergerak ke kanan
+  // debu cokelat di sepanjang retakan
+  const dustMat=new THREE.MeshBasicMaterial({color:0xb8a888,transparent:true,opacity:.16,depthWrite:false});
+  for(let i=0;i<16;i++){
+    const d=new THREE.Mesh(new THREE.SphereGeometry(1.4+Math.random()*2.2,14,10),dustMat);
+    d.position.set(19+(Math.random()-.5)*6+SHIFT,SURFACE+.8+Math.random()*3,-14+Math.random()*28);
+    d.scale.y=.55;scene.add(d);dusts.push(d);
+  }
+}
+
+// ===== tambahan: ring sorot isolator depan + panah celah seismik =====
+const ring=new THREE.Mesh(new THREE.TorusGeometry(3.4,.16,10,48),
+  new THREE.MeshBasicMaterial({color:0xffd21f,transparent:true,opacity:.9}));
+ring.rotation.x=Math.PI/2;ring.position.set(3.8,ISO_Y0+ISO_H/2,6.4);scene.add(ring);
+const gapG=new THREE.Group();scene.add(gapG);
+{const gm=new THREE.MeshBasicMaterial({color:0xffd21f});
+ const shaft=new THREE.Mesh(cyl(.14,.14,1,10),gm);shaft.rotation.z=Math.PI/2;shaft.name='shaft';gapG.add(shaft);
+ for(const d of[-1,1]){const h=new THREE.Mesh(new THREE.ConeGeometry(.5,1.3,14),gm);
+   h.rotation.z=d>0?-Math.PI/2:Math.PI/2;h.name='h'+d;gapG.add(h);}}
+gapG.position.set(16,SURFACE+1.6,13.5);
+
+// ===== animasi =====
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+const ease=x=>x*x*(3-2*x);
+function sceneIdx(t){let i=0;SCENES.forEach((s,j)=>{if(t>=s)i=j});return i}
+// shift = posisi tanah/fondasi, bldX = posisi gedung; shear isolator = bldX-shift
+function motion(t){
+  const S=Math.sin;
+  if(t<7.82){const a=2.6*ease(seg(t,0,.6))*(1-.35*seg(t,5.5,7.82));
+    return[a*S(t*5.2),.4*S(t*5.2-1.1)*ease(seg(t,0,.6))];}
+  if(t<15.28){const k=ease(seg(t,7.82,9.2));return[2.6*S(7.82*5.2)*.65*(1-k),.25*(1-k)];}
+  if(t<22.04){const a=2.6*ease(seg(t,15.28,16));return[a*S((t-15.28)*4.6),.35*S((t-15.28)*4.6-1.2)];}
+  if(t<30.28){return[2.2*S((t-22.04)*2.2),.15*S((t-22.04)*2.2-1)];}
+  if(t<36.6){return[2.0*S((t-30.28)*3.1),.15*S((t-30.28)*3.1-1)];}
+  if(t<43.04){return[1.5*S((t-36.6)*9.5),.85*S((t-36.6)*1.55)];}
+  if(t<49.72){return[2.5*S((t-43.04)*2.5),.2*S((t-43.04)*2.5-1)];}
+  const d=Math.exp(-(t-49.72)*1.15);
+  return[2.5*S((49.72-43.04)*2.5)*d*S((t-49.72)*3.4+1.2),.5*d*S((t-49.72)*3.4+.4)];
+}
+const CAMS=[ // pos, look
+ [[38,25,112],[0,19,0]],       // S1 hook penuh
+ [[26,13,74],[0,9,2]],         // S2 turun ke basement
+ [[30,16,86],[0,13,0]],        // S3 tanah vs gedung
+ [[17,9,44],[3.8,5.2,6.4]],    // S4 dekat isolator depan
+ [[15,8.5,38],[3.8,5.2,6.4]],  // S5 inti timbal
+ [[34,22,100],[0,17,0]],       // S6 gedung digeser pelan
+ [[40,17,72],[13,9,4]],        // S7 celah kanan
+ [[38,25,112],[0,19,0]]];      // S8 kembali tengah
+let shiftCur=0,bldCur=0;
+const TAGS=[
+ ['ISOLATOR MIRING MENAHAN GUNCANGAN',()=>new THREE.Vector3(3.8+shiftCur+(bldCur-shiftCur)*.55,ISO_Y0+ISO_H*.55,8.1),330,-150],
+ ['BANTALAN GEMPA DI BASEMENT',()=>new THREE.Vector3(3.8+shiftCur,ISO_Y0+ISO_H*.5,8.6),300,-170],
+ ['FONDASI IKUT TANAH BERGESER',()=>new THREE.Vector3(13+shiftCur,2.2,10.5),250,-210],
+ ['LAPISAN KARET + PELAT BAJA',()=>new THREE.Vector3(3.8+shiftCur+(bldCur-shiftCur)*.5,ISO_Y0+ISO_H*.6,8.4),300,-190],
+ ['INTI TIMBAL MENYERAP ENERGI',()=>new THREE.Vector3(3.8+shiftCur+(bldCur-shiftCur)*.5,ISO_Y0+ISO_H*.55,9.2),290,-200],
+ ['DIGESER PELAN, BUKAN DIGUNCANG',()=>new THREE.Vector3(bldCur,26,8.4),250,-160],
+ ['CELAH SEISMIK: RUANG BERGESER',()=>new THREE.Vector3(16+shiftCur*.5,SURFACE+1.6,13.5),180,-190],
+ ['KEMBALI KE TENGAH SENDIRI',()=>new THREE.Vector3(3.8+shiftCur+(bldCur-shiftCur)*.5,ISO_Y0+ISO_H*.55,8.1),300,-160]];
+function placeTag(text,world,tx,dy){
+  const p=world.clone().project(cam);
+  const x=(p.x*.5+.5)*720,y=(-p.y*.5+.5)*1280;
+  const dot=$('dot');dot.style.left=x+'px';dot.style.top=y+'px';
+  const tag=$('tag');tag.textContent=text;
+  const ty=clamp(y+dy,370,960);tx=clamp(tx,20,700-tag.offsetWidth);
+  tag.style.left=tx+'px';tag.style.top=ty+'px';
+  const line=$('line');const dx=tx-x,dyy=(ty+24)-y;
+  line.style.left=x+'px';line.style.top=y+'px';
+  line.style.width=Math.hypot(dx,dyy)+'px';
+  line.style.transform=`rotate(${Math.atan2(dyy,dx)}rad)`;
+}
+function draw(t){
+  const si=sceneIdx(t),lt=t-SCENES[si];
+  const[shift,bldX]=motion(t);shiftCur=shift;bldCur=bldX;
+  earth.position.x=shift;found.position.x=shift;bld.position.x=bldX;
+  const shear=bldX-shift;
+  for(const p of isoParts){
+    for(const[m,tt,isRub]of p.layers){m.position.x=shear*tt;
+      m.scale.x=isRub?1+Math.abs(shear)*.045:1;}
+    for(const[m,tt]of p.lead)m.position.x=shear*tt;
+    if(p.top)p.top.position.x=shear;
+    for(const[b,bx]of p.topBolts)b.position.x=shear+bx;
+  }
+  // sorotan lapisan S4: karet dulu lalu pelat baja
+  rubberHi.emissiveIntensity=(si===3&&t<25.68)?.26+.12*Math.sin(t*6):(si===3?.08:0);
+  steelHi.emissiveIntensity=(si===3&&t>=25.68)?.34+.14*Math.sin(t*6):0;
+  // inti timbal memanas S5
+  lead.emissiveIntensity=si===4?ease(seg(t,32.64,35))*.85:(si===5?.12:0);
+  ring.visible=si===1&&t>=10.64;
+  if(ring.visible){ring.position.x=3.8+shift;const s=1+.08*Math.sin(t*5);ring.scale.set(s,s,1);}
+  arrowsG.visible=si===0||si===2;
+  arrowsG.position.x=shift+Math.sin(t*5)*.8;
+  const dustO=(si===0||si===2)?.13:(si===6?.06:0);
+  for(const d of dusts){d.material.opacity=dustO;d.position.x+=Math.sin(t*3+d.position.z)*.01;}
+  // panah celah S7 mengikuti lebar celah kanan
+  gapG.visible=si===6;
+  if(gapG.visible){
+    const gapW=Math.max(.6,shift+1.2);
+    gapG.position.x=16+shift/2;
+    const shaft=gapG.getObjectByName('shaft');shaft.scale.y=gapW;
+    gapG.getObjectByName('h1').position.x=gapW/2+.4;
+    gapG.getObjectByName('h-1').position.x=-gapW/2-.4;
+  }
+  // kamera lerp antar adegan (1,2 dtk terakhir adegan)
+  const c0=CAMS[si],c1=CAMS[Math.min(si+1,7)];
+  const dur=SCENES[si+1]?SCENES[si+1]-SCENES[si]:DUR-SCENES[si];
+  const k=ease(seg(lt,dur-1.2,dur));
+  const lp=(a,b)=>a+(b-a)*clamp(k,0,1);
+  const jit=(si===0||si===2)?.35:0;
+  cam.position.set(lp(c0[0][0],c1[0][0])+jit*Math.sin(t*23),
+                   lp(c0[0][1],c1[0][1])+jit*Math.sin(t*19+2),
+                   lp(c0[0][2],c1[0][2]));
+  cam.lookAt(lp(c0[1][0],c1[1][0]),lp(c0[1][1],c1[1][1]),lp(c0[1][2],c1[1][2]));
+  $('hook').innerHTML=HEAD[si];
+  $('badge').style.display=si===0?'block':'none';
+  $('cta').style.display=(si===4&&lt>2.4&&lt<5.6)?'block':'none';
+  cam.updateMatrixWorld();
+  let tg=TAGS[si];
+  if(si===2&&t>=18)tg=['BANTALAN MIRING, GEDUNG TETAP TEGAK',()=>new THREE.Vector3(3.8+shiftCur+(bldCur-shiftCur)*.55,ISO_Y0+ISO_H*.55,8.1),300,-190];
+  placeTag(tg[0],tg[1](),tg[2],tg[3]);
+  let cue=CUES[0];for(const c of CUES)if(t>=c[0])cue=c;
+  const ws=cue[2].split(' ');let on=0;cue[3].forEach((s,j)=>{if(t>=s)on=j});
+  $('sub').innerHTML=ws.map((w,j)=>j===on?`<span class="on">${w}</span>`:w).join(' ');
+  renderer.render(scene,cam);
+}
+const aud=$('aud');let playing=false;
+function loop(){if(playing){draw(Math.min(aud.currentTime,DUR));if(!aud.paused)requestAnimationFrame(loop)}}
+const bar=$('bar');
+SCENES.forEach((s,i)=>{const b=document.createElement('button');b.textContent='S'+(i+1);
+  b.onclick=()=>{aud.currentTime=s+.01;draw(s+.01)};bar.appendChild(b)});
+const play=document.createElement('button');play.textContent='▶ Putar Semua';
+play.onclick=()=>{aud.currentTime=0;aud.play();playing=true;loop()};bar.appendChild(play);
+const rec=document.createElement('button');rec.textContent='● REC';rec.className='rec';
+rec.onclick=async()=>{const cs=renderer.domElement.captureStream(30);
+  const ac=new AudioContext(),src=ac.createMediaElementSource(aud),dst=ac.createMediaStreamDestination();
+  src.connect(dst);src.connect(ac.destination);
+  const stream=new MediaStream([...cs.getVideoTracks(),...dst.stream.getAudioTracks()]);
+  const mr=new MediaRecorder(stream,{mimeType:'video/webm'}),ch=[];
+  mr.ondataavailable=e=>ch.push(e.data);
+  mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='gempa-rekaman.webm';a.click()};
+  aud.currentTime=0;await aud.play();playing=true;loop();mr.start();rec.textContent='■ STOP';
+  rec.onclick=()=>{mr.stop();aud.pause()};
+  aud.onended=()=>{setTimeout(()=>{if(mr.state!=='inactive')mr.stop()},500)}};
+bar.appendChild(rec);
+const params=new URLSearchParams(location.search);
+draw(parseFloat(params.get('t')||'1.2'));
+if(params.get('still')==='1')bar.style.display='none';
+window.__draw=draw;window.__ready=true;document.title='READY';
+</script></body></html>
