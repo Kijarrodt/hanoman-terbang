@@ -1,0 +1,523 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{margin:0;box-sizing:border-box}html,body{background:#0b0e13;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:none;text-size-adjust:none}
+#stage{position:absolute;left:50%;top:50%;width:720px;height:1280px;transform-origin:center;background:#141a22;overflow:hidden}
+#gl,#ov{position:absolute;inset:0;width:720px;height:1280px}
+#ov{pointer-events:none;color:#fff}
+.hook{position:absolute;top:42px;left:36px;right:36px;font-size:52px;font-weight:800;line-height:1.16;text-shadow:0 3px 10px #000}
+.hook .y{color:#ffd21f}
+.badge{position:absolute;top:300px;left:36px;background:#c8102e;border:3px solid #fff;border-radius:14px;padding:12px 22px;font-size:40px;font-weight:800;letter-spacing:.5px}
+.tag{font-size:27px;position:absolute;background:rgba(0,0,0,.78);border:2px solid #ffd21f;border-radius:10px;padding:9px 14px;font-weight:800;white-space:nowrap}
+.sub{position:absolute;left:36px;right:36px;bottom:64px;text-align:center;font-size:44px;font-weight:800;line-height:1.2;text-shadow:0 3px 10px #000}
+.sub .y{color:#ffd21f}
+#dot{position:absolute;width:30px;height:30px;border-radius:50%;background:transparent;border:5px solid #ffd21f;box-shadow:0 0 0 2px #111;transform:translate(-50%,-50%)}
+#line{position:absolute;height:4px;background:#ffd21f;transform-origin:0 50%}
+body.model .hook,body.model .badge,body.model .tag,body.model .sub,body.model #dot,body.model #line{display:none}
+</style></head><body>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas>
+<div id="ov">
+<div class="hook" id="hook"></div><div id="cta" style="display:none;position:absolute;top:430px;right:36px;background:rgba(0,0,0,.75);border:2px solid #ffd21f;border-radius:14px;padding:14px 20px;font-size:34px;font-weight:800">👍 Like · Share · Follow</div>
+<div class="badge" id="badge">SEPATU SAFETY · 200 JOULE</div>
+<div id="line"></div><div id="dot"></div>
+<div class="tag" id="tag"></div>
+<div class="sub" id="sub"></div>
+</div></div>
+<div id="ctl" style="position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:8px;background:rgba(0,0,0,.6);z-index:9"></div>
+<script>
+function fit(){const s=Math.min(innerWidth/720,innerHeight/1280);document.getElementById('stage').style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();
+if(new URLSearchParams(location.search).get('mode')==='model')document.body.classList.add('model');
+</script>
+<script type="importmap">{"imports":{"three":"./three.module.min.js","three/addons/":"./addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const q=new URLSearchParams(location.search);
+const MODEL=q.get('mode')==='model';
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(720,1280,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;renderer.localClippingEnabled=true;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(MODEL?0x1a212c:0x161c26);
+const cam=new THREE.PerspectiveCamera(36,720/1280,.1,500);
+scene.add(new THREE.HemisphereLight(0xdfeaff,0x4a3826,1.75));
+const key=new THREE.DirectionalLight(0xfff2dd,2.8);key.position.set(-30,55,45);key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-30;key.shadow.camera.right=30;key.shadow.camera.top=40;key.shadow.camera.bottom=-20;scene.add(key);
+const rim=new THREE.DirectionalLight(0x9fc4ff,1.6);rim.position.set(35,25,-35);scene.add(rim);
+const fill=new THREE.DirectionalLight(0xffe8cc,1.5);fill.position.set(28,18,55);scene.add(fill);
+const front=new THREE.PointLight(0xfff1dd,900,140,1.8);front.position.set(14,20,42);scene.add(front);
+const M=(c,r=.6,m=.1)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+function mesh(g,mat,x=0,y=0,z=0){const o=new THREE.Mesh(g,mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+
+// lantai bengkel beton + garis kuning keselamatan
+function concreteTex(){const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');
+ x.fillStyle='#3e4348';x.fillRect(0,0,512,512);
+ for(let i=0;i<3200;i++){const g=54+Math.random()*18;x.fillStyle=`rgb(${g},${g+3},${g+6})`;x.fillRect(Math.random()*512,Math.random()*512,1.6,1.6);}
+ for(let i=0;i<46;i++){x.fillStyle=`rgba(${38+Math.random()*30},${40+Math.random()*28},${42+Math.random()*26},${.10+Math.random()*.16})`;
+  x.beginPath();x.ellipse(Math.random()*512,Math.random()*512,18+Math.random()*70,10+Math.random()*38,Math.random()*3,0,7);x.fill();}
+ for(let i=0;i<26;i++){x.strokeStyle='rgba(30,32,34,.28)';x.lineWidth=1;x.beginPath();let px=Math.random()*512,py=Math.random()*512;x.moveTo(px,py);
+  for(let j=0;j<5;j++){px+=(Math.random()-.5)*70;py+=(Math.random()-.5)*70;x.lineTo(px,py);}x.stroke();}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);t.colorSpace=THREE.SRGBColorSpace;return t;}
+const conc=concreteTex();
+const floor=mesh(new THREE.BoxGeometry(90,1,90),new THREE.MeshStandardMaterial({map:conc,bumpMap:conc,bumpScale:.07,roughness:.96,metalness:0}),0,-.5,0);floor.castShadow=false;
+for(const gx of[-15,15]){const l=mesh(new THREE.BoxGeometry(.22,.05,90),M(0x33373b,.95,0),gx,.025,0);l.castShadow=false;}
+for(const gz of[-15,18]){const l=mesh(new THREE.BoxGeometry(90,.05,.22),M(0x33373b,.95,0),0,.025,gz);l.castShadow=false;}
+const stripe=mesh(new THREE.BoxGeometry(90,.07,1.1),M(0xd9a514,.8,0),0,.04,10.5);stripe.castShadow=false;
+// dinding belakang samar
+const wall=mesh(new THREE.BoxGeometry(90,45,1),M(0x232b37,.95,0),0,22,-26);wall.castShadow=false;
+
+const gltf=await new GLTFLoader().loadAsync('steel-toe-work-boot.glb');
+const boot=gltf.scene;
+boot.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+const bb=new THREE.Box3().setFromObject(boot), size=bb.getSize(new THREE.Vector3()), ctr=bb.getCenter(new THREE.Vector3());
+const S=13.5/size.z; // panjang sepatu ~17 unit
+boot.scale.setScalar(S);
+boot.position.set(-ctr.x*S,-bb.min.y*S,-ctr.z*S);
+const bootG=new THREE.Group();bootG.add(boot);scene.add(bootG);
+bootG.position.x=1.6;bootG.rotation.y=parseFloat(q.get('ry')??'-0.55');
+const bootH=size.y*S, bootW=size.x*S;
+window.__boot={size:size.toArray(),bootH,bootW};
+boot.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();if('roughness' in o.material)o.material.roughness=Math.min(o.material.roughness,.58);}});
+if(!MODEL){
+  // ghost ujung: potong kulit ujung sepatu (z lokal > 3.35) agar isi terlihat
+  const n=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),bootG.rotation.y);
+  const pt=new THREE.Vector3(0,0,3.35).applyAxisAngle(new THREE.Vector3(0,1,0),bootG.rotation.y);pt.x+=1.6;
+  const clip=new THREE.Plane().setFromNormalAndCoplanarPoint(n,pt);
+  boot.traverse(o=>{if(o.isMesh){o.material.clippingPlanes=[clip];o.material.clipShadows=true;
+    // vamp ghost transparan bergradasi: kulit atas kaki tembus pandang agar kaki utuh
+    // di dalam terlihat. koordinat model: z>-0.17 ~ scene z>-1.2; y -0.75..-0.13 ~
+    // scene y 1.0..5.4 (sol + shaft tetap opak, tepi memudar tanpa garis potong keras)
+    o.material.transparent=true;o.material.depthWrite=true;
+    o.material.onBeforeCompile=sh=>{
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMPos;')
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nvMPos=position;');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vMPos;')
+        .replace('#include <map_fragment>',`#include <map_fragment>
+          float ytop=0.55*vMPos.z*vMPos.z-0.60*vMPos.z-0.37; // batas atas ghost mengikuti lereng punggung kaki
+          float gmask=smoothstep(-0.68,-0.45,vMPos.z)*smoothstep(-0.82,-0.68,vMPos.y)
+                     *(1.0-smoothstep(ytop-0.05,ytop+0.07,vMPos.y));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.96,0.88,0.70),gmask*0.6);
+          diffuseColor.a=mix(1.0,0.26,gmask);`);
+    };}});
+  const capG=new THREE.Group();bootG.add(capG);
+  const add=(g,mat,x,y,z)=>{const o=new THREE.Mesh(g,mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;capG.add(o);return o;};
+  // sol depan pengganti potongan (tetap menapak lantai)
+  const sole=add(new THREE.CylinderGeometry(1,1.04,.95,40),M(0x2a1c12,.85,0),0,.48,3.95);sole.scale.set(2.72,1,3.05);
+  for(let i=0;i<5;i++){const lug=add(new THREE.BoxGeometry(.72,.42,.8),M(0x1d130c,.9,0),-1.9+i*.95,.2,6.15-Math.abs(i-2)*.34);lug.rotation.y=(i-2)*.16;}
+  // pelat dalam + tanah liat jari (uji standar: ruang sisa di bawah cangkang)
+  const plate=add(new THREE.CylinderGeometry(1,1,.22,36),M(0x8d97a1,.35,.85),0,1.06,3.95);plate.scale.set(2.3,1,2.45);
+  const clayM=M(0xa83e10,.92,0);
+  const slab=add(new THREE.CylinderGeometry(1,1,.42,36),M(0x9a4a20,.95,0),0,1.28,3.9);slab.scale.set(1.95,1,2.0);
+  // KAKI TANAH LIAT UTUH di dalam sepatu: telapak + punggung kaki menyambung jari
+  // ke pergelangan + betis bawah masuk ke shaft boot. Semua di dalam siluet boot
+  // (lebar maks x=±1.88 < ghost ±2.72; depan z=4.75 di bawah jari; atas instep y~3.7
+  // di bawah vamp/tali). Terlihat lewat vamp ghost + ghost ujung.
+  const footM=M(0x9c4a22,.95,0);
+  // satu bentuk kaki utuh: profil samping (sumbu shape x = z sepatu, y = tinggi)
+  // diekstrusi melintang dengan bevel — jari, punggung kaki, pergelangan, betis menyatu
+  const fs=new THREE.Shape();
+  fs.moveTo(4.5,1.02);
+  fs.quadraticCurveTo(4.78,1.45,4.55,1.85);   // ujung depan di belakang jari
+  fs.quadraticCurveTo(3.7,2.28,2.5,2.55);     // kaki depan
+  fs.quadraticCurveTo(1.2,2.85,0.1,3.35);     // punggung kaki naik
+  fs.quadraticCurveTo(-0.9,3.85,-1.5,4.75);   // punggung kaki atas -> depan pergelangan
+  fs.quadraticCurveTo(-1.72,5.9,-1.8,7.3);    // tulang kering depan masuk shaft
+  fs.lineTo(-4.05,7.3);                        // betis atas (di dalam shaft)
+  fs.quadraticCurveTo(-4.3,5.4,-4.38,3.4);    // achilles
+  fs.quadraticCurveTo(-4.55,2.0,-4.3,1.35);   // tumit belakang
+  fs.quadraticCurveTo(-4.05,0.98,-3.3,0.98);  // bawah tumit
+  fs.quadraticCurveTo(-1.2,1.14,1.4,1.0);     // lengkung telapak
+  fs.quadraticCurveTo(3.4,0.94,4.5,1.02);     // bantalan jari bawah
+  const footGeo=new THREE.ExtrudeGeometry(fs,{depth:1.25,bevelEnabled:true,bevelThickness:.68,bevelSize:.6,bevelSegments:9,curveSegments:28});
+  footGeo.rotateY(-Math.PI/2);footGeo.translate(.625,0,0); // lebar total ~2.6 membulat, terpusat x=0
+  const foot=add(footGeo,footM,0,0,0);
+  // BETIS tanah liat: muncul dari mulut boot (shaft atas y=12.68) ke atas, tidak
+  // tertutup shaft opak. Lathe profil betis (pergelangan ramping -> perut betis
+  // membulat -> menyempit ke bawah lutut), dideformasi: tulang kering depan rata,
+  // perut betis menonjol ke belakang. Pusat z=-3.05 segaris pergelangan kaki.
+  const calfPts=[[0.01,5.8],[1.3,6.0],[1.42,7.5],[1.5,9.0],[1.62,10.8],[1.76,12.4],[1.98,13.6],[2.08,14.6],[1.98,15.6],[1.8,16.7],[1.72,17.7],[0.01,17.78]]
+    .map(p=>new THREE.Vector2(p[0],p[1]));
+  const calfGeo=new THREE.LatheGeometry(calfPts,56);
+  {const pa=calfGeo.attributes.position;
+   for(let i=0;i<pa.count;i++){let x=pa.getX(i),y=pa.getY(i),z=pa.getZ(i);
+     x*=0.88;                      // lebar betis sedikit < kedalaman
+     z*= z>0?0.68:1.26;            // depan rata (tulang kering), perut betis menonjol ke belakang
+     pa.setXYZ(i,x,y,z);}
+   calfGeo.computeVertexNormals();}
+  const calf=add(calfGeo,footM,0,0,-3.05); // warna sama kaki tanah liat, menyatu
+  // kaki celana di atas betis: betis keluar dari celana, masuk mulut boot
+  // (ujung atas betis tidak terbaca terpotong)
+  const pantsM=M(0x2e3d52,.96,0);
+  const pants=add(new THREE.CylinderGeometry(2.22,2.08,4.6,48,1,true),pantsM,0,18.3,-3.05);
+  pants.scale.set(.92,1,1.06);pants.material.side=THREE.DoubleSide;
+  const cuff=add(new THREE.CylinderGeometry(2.12,2.14,.62,48,1,true),M(0x3a4c66,.96,0),0,16.28,-3.05);
+  cuff.scale.set(.92,1,1.06);cuff.material.side=THREE.DoubleSide;
+  const stitch=add(new THREE.TorusGeometry(2.13,.045,8,56),M(0xd8b36a,.8,0),0,16.02,-3.05);
+  stitch.rotation.x=Math.PI/2;stitch.scale.set(.92,1.06,1);
+  window.__calfCheck={shaftTop:12.68,calfTop:17.78,calfFront:-3.05+2.08*.68,calfBack:-3.05-2.08*1.26,calfHalfWidth:2.08*.88};
+  window.__footCheck={footFront:5.38,footHalfWidth:1.3,instepTop:3.95,ankleZ:-2.9}; // termasuk bevel
+  // lima jari tanah liat SEPENUHNYA di dalam ujung: ujung jari terjauh z=5.99,
+  // di dalam kubah baja (depan z=6.45) dan ghost kulit (depan z=6.84) — tidak menonjol keluar
+  const toeX=[-1.55,-.82,-.14,.5,1.08],toeR=[.38,.35,.32,.29,.25],toeZ=[4.4,4.8,4.88,4.78,4.55],toeL=[1.25,1.5,1.45,1.25,1.0];
+  let toeFrontMax=0;
+  window.__toes=[];toeX.forEach((tx,i)=>{
+    const t=add(new THREE.CapsuleGeometry(toeR[i],toeL[i],6,18),clayM,tx,1.42,toeZ[i]);
+    t.rotation.x=Math.PI/2;t.scale.set(1,1,.82);window.__toes.push(t);
+    toeFrontMax=Math.max(toeFrontMax,toeZ[i]+toeL[i]/2+toeR[i]);
+    // kuku inset di atas ujung jari, tidak melewati ujung jari
+    const nail=add(new THREE.SphereGeometry(toeR[i]*.58,18,12),M(0xe8b07e,.75,0),tx,1.42+toeR[i]*.66,toeZ[i]+toeL[i]/2-toeR[i]*.18);
+    nail.scale.set(.82,.2,.9);
+  });
+  window.__toeCheck={toeFrontMax,capFront:3.95+2.5,ghostFront:3.82+3.02};
+  // ruang sisa kuning samar antara tanah liat dan kubah baja
+  window.__gap=add(new THREE.SphereGeometry(1,40,20,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffd21f,transparent:true,opacity:.07,depthWrite:false,side:THREE.DoubleSide}),0,1.55,3.95);window.__gap.scale.set(1.95,.85,2.1);window.__gap.castShadow=false;window.__gap.renderOrder=4;
+  // cangkang baja prosedural: kubah baja di atas tanah liat, bibir bawah menumpu pelat
+  const steel=new THREE.MeshStandardMaterial({color:0xa7b2bd,roughness:.42,metalness:.92,side:THREE.DoubleSide});
+  // kubah semi-transparan agar jari di dalamnya terlihat lewat ghost; bibir + dinding belakang tetap opak
+  const steelGhost=new THREE.MeshStandardMaterial({color:0xb9c4cf,roughness:.3,metalness:.85,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide});
+  window.__cap=add(new THREE.SphereGeometry(1,56,30,0,Math.PI*2,0,Math.PI/2),steelGhost,0,1.12,3.95);window.__cap.scale.set(2.34,1.62,2.5);window.__cap.renderOrder=3;
+  const capRim=add(new THREE.TorusGeometry(1,.09,12,56),steel,0,1.14,3.95);capRim.rotation.x=Math.PI/2;capRim.scale.set(2.38,2.62,1);
+  const capBack=add(new THREE.CylinderGeometry(1,1,1.55,40,1,true,Math.PI*.72,Math.PI*.56),steel,0,1.85,3.95);capBack.scale.set(2.38,1,2.62);
+  // kulit ghost krem transparan membungkus isi, bentuk ujung tetap terbaca
+  const ghostM=new THREE.MeshPhysicalMaterial({color:0xf7e8c8,roughness:.12,metalness:0,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide,clearcoat:.6,emissive:0x8a6f3f,emissiveIntensity:.18});
+  const ghost=add(new THREE.SphereGeometry(1,56,30,0,Math.PI*2,0,Math.PI/2),ghostM,0,.98,3.82);ghost.scale.set(2.72,2.08,3.02);ghost.castShadow=false;ghost.renderOrder=5;
+  const ghostBack=add(new THREE.SphereGeometry(1,56,30,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xfff3d6,transparent:true,opacity:.1,depthWrite:false,side:THREE.BackSide}),0,.98,3.82);
+  ghostBack.scale.set(2.74,2.1,3.04);ghostBack.castShadow=false;ghostBack.renderOrder=5;
+  const ghostTint=add(new THREE.SphereGeometry(1,56,30,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xf3dfba,transparent:true,opacity:.14,depthWrite:false,side:THREE.FrontSide}),0,.98,3.82);
+  ghostTint.scale.set(2.73,2.09,3.03);ghostTint.castShadow=false;ghostTint.renderOrder=6;
+  // transisi memudar kulit->ghost: cincin gradasi cokelat ke krem di pangkal ujung
+  [[3.02,0x5d3319,.96,.27],[3.24,0x86562f,.9,.25],[3.46,0xad7f4f,.82,.23],[3.68,0xd2ab76,.7,.2],[3.88,0xeed9ae,.55,.17]].forEach(([zz,cc,oo,tt])=>{
+    const ring=add(new THREE.TorusGeometry(1,tt,14,64),new THREE.MeshBasicMaterial({color:cc,transparent:true,opacity:oo,depthWrite:false}),0,1.02,zz);
+    ring.scale.set(2.7,2.04,1);ring.castShadow=false;ring.renderOrder=7;});
+}
+
+
+// beban baja 20 kg tepat menghantam ujung sepatu (toe di +Z lokal sebelum rotasi grup)
+function labelTex(txt){const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');
+ x.fillStyle='#23272e';x.fillRect(0,0,512,256);x.strokeStyle='#ffd21f';x.lineWidth=10;x.strokeRect(14,14,484,228);
+ x.fillStyle='#fff';x.font='800 110px Arial';x.textAlign='center';x.fillText(txt,256,165);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+let weight=null, toeWorld=new THREE.Vector3();
+if(!MODEL){
+  const toeLocal=new THREE.Vector3(0,3.05,3.35); // ujung sepatu
+  toeWorld=toeLocal.clone().applyAxisAngle(new THREE.Vector3(0,1,0),bootG.rotation.y);toeWorld.x+=1.6;
+  const lt=labelTex('20 kg');const wmat=new THREE.MeshStandardMaterial({map:lt,emissive:0xffffff,emissiveMap:lt,emissiveIntensity:.55,roughness:.45,metalness:.3});
+  const side=M(0x2b3038,.45,.7);
+  weight=new THREE.Mesh(new THREE.BoxGeometry(5.7,4.4,5.7),[wmat,side,side,side,side,side]);
+  weight.castShadow=true;weight.receiveShadow=true;
+  // dasar beban menyentuh ujung sepatu
+  const back=new THREE.Vector3(0,0,-1.15).applyAxisAngle(new THREE.Vector3(0,1,0),bootG.rotation.y);
+  weight.position.set(toeWorld.x+back.x,toeWorld.y+2.08,toeWorld.z+back.z); // dasar beban menekan ghost (tanpa celah), digeser ke belakang agar kubah depan tetap terlihat
+  weight.rotation.y=bootG.rotation.y;window.__weight=weight;window.__weightBase=weight.position.clone();
+  scene.add(weight);
+  // mata angkat di atas beban
+  const eye=mesh(new THREE.TorusGeometry(1.15,.34,12,28),M(0x3a4048,.4,.8),weight.position.x,weight.position.y+3.35,weight.position.z);
+  eye.rotation.y=bootG.rotation.y;window.__eye=eye;window.__eyeBase=eye.position.clone();
+  // garis gerak jatuh natural: streak tembus pandang memudar, tanpa kepala panah
+  for(const [dx,dz,len,op] of [[-5.2,2.6,4.0,.62],[-4.55,.4,3.0,.45],[-5.8,-1.8,2.5,.35]]){
+    const lm=new THREE.MeshBasicMaterial({color:0xffd21f,transparent:true,opacity:op,depthWrite:false});
+    const streak=new THREE.Mesh(new THREE.CylinderGeometry(.075,.012,len,10),lm);
+    streak.position.set(toeWorld.x+dx,weight.position.y+2.3+len/2,toeWorld.z+dz);streak.renderOrder=8;scene.add(streak);
+  }
+  // debu hantaman di sekitar ujung
+  const dc=document.createElement('canvas');dc.width=dc.height=64;const dx2=dc.getContext('2d');
+  const grad=dx2.createRadialGradient(32,32,2,32,32,30);grad.addColorStop(0,'rgba(255,244,220,.95)');grad.addColorStop(.55,'rgba(216,190,150,.45)');grad.addColorStop(1,'rgba(216,190,150,0)');
+  dx2.fillStyle=grad;dx2.fillRect(0,0,64,64);
+  const dustTex=new THREE.CanvasTexture(dc);
+  function dustCloud(count,size,opacity){
+    // debu terkumpul di sisi hantaman saja (depan + samping ujung), rendah, tidak merata
+    const pos=new Float32Array(count*3);
+    for(let i=0;i<count;i++){
+      const side=Math.random()<.55?-1:1;
+      const along=(Math.random()-.5)*5.2;
+      const out=2.4+Math.pow(Math.random(),1.8)*3.4;
+      const v=new THREE.Vector3(side*out,.2+Math.pow(Math.random(),2.2)*1.7,4.6+along*.55)
+        .applyAxisAngle(new THREE.Vector3(0,1,0),bootG.rotation.y);
+      pos[i*3]=v.x+1.6;pos[i*3+1]=v.y;pos[i*3+2]=v.z;}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    const pts=new THREE.Points(g,new THREE.PointsMaterial({size,map:dustTex,transparent:true,opacity,depthWrite:false,color:0xcbb28a}));
+    pts.renderOrder=8;scene.add(pts);}
+  dustCloud(110,.62,.34);
+  dustCloud(42,1.5,.16);
+}
+// ===== timeline penuh =====
+const DUR=45.4;
+const CUES=[
+[0,2.86,"Beban 20 kilo dijatuhkan ke ujung sepatu ini."],
+[3.36,4.58,"Jarinya tetap utuh."],
+[5.24,8.18,"Di dalam ujungnya ada cangkang baja berbentuk lengkung."],
+[8.7,12.78,"Saat beban menghantam, lengkungannya menyebar gaya ke sol, bukan ke jari."],
+[13.64,15.36,"Di bawah lengkungan itu ada ruang kosong,"],
+[15.74,17.3,"tempat jari tetap bisa bergerak."],
+[17.82,22.36,"Uji standarnya 200 joule, setara 20 kilo jatuh dari satu meter."],
+[23.12,27.2,"Ditekan perlahan sampai 1,5 ton pun, ruang jarinya masih harus tersisa."],
+[27.96,31.96,"Dari bawah, paku menekan solnya dengan gaya 110 kilo."],
+[32.52,36.38,"Pelat anti-paku di dalam sol menahan ujungnya supaya tidak tembus."],
+[37.14,39.66,"Jadi sepatu ini bukan sepatu tebal biasa."],
+[40.24,42.48,"Ujungnya adalah helm untuk jari kaki."],
+[43.04,44.86,"Video apa yang mau kamu tonton selanjutnya?"]];
+const HOOK='Beban <span class="y">20 kilo</span> dijatuhkan ke ujung sepatu ini. Jarinya tetap utuh.';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,k)=>a+(b-a)*k;
+const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+const ease=k=>k*k*(3-2*k);
+
+// objek tambahan: panah gaya, mesin tekan, paku, pelat anti-paku, penggaris 1m, pengukur ruang
+const bootRy=bootG.rotation.y;
+function local2world(v){const w=v.clone().applyAxisAngle(new THREE.Vector3(0,1,0),bootRy);w.x+=1.6;return w;}
+const arrows=new THREE.Group();scene.add(arrows);
+for(const sx of[-1,1])for(let i=0;i<3;i++){
+  const a=new THREE.Group();
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,3.4,10),new THREE.MeshBasicMaterial({color:0xffd21f}));
+  const head=new THREE.Mesh(new THREE.ConeGeometry(.7,1.5,14),new THREE.MeshBasicMaterial({color:0xffd21f}));
+  head.position.y=-2.4;head.rotation.x=Math.PI;a.add(shaft,head);
+  const p=local2world(new THREE.Vector3(sx*(3.5+i*.5),5.6-i*.7,4.6-i*.4));
+  a.position.copy(p);a.rotation.z=sx*(.5+i*.25);a.rotation.y=bootRy;arrows.add(a);}
+arrows.visible=false;
+// pelat anti-paku di dalam sol (ghost terlihat saat adegan paku)
+const nailPlate=new THREE.Mesh(new THREE.CylinderGeometry(1,1,.3,36),
+  new THREE.MeshStandardMaterial({color:0xffb020,roughness:.35,metalness:.8,emissive:0x7a4a00,emissiveIntensity:1.1}));
+nailPlate.scale.set(2.55,1,5.9);nailPlate.position.set(0,.16,.4);nailPlate.visible=false;bootG.add(nailPlate);
+// paku besar dari bawah
+const nailG=new THREE.Group();
+const nailShaft=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,7,20),M(0xb9c4cf,.3,.9));
+const nailTip=new THREE.Mesh(new THREE.ConeGeometry(.42,1.6,20),M(0xd6dee6,.25,.9));
+nailTip.position.y=4.3;const nailHead=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,.5,24),M(0x8d97a1,.4,.85));
+nailHead.position.y=-3.7;nailG.add(nailShaft,nailTip,nailHead);
+nailG.traverse(o=>{if(o.isMesh){o.castShadow=true;}});
+scene.add(nailG);nailG.visible=false;
+// mesin tekan 1,5 ton
+const pressG=new THREE.Group();
+const pressPlate=new THREE.Mesh(new THREE.BoxGeometry(7,.9,7),M(0x39424e,.4,.8));
+const pressRam=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,9,24),M(0x9aa6b2,.3,.9));
+pressRam.position.y=4.9;
+const pressLabel=new THREE.Mesh(new THREE.PlaneGeometry(5.4,2.2),
+  new THREE.MeshStandardMaterial({map:labelTex('1,5 ton'),emissive:0xffffff,emissiveMap:labelTex('1,5 ton'),emissiveIntensity:.5}));
+pressLabel.position.set(0,2.2,3.6);pressLabel.rotation.y=.55;
+pressG.add(pressPlate,pressRam,pressLabel);
+pressG.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+scene.add(pressG);pressG.visible=false;
+// penggaris 1 meter
+const rulerG=new THREE.Group();
+const rulerBar=new THREE.Mesh(new THREE.BoxGeometry(.35,15,.35),new THREE.MeshBasicMaterial({color:0xffd21f}));
+rulerG.add(rulerBar);
+for(let i=0;i<=4;i++){const tick=new THREE.Mesh(new THREE.BoxGeometry(i%4==0?2.2:1.2,.22,.22),new THREE.MeshBasicMaterial({color:0xffffff}));
+  tick.position.set(.7,-7.5+i*3.75,0);rulerG.add(tick);}
+scene.add(rulerG);rulerG.visible=false;
+// pengukur ruang jari
+const measureG=new THREE.Group();
+const mBar=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,1.5,8),new THREE.MeshBasicMaterial({color:0x37e08b}));
+const mTop=new THREE.Mesh(new THREE.BoxGeometry(1.6,.14,.14),new THREE.MeshBasicMaterial({color:0x37e08b}));mTop.position.y=.75;
+const mBot=mTop.clone();mBot.position.y=-.75;measureG.add(mBar,mTop,mBot);scene.add(measureG);measureG.visible=false;
+
+const wMesh=window.__weight, eye=window.__eye, wBase=window.__weightBase, eBase=window.__eyeBase;
+const toeW=local2world(new THREE.Vector3(0,3.05,3.35));
+let curTag='',curDot=null,curHook='',curBadge='',curCTA=false,curSubWords=[],curSubIdx=-1;
+
+function setWeight(dy,dx=0,dz=0){wMesh.position.set(wBase.x+dx,wBase.y+dy,wBase.z+dz);
+  eye.position.set(eBase.x+dx,eBase.y+dy,eBase.z+dz);}
+
+function renderAt(t){
+  // reset
+  arrows.visible=false;pressG.visible=false;nailG.visible=false;rulerG.visible=false;
+  measureG.visible=false;nailPlate.visible=false;
+  bootG.position.y=0;bootG.rotation.x=0;bootG.rotation.y=bootRy;
+  wMesh.visible=eye.visible=true;
+  if(window.__cap)window.__cap.material.opacity=.46;
+  if(window.__gap)window.__gap.material.opacity=.07;
+  curTag='';curDot=null;curCTA=false;
+  curHook=t<13.64?HOOK:(t>=37.14?'Ujungnya adalah <span class="y">helm</span> untuk jari kaki.':'');
+  curBadge=t<17.82?'SEPATU SAFETY · 200 JOULE':(t<23.12?'200 JOULE':(t<27.96?'TEKAN 1,5 TON':(t<37.14?'PELAT ANTI-PAKU · 1.100 N':'SEPATU SAFETY')));
+  let camPos=[27,17.5,57],camLook=[0,9.6,0];
+  const wiggle=Math.sin(t*9)*.06;
+  (window.__toes||[]).forEach((toe,i)=>{toe.position.y=1.42+Math.max(0,Math.sin(t*7+i))*0.05;});
+
+  if(t<5.24){ // S1 beban jatuh menghantam
+    const k=seg(t,0,1.15);const dy=lerp(13,0,k*k);
+    const bounce=t>1.15?Math.abs(Math.sin((t-1.15)*7))*Math.exp(-(t-1.15)*2.2)*1.1:0;
+    setWeight(dy+bounce);
+    curTag='CANGKANG BAJA DI DALAM UJUNGNYA';curDot=new THREE.Vector3(-.45,2.35,5.3);
+  }else if(t<8.7){ // S2 cangkang disorot, beban terangkat pergi
+    const k=ease(seg(t,5.24,6.6));setWeight(lerp(0,24,k),lerp(0,-16,k));
+    if(window.__cap)window.__cap.material.opacity=.46+.3*Math.abs(Math.sin(t*4));
+    camPos=[20,13,44];camLook=[1,5,2];
+    curTag='CANGKANG BAJA BERBENTUK LENGKUNG';curDot=new THREE.Vector3(-.45,2.6,5.2);
+  }else if(t<13.64){ // S3 hantam slow-mo panah gaya menyebar
+    const k=seg(t,8.7,10.6);setWeight(lerp(11,0,ease(k)));
+    arrows.visible=t>10.2;
+    arrows.children.forEach((a,i)=>{a.position.y+=Math.sin(t*5+i)*0.02;});
+    camPos=[21,12,45];camLook=[1,4.5,2];
+    curTag='GAYA MENYEBAR KE SOL';curDot=new THREE.Vector3(1.9,1.1,5.0);
+  }else if(t<17.82){ // S4 ruang kosong + pengukur, jari bergerak
+    const k=ease(seg(t,13.64,14.8));setWeight(lerp(0,16,k),lerp(0,10,k));
+    measureG.visible=true;
+    const mp=local2world(new THREE.Vector3(-2.1,2.0,5.0));measureG.position.copy(mp);
+    measureG.rotation.y=bootRy;
+    if(window.__gap)window.__gap.material.opacity=.07+.13*Math.abs(Math.sin(t*3.5));
+    (window.__toes||[]).forEach((toe,i)=>{toe.position.y=1.42+Math.max(0,Math.sin(t*8+i*1.2))*.16;});
+    camPos=[15,9,34];camLook=[2.5,3,3];
+    curTag='RUANG JARI TERSISA';curDot=new THREE.Vector3(-.6,2.1,5.4);
+  }else if(t<23.12){ // S5 uji 200 joule dari 1 meter + CTA
+    rulerG.visible=true;
+    const rp=local2world(new THREE.Vector3(-5.6,10.5,3.4));rulerG.position.copy(rp);rulerG.rotation.y=bootRy;
+    const drop=seg(t,19.6,20.7);setWeight(lerp(15,0,drop*drop));
+    const bounce=t>20.7?Math.abs(Math.sin((t-20.7)*7))*Math.exp(-(t-20.7)*2.4)*1.2:0;
+    if(t>20.7)setWeight(bounce);
+    curCTA=t>=20.7;
+    camPos=[26,18,56];camLook=[0,10,0];
+    curTag='JATUH DARI 1 METER';curDot=new THREE.Vector3(-5.6,17.5,3.4);
+  }else if(t<27.96){ // S6 tekan 1,5 ton perlahan
+    wMesh.visible=eye.visible=false;pressG.visible=true;
+    const k=ease(seg(t,23.6,26.2));
+    const py=lerp(13.5,7.35,k);
+    pressG.position.set(toeW.x,py,toeW.z);pressG.rotation.y=bootRy;
+    if(window.__cap)window.__cap.scale.y=1.62-(k*.14);
+    measureG.visible=t>25.4;
+    const mp=local2world(new THREE.Vector3(-2.1,2.0,5.0));measureG.position.copy(mp);measureG.rotation.y=bootRy;
+    camPos=[22,14,47];camLook=[1,6,2];
+    curTag='RUANG JARI MASIH TERSISA';curDot=new THREE.Vector3(-.6,2.1,5.4);
+  }else if(t<37.14){ // S7+S8 paku dari bawah, pelat menahan
+    if(window.__cap)window.__cap.scale.y=1.62;
+    wMesh.visible=eye.visible=false;
+    const lift=ease(seg(t,27.96,29.2));
+    bootG.position.y=lerp(0,7.5,lift);bootG.rotation.x=lerp(0,-.32,lift);
+    nailPlate.visible=t>29.0;nailG.visible=t>28.8;
+    const np=local2world(new THREE.Vector3(0,0,2.2));
+    const nk=ease(seg(t,29.4,31.4));
+    const stopY=bootG.position.y+0.55-5.1; // ujung paku berhenti di pelat dalam sol
+    nailG.position.set(np.x,lerp(-9,stopY,nk)+(t>32.52?Math.sin(t*22)*.05*Math.exp(-(t-32.52)*1.5):0),np.z);
+    if(t>=32.52)nailPlate.material.emissiveIntensity=.6+.7*Math.abs(Math.sin(t*4));
+    camPos=[24,15,52];camLook=[0,8,0];
+    curTag=t<32.52?'PAKU 110 KILO DARI BAWAH':'PELAT ANTI-PAKU MENAHAN';
+    curDot=new THREE.Vector3(0,.62,2.2);
+  }else{ // S9+S10 utuh, beban memantul pergi, penutup
+    const down=ease(seg(t,37.14,38.2));
+    bootG.position.y=lerp(7.5,0,down);bootG.rotation.x=lerp(-.32,0,down);
+    const k=seg(t,38.4,40.2);setWeight(lerp(9,0,k*k));
+    const bounce=t>40.2?Math.abs(Math.sin((t-40.2)*6))*Math.exp(-(t-40.2)*2)*1.4:0;
+    if(t>40.2)setWeight(bounce,lerp(0,-7,ease(seg(t,41,43))),0);
+    camPos=[27,17.5,57];camLook=[0,9.6,0];
+    curTag='HELM UNTUK JARI KAKI';curDot=new THREE.Vector3(-.45,2.5,5.3);
+  }
+  cam.position.set(...camPos);cam.lookAt(...camLook);
+  renderer.render(scene,cam);
+  updateOverlay(t);
+}
+
+function cueAt(t){let c=CUES[0];for(const q of CUES)if(t>=q[0]-.05)c=q;return c;}
+function updateOverlay(t){
+  const hookEl=document.getElementById('hook');
+  if(hookEl.innerHTML!==curHook)hookEl.innerHTML=curHook;
+  const badgeEl=document.getElementById('badge');
+  if(badgeEl.textContent!==curBadge)badgeEl.textContent=curBadge;
+  badgeEl.style.display=curBadge?'block':'none';
+  document.getElementById('cta').style.display=curCTA?'block':'none';
+  const cue=cueAt(t);
+  const words=cue[2].split(' ');
+  const k=clamp((t-cue[0])/(cue[1]-cue[0]),0,1);
+  const idx=Math.min(words.length-1,Math.floor(k*words.length));
+  curSubWords=words;curSubIdx=(t>=cue[0]&&t<=cue[1]+.4)?idx:-1;
+  document.getElementById('sub').innerHTML=words.map((w,i)=>i===curSubIdx?`<span class="y">${w}</span>`:w).join(' ');
+  const tag=document.getElementById('tag'),dot=document.getElementById('dot'),line=document.getElementById('line');
+  if(curTag&&curDot){
+    tag.style.display=dot.style.display=line.style.display='block';
+    if(tag.textContent!==curTag)tag.textContent=curTag;
+    const v=local2world(curDot.clone());
+    if(bootG.position.y)v.y+=bootG.position.y;
+    v.project(cam);
+    const px=(v.x*.5+.5)*720,py=(-v.y*.5+.5)*1280;
+    dot.style.left=px+'px';dot.style.top=py+'px';
+    tag.style.left='36px';tag.style.top=Math.min(1010,py+110)+'px';
+    const tx=36+tag.offsetWidth,ty=Math.min(1010,py+110)+24;
+    const dx=px-tx,dy=py-ty;
+    line.style.left=tx+'px';line.style.top=ty+'px';
+    line.style.width=Math.hypot(dx,dy)+'px';
+    line.style.transform=`rotate(${Math.atan2(dy,dx)}rad)`;
+    window.__tagBox={x:36,y:Math.min(1010,py+110),w:tag.offsetWidth,h:tag.offsetHeight,px,py,tx,ty};
+  }else{tag.style.display=dot.style.display=line.style.display='none';window.__tagBox=null;}
+}
+
+// ===== REC komposit: SEMUA overlay digambar ke canvas rekaman =====
+const comp=document.createElement('canvas');comp.width=720;comp.height=1280;
+function stripHtml(h){const d=document.createElement('div');d.innerHTML=h;return d.textContent;}
+function wrapText(x,text,maxW){const words=text.split(' ');const lines=[];let cur='';
+  for(const w of words){const test=cur?cur+' '+w:w;
+    if(x.measureText(test).width>maxW&&cur){lines.push(cur);cur=w;}else cur=test;}
+  if(cur)lines.push(cur);return lines;}
+function drawComposite(){
+  const x=comp.getContext('2d');
+  x.drawImage(renderer.domElement,0,0,720,1280);
+  x.textAlign='left';x.shadowColor='#000';x.shadowBlur=10;
+  if(curHook){x.font='800 52px Arial';
+    wrapText(x,stripHtml(curHook),648).forEach((l,i)=>{let cx=36;
+      l.split(' ').forEach(w=>{x.fillStyle=(w==='20'||w==='kilo'||w==='helm')?'#ffd21f':'#fff';
+        x.fillText(w,cx,100+i*60);cx+=x.measureText(w+' ').width;});});}
+  if(curBadge){x.shadowBlur=0;x.font='800 40px Arial';
+    const w=x.measureText(curBadge).width+44;
+    x.fillStyle='#c8102e';x.beginPath();x.roundRect(36,300,w,80,14);x.fill();
+    x.strokeStyle='#fff';x.lineWidth=3;x.stroke();
+    x.fillStyle='#fff';x.fillText(curBadge,58,353);x.shadowBlur=10;}
+  if(curCTA){x.shadowBlur=0;x.font='800 34px Arial';const txt='👍 Like · Share · Follow';
+    const w=x.measureText(txt).width+40;
+    x.fillStyle='rgba(0,0,0,.78)';x.beginPath();x.roundRect(720-36-w,430,w,66,14);x.fill();
+    x.strokeStyle='#ffd21f';x.lineWidth=2;x.stroke();x.fillStyle='#fff';x.fillText(txt,720-36-w+20,474);x.shadowBlur=10;}
+  if(curTag&&window.__tagBox){const b=window.__tagBox;x.shadowBlur=0;
+    x.strokeStyle='#ffd21f';x.lineWidth=4;x.beginPath();x.moveTo(b.tx,b.ty);x.lineTo(b.px,b.py);x.stroke();
+    x.beginPath();x.arc(b.px,b.py,15,0,7);x.stroke();
+    x.fillStyle='rgba(0,0,0,.8)';x.beginPath();x.roundRect(b.x,b.y,b.w,b.h,10);x.fill();
+    x.strokeStyle='#ffd21f';x.lineWidth=2;x.stroke();
+    x.fillStyle='#fff';x.font='800 27px Arial';x.fillText(curTag,b.x+14,b.y+36);x.shadowBlur=10;}
+  // subtitle verbatim, kuning = kata diucapkan
+  x.font='800 44px Arial';x.textAlign='center';
+  const lines=wrapText(x,curSubWords.join(' '),620);
+  // petakan indeks kata ke baris
+  let wi=0;const lineWords=lines.map(l=>{const n=l.split(' ').length;const arr=curSubWords.slice(wi,wi+n);wi+=n;return arr;});
+  const startY=1280-64-(lines.length-1)*53;
+  let base=0;
+  lineWords.forEach((arr,li)=>{
+    const widths=arr.map(w=>x.measureText(w).width);
+    const total=widths.reduce((a,b)=>a+b,0)+x.measureText(' ').width*(arr.length-1);
+    let cx=360-total/2;
+    arr.forEach((w,i)=>{x.fillStyle=(base+i)===curSubIdx?'#ffd21f':'#fff';
+      x.textAlign='left';x.fillText(w,cx,startY+li*53);cx+=widths[i]+x.measureText(' ').width;});
+    base+=arr.length;});
+  x.textAlign='left';x.shadowBlur=0;
+  return comp;
+}
+window.__composite=drawComposite;
+
+// ===== pemutar + tombol adegan + REC =====
+const audio=new Audio('narasi.mp3');audio.preload='auto';
+let playing=false,rafId=null,startStamp=0,startT=0,recorder=null,recChunks=[];
+const ctl=document.getElementById('ctl');
+function btn(label,fn,bg){const b=document.createElement('button');b.textContent=label;
+  b.style.cssText=`font-size:17px;font-weight:700;padding:9px 13px;border-radius:9px;border:0;background:${bg||'#2b3646'};color:#fff`;
+  b.onclick=fn;ctl.appendChild(b);return b;}
+const SCENES=[[0,'S1'],[5.24,'S2'],[8.7,'S3'],[13.64,'S4'],[17.82,'S5'],[23.12,'S6'],[27.96,'S7'],[32.52,'S8'],[37.14,'S9'],[43.04,'S10']];
+SCENES.forEach(([tt,label])=>btn(label,()=>{stopPlay();renderAt(tt+.01);}));
+function loop(){if(!playing)return;const t=audio.currentTime;renderAt(Math.min(t,DUR));
+  if(t>=DUR-.1){stopPlay();renderAt(DUR-.05);return;}rafId=requestAnimationFrame(loop);}
+function playAll(from=0){audio.currentTime=from;playing=true;audio.play();rafId=requestAnimationFrame(loop);}
+function stopPlay(){playing=false;audio.pause();if(rafId)cancelAnimationFrame(rafId);}
+btn('▶ Putar Semua',()=>playAll(0),'#166534');
+const recBtn=btn('● REC',async()=>{
+  if(recorder&&recorder.state==='recording'){recorder.stop();return;}
+  const stream=comp.captureStream(30);
+  try{const ac=new AudioContext();const src=ac.createMediaElementSource(audio);
+    const dest=ac.createMediaStreamDestination();src.connect(dest);src.connect(ac.destination);
+    dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));}catch(e){}
+  recChunks=[];recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp9,opus',videoBitsPerSecond:8000000});
+  recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data);};
+  recorder.onstop=()=>{recBtn.textContent='● REC';
+    const blob=new Blob(recChunks,{type:'video/webm'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='sepatu-safety-rec.webm';a.click();};
+  // gambar komposit tiap frame selama rekam
+  const drawLoop=()=>{if(recorder&&recorder.state==='recording'){drawComposite();requestAnimationFrame(drawLoop);}};
+  recorder.start(200);recBtn.textContent='■ Stop REC';drawLoop();playAll(0);
+},'#991b1b');
+audio.addEventListener('ended',()=>{stopPlay();if(recorder&&recorder.state==='recording')setTimeout(()=>recorder.stop(),400);});
+window.__renderAt=t=>{renderAt(t);drawComposite();return true;};
+renderAt(0.01);
+window.__ready=true;
+
+</script></body></html>
