@@ -6,7 +6,7 @@
 #ov{pointer-events:none;color:#fff}
 .hook{position:absolute;top:42px;left:36px;right:36px;font-size:52px;font-weight:800;line-height:1.16;text-shadow:0 3px 10px #000}
 .hook .y{color:#ffd21f}
-.badge{position:absolute;top:258px;left:36px;background:#0b4fd6;border:3px solid #fff;border-radius:14px;padding:10px 20px;font-size:34px;font-weight:800;letter-spacing:.5px}
+.badge{position:absolute;top:968px;left:36px;background:#0b4fd6;border:3px solid #fff;border-radius:14px;padding:8px 18px;font-size:30px;font-weight:800;letter-spacing:.5px}
 .tag{font-size:27px;position:absolute;background:rgba(0,0,0,.78);border:2px solid #ffd21f;border-radius:10px;padding:9px 14px;font-weight:800;white-space:nowrap}
 .sub{position:absolute;left:36px;right:36px;bottom:64px;text-align:center;font-size:42px;font-weight:800;line-height:1.2;text-shadow:0 3px 10px #000}
 .sub .y{color:#ffd21f}
@@ -72,12 +72,22 @@ function textSprite(lines,{w=512,h=256,scale=[10,5],bg=null,fg='#fff',fs=64}={})
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
  sp.scale.set(scale[0],scale[1],1);sp.renderOrder=10;return sp;}
+
+// logo klub (sumber: football-logos.cc, lihat logos/SUMBER.md)
+const texLoader=new THREE.TextureLoader();
+function logoSprite(file,h=5.2){
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false}));
+ sp.scale.set(h,h,1);sp.renderOrder=11;
+ texLoader.load('logos/'+file,tex=>{tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+  sp.material.map=tex;sp.material.needsUpdate=true;
+  const im=tex.image;const w=Math.min(h*im.width/im.height,h*1.25);sp.scale.set(w,w*im.height/im.width,1);});
+ return sp;}
 // ===== batang klasemen =====
 const TEAMS=[
- {name:'PERSIJA',pts:35,laga:16,color:0xf26a1b,x:-11.25},
- {name:'DEWA UTD',pts:34,laga:16,color:0xd9a514,x:-3.75},
- {name:'PERSITA',pts:31,laga:15,color:0x7c3aed,x:3.75},
- {name:'PERSIB',pts:28,laga:14,color:0x0b4fd6,x:11.25}];
+ {name:'PERSIJA',logo:'persija.png',pts:35,laga:16,color:0xf26a1b,x:-11.25},
+ {name:'DEWA UTD',logo:'dewa.png',pts:34,laga:16,color:0xd9a514,x:-3.75},
+ {name:'PERSITA',logo:'persita.png',pts:31,laga:15,color:0x7c3aed,x:3.75},
+ {name:'PERSIB',logo:'persib.png',pts:28,laga:14,color:0x0b4fd6,x:11.25}];
 const H=pts=>pts*.44;
 const bars=TEAMS.map(tm=>{
  const g=new THREE.Group();g.position.set(tm.x,0,-4);scene.add(g);
@@ -88,10 +98,12 @@ const bars=TEAMS.map(tm=>{
  name.position.set(0,2.2,5.4);g.add(name);
  const ptsSp=textSprite([{t:String(tm.pts),fs:150,c:'#ffd21f'},{t:tm.laga+' laga',fs:62}],{w:512,h:320,scale:[7.4,4.6]});
  g.add(ptsSp);
- return {...tm,g,bar,cap,ptsSp,shown:-1};});
+ const logo=logoSprite(tm.logo,4.4);logo.position.set(0,8,3.7);g.add(logo);
+ return {...tm,g,bar,cap,ptsSp,logo,shown:-1};});
 function setBar(b,pts){
  const h=H(pts);b.bar.scale.y=h;b.bar.position.y=h/2+.8;b.cap.position.y=h+1.15;
  b.ptsSp.position.y=h+4.0;
+ if(b.logo)b.logo.position.y=Math.max(5.2,h-2.4);
  const v=Math.round(pts);
  if(v!==b.shown){b.shown=v;
   const ns=textSprite([{t:String(v),fs:150,c:'#ffd21f'},{t:b.laga+' laga',fs:62}],{w:512,h:320,scale:[7.4,4.6]});
@@ -103,28 +115,33 @@ for(let i=0;i<6;i++){const a=i/6*Math.PI*2;
  const spike=mesh(new THREE.ConeGeometry(.85,2.6,10),M(0xffc21f,.3,.9,.35),Math.cos(a)*3.2,2,Math.sin(a)*3.2,crown);
  const gem=mesh(new THREE.SphereGeometry(.5,12,10),M(i%2?0xc8102e:0x0b4fd6,.25,.4,.7),Math.cos(a)*3.2,3.5,Math.sin(a)*3.2,crown);}
 // kartu laga (berpisah masuk jadi +3)
-function matchCard(title,sub,color){
+function matchCard(title,sub,color,logoFile){
  const g=new THREE.Group();scene.add(g);
- const card=mesh(new THREE.BoxGeometry(9.6,6.2,.5),M(0xf4f7fc,.45,.05),0,0,0,g);
- const strip=mesh(new THREE.BoxGeometry(9.6,1.5,.56),M(color,.4,.2,.3),0,2.65,0,g);
- const sp=textSprite([{t:title,fs:66,c:'#0a1730'},{t:sub,fs:56,c:'#41506b'}],{w:640,h:300,scale:[9.2,4.3]});
- sp.position.set(0,.1,.6);g.add(sp);g.visible=false;return g;}
-const cardBorneo=matchCard('BORNEO FC','14 JANUARI · LAGA TUNDA',0xf26a1b);
-const cardTunda=matchCard('LAGA TUNDA','+3 POIN BILA MENANG',0x0b4fd6);
-const cardBhay=matchCard('BHAYANGKARA','MALAM INI · GBLA',0xd9a514);
-const cardPSIM=matchCard('PSIM','27 DESEMBER · BANDUNG',0x7c3aed);
+ const card=mesh(new THREE.BoxGeometry(11.4,7.0,.5),M(0xf4f7fc,.45,.05),0,0,0,g);
+ const strip=mesh(new THREE.BoxGeometry(11.4,1.6,.56),M(color,.4,.2,.3),0,3.0,0,g);
+ const sp=textSprite([{t:title,fs:62,c:'#0a1730'},{t:sub,fs:50,c:'#41506b'}],{w:640,h:300,scale:[7.2,3.4]});
+ sp.position.set(2.05,-.45,.6);g.add(sp);
+ if(logoFile){const lg=logoSprite(logoFile,5.0);lg.position.set(-3.9,-.55,.7);g.add(lg);}
+ g.visible=false;return g;}
+const cardBorneo=matchCard('BORNEO FC','14 JANUARI · LAGA TUNDA',0xf26a1b,'borneo.png');
+const cardTunda=matchCard('LAGA TUNDA','+3 POIN BILA MENANG',0x0b4fd6,'persib.png');
+const cardBhay=matchCard('BHAYANGKARA','MALAM INI · GBLA',0xd9a514,'bhayangkara.png');
+const cardPSIM=matchCard('PSIM','27 DESEMBER · BANDUNG',0x7c3aed,'psim.png');
 const plus3=[0,1].map(()=>{const s=textSprite([{t:'+3',fs:170,c:'#37e08b'}],{w:384,h:256,scale:[7,4.7]});s.visible=false;scene.add(s);return s;});
 // papan skor Arema 6-3 + 4 titik gol
 const scoreG=new THREE.Group();scene.add(scoreG);scoreG.visible=false;
-mesh(new THREE.BoxGeometry(15,7,.6),M(0x0d1526,.5,.3),0,0,0,scoreG);
+mesh(new THREE.BoxGeometry(17.5,7.6,.6),M(0x0d1526,.5,.3),0,0,0,scoreG);
 const scoreSp=textSprite([{t:'AREMA  3 — 6  PERSIB',fs:64},{t:'4 GOL · MENIT 81 KE ATAS',fs:52,c:'#ffd21f'}],{w:900,h:320,scale:[14.6,5.2]});
-scoreSp.position.set(0,0,.7);scoreG.add(scoreSp);
+scoreSp.position.set(0,0,.7);scoreSp.scale.set(10.2,3.65,1);scoreG.add(scoreSp);
+const aremaLogo=logoSprite('arema.png',4.8);aremaLogo.position.set(-6.9,0,.8);scoreG.add(aremaLogo);
+const persibLogoScore=logoSprite('persib.png',4.8);persibLogoScore.position.set(6.9,0,.8);scoreG.add(persibLogoScore);
 const goalDots=[];for(let i=0;i<4;i++){const d=mesh(new THREE.SphereGeometry(.85,16,12),M(0xffd21f,.3,.3,1.2),0,0,0);d.visible=false;goalDots.push(d);}
 // kartu kuning + plat nama Julio Cesar terkunci
 const julioG=new THREE.Group();scene.add(julioG);julioG.visible=false;
 mesh(new THREE.BoxGeometry(11,4.2,.5),M(0x0b4fd6,.45,.2,.2),0,0,0,julioG);
 const julioSp=textSprite([{t:'JULIO CESAR',fs:76},{t:'AKUMULASI KARTU · ABSEN',fs:50,c:'#ffd21f'}],{w:760,h:280,scale:[10.6,3.9]});
-julioSp.position.set(0,0,.6);julioG.add(julioSp);
+julioSp.position.set(.9,0,.6);julioSp.scale.set(8.6,3.2,1);julioG.add(julioSp);
+const julioLogo=logoSprite('persib.png',3.8);julioLogo.position.set(-4.1,0,.7);julioG.add(julioLogo);
 const yellowCard=mesh(new THREE.BoxGeometry(3.6,5.2,.25),M(0xffd21f,.35,.2,.55),0,0,0);yellowCard.visible=false;
 // kalender 33 hari
 const calG=new THREE.Group();scene.add(calG);calG.visible=false;
@@ -139,7 +156,7 @@ const ball=new THREE.Group();scene.add(ball);
 mesh(new THREE.SphereGeometry(2.1,28,20),M(0xffffff,.45,.05),0,0,0,ball);
 for(let i=0;i<10;i++){const a=i/10*Math.PI*2,b=(i%3-1)*.8;
  const p=mesh(new THREE.SphereGeometry(.62,10,8),M(0x111827,.6,.1),Math.cos(a)*Math.cos(b)*1.95,Math.sin(b)*1.95,Math.sin(a)*Math.cos(b)*1.95,ball);p.castShadow=false;}
-ball.position.set(-24,2.1,12);
+ball.scale.setScalar(.72);ball.position.set(-24,1.6,13);
 // ===== timeline =====
 const DUR=61.0;
 const CUES=[
@@ -168,10 +185,10 @@ const bounce=k=>{const c=7.5625;if(k<1/2.75)return c*k*k;if(k<2/2.75)return c*(k
 let curTag='',curDot=null,curHook='',curBadge='',curCTA=false,curSubWords=[],curSubIdx=-1;
 const CAMKEYS=[
  [0,[0,16,86],[0,12,-4]],[14.08,[0,16,86],[0,12,-4]],
- [16,[-2,15,80],[1,12,-4]],[23.9,[-2,15,80],[1,12,-4]],
- [26,[3,15,80],[3,12,-4]],[36.72,[3,15,80],[3,12,-4]],
+ [16,[-1,15,82],[0,12,-4]],[23.9,[-1,15,82],[0,12,-4]],
+ [26,[1,15,82],[1,12,-4]],[36.72,[1,15,82],[1,12,-4]],
  [39,[0,16,84],[0,12,-4]],[50.58,[0,16,84],[0,12,-4]],
- [52.5,[3,16,82],[3,12,-4]],[61,[1,16,84],[1,12,-4]]];
+ [52.5,[1,16,84],[1,12,-4]],[61,[1,16,84],[1,12,-4]]];
 function camAt(t){
  let a=CAMKEYS[0],b=CAMKEYS[CAMKEYS.length-1];
  for(let i=0;i<CAMKEYS.length-1;i++)if(t>=CAMKEYS[i][0]&&t<=CAMKEYS[i+1][0]){a=CAMKEYS[i];b=CAMKEYS[i+1];break;}
@@ -208,55 +225,55 @@ function renderAt(t){
  // mahkota: di Persija, goyang saat Persib mendekat, pindah saat 37
  const crownK=ease(seg(t,52.8,54.2));
  const wob=(t>29&&t<36.7)?.16*Math.sin(t*9):(t>54.7&&t<56.9)?.22*Math.sin(t*11):.05*Math.sin(t*2.4);
- crown.position.set(lerp(-11.25,11.25,crownK),lerp(H(35)+8.2,H(37)+8.2,crownK)+Math.abs(Math.sin(t*2.4))*.5,-4);
+ crown.position.set(lerp(-11.25,11.25,crownK),lerp(H(35)+6.6,H(37)+6.6,crownK)+Math.abs(Math.sin(t*2.4))*.5,-4);
  crown.rotation.z=wob;crown.rotation.y=t*.5;
  // kartu laga simpanan berpisah lalu masuk ke batang Persib
- flyCard(cardBorneo,t,18.9,24.6,[-30,28,6],[-2,26.6,2],2.4);
- flyCard(cardTunda,t,20.2,26.2,[34,30,6],[9,26.6,2],-2.4);
+ flyCard(cardBorneo,t,18.9,24.6,[-30,28,6],[-6.2,24.4,2],2.4);
+ flyCard(cardTunda,t,20.2,26.2,[34,30,6],[6.2,24.4,2],-2.4);
  plus3[0].visible=t>25.4&&t<27.4;plus3[0].position.set(11.25,H(persibPts(t))+7.5,-1);
  plus3[1].visible=t>27.0&&t<29.0;plus3[1].position.set(11.25,H(persibPts(t))+7.5,-1);
  // papan skor Arema + 4 gol meledak
  const sk=ease(seg(t,32.5,33.3)),skOut=ease(seg(t,36.0,36.7));
  scoreG.visible=sk>0&&skOut<1;
- scoreG.position.set(3,lerp(42,26.8,sk)+skOut*16,2);scoreG.scale.setScalar(.6+.4*sk);
+ scoreG.position.set(3,lerp(42,24.6,sk)+skOut*16,2);scoreG.scale.setScalar(.6+.4*sk);
  goalDots.forEach((d,i)=>{
   const gk=seg(t,33.4+i*.55,34.0+i*.55);
   d.visible=gk>0&&t<36.7;
   const ang=i/4*Math.PI*2+.6;
-  d.position.set(3+Math.cos(ang)*(3+gk*9),26.8+Math.sin(ang)*(2+gk*4)+gk*2,5);
+  d.position.set(3+Math.cos(ang)*(3+gk*9),24.6+Math.sin(ang)*(2+gk*4)+gk*2,5);
   d.scale.setScalar(.5+gk);});
  // Bhayangkara + kartu kuning Julio Cesar
- flyCard(cardBhay,t,37.0,44.8,[-32,30,6],[-6,26.6,2],0);
+ flyCard(cardBhay,t,37.0,44.8,[-32,30,6],[-6,24.4,2],0);
  const jk=ease(seg(t,39.6,40.4)),jkOut=ease(seg(t,44.4,45.0));
  julioG.visible=jk>0&&jkOut<1;
- julioG.position.set(lerp(34,5,jk),26.6+jkOut*14,2);
+ julioG.position.set(lerp(34,2.6,jk),24.4+jkOut*14,2);
  const yk=ease(seg(t,40.6,41.6));
  yellowCard.visible=yk>0&&t<45.0;
- yellowCard.position.set(lerp(5,1,yk),lerp(38,27.6,yk)+Math.sin(t*3)*.2,4.5);
+ yellowCard.position.set(lerp(2.6,9.6,yk),lerp(38,25.4,yk)+Math.sin(t*3)*.2,4.5);
  yellowCard.rotation.z=lerp(-.7,.18,yk);yellowCard.rotation.y=Math.sin(t*2)*.15;
  // PSIM
- flyCard(cardPSIM,t,45.2,47.4,[34,30,6],[5,26.6,2],0);
+ flyCard(cardPSIM,t,45.2,47.4,[34,30,6],[5,24.4,2],0);
  // kalender 33 hari menyala 11 sel
  const ck=ease(seg(t,47.6,48.4)),ckOut=ease(seg(t,49.9,50.6));
  calG.visible=ck>0&&ckOut<1;
- calG.position.set(2,lerp(44,26.3,ck)+ckOut*16,2);
+ calG.position.set(2,lerp(44,24.1,ck)+ckOut*16,2);
  calCells.forEach((cell,i)=>{
   const lit=i<11&&t>48.0+i*.14;
   cell.material=M(lit?0x0b4fd6:0x24365c,.55,.2,lit?.8:0);
   const s=lit?1+.12*Math.sin(t*8-i):1;cell.scale.set(s,s,1);});
  // bola memantul berputar menyusuri depan
  ball.position.x=-19+((t*1.6)%38);
- ball.position.y=2.1+Math.abs(Math.sin(t*3.2))*2.4;
+ ball.position.y=1.6+Math.abs(Math.sin(t*3.2))*1.7;
  ball.rotation.z=-t*2.2;ball.rotation.x=t*.7;
  // CTA di reveal selisih 1 poin
  curCTA=t>29.2&&t<32.2;
  // tag + titik penunjuk menempel objek
- if(t<4.2){curTag='MAHKOTA CUMA SELISIH 1 POIN';curDot=new THREE.Vector3(-11.25,H(35)+8.2,-4);}
+ if(t<4.2){curTag='MAHKOTA CUMA SELISIH 1 POIN';curDot=new THREE.Vector3(-11.25,H(35)+6.6,-4);}
  else if(t>=14.08&&t<18.74){curTag='PERSIB BARU 14 LAGA';curDot=new THREE.Vector3(11.25,H(28)+1,-4);}
  else if(t>=24.6&&t<29){curTag='+3 +3 DARI LAGA SIMPANAN';curDot=new THREE.Vector3(11.25,H(persibPts(t))+1,-4);}
- else if(t>=32.52&&t<36.72){curTag='4 GOL DALAM 9 MENIT';curDot=new THREE.Vector3(3,26.8,2);}
- else if(t>=40.6&&t<44.8){curTag='JULIO CESAR ABSEN';curDot=new THREE.Vector3(5,26.6,2);}
- else if(t>=47.58&&t<50.58){curTag='11 LAGA DALAM 33 HARI';curDot=new THREE.Vector3(2,26.3,2);}
+ else if(t>=32.52&&t<36.72){curTag='4 GOL DALAM 9 MENIT';curDot=new THREE.Vector3(3,24.6,2);}
+ else if(t>=40.6&&t<44.8){curTag='JULIO CESAR ABSEN';curDot=new THREE.Vector3(2.6,24.4,2);}
+ else if(t>=47.58&&t<50.58){curTag='11 LAGA DALAM 33 HARI';curDot=new THREE.Vector3(2,24.1,2);}
  else if(t>=50.58&&t<56.92){curTag='37 POIN = NAIK PUNCAK';curDot=new THREE.Vector3(11.25,H(persibPts(t))+1,-4);}
  camAt(t);
  renderer.render(scene,cam);
@@ -310,11 +327,11 @@ function drawComposite(){
   wrapText(x,stripHtml(curHook),648).forEach((l,i)=>{let cx=36;
    l.split(' ').forEach(w=>{x.fillStyle=YELLOW.has(w)?'#ffd21f':'#fff';
     x.fillText(w,cx,100+i*60);cx+=x.measureText(w+' ').width;});});}
- if(curBadge){x.shadowBlur=0;x.font='800 34px Arial';
+ if(curBadge){x.shadowBlur=0;x.font='800 30px Arial';
   const w=x.measureText(curBadge).width+40;
-  x.fillStyle='#0b4fd6';x.beginPath();x.roundRect(36,258,w,68,14);x.fill();
+  x.fillStyle='#0b4fd6';x.beginPath();x.roundRect(36,968,w,60,14);x.fill();
   x.strokeStyle='#fff';x.lineWidth=3;x.stroke();
-  x.fillStyle='#fff';x.fillText(curBadge,56,303);x.shadowBlur=10;}
+  x.fillStyle='#fff';x.fillText(curBadge,54,1009);x.shadowBlur=10;}
  if(curCTA){x.shadowBlur=0;x.font='800 34px Arial';const txt='👍 Like · Share · Follow';
   const w=x.measureText(txt).width+40;
   x.fillStyle='rgba(0,0,0,.78)';x.beginPath();x.roundRect(720-36-w,430,w,66,14);x.fill();
