@@ -1,0 +1,376 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{margin:0;box-sizing:border-box}html,body{background:#050b18;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:none;text-size-adjust:none}
+#stage{position:absolute;left:50%;top:50%;width:720px;height:1280px;transform-origin:center;background:#0a1730;overflow:hidden}
+#gl,#ov{position:absolute;inset:0;width:720px;height:1280px}
+#ov{pointer-events:none;color:#fff}
+.hook{position:absolute;top:42px;left:36px;right:36px;font-size:52px;font-weight:800;line-height:1.16;text-shadow:0 3px 10px #000}
+.hook .y{color:#ffd21f}
+.badge{position:absolute;top:258px;left:36px;background:#0b4fd6;border:3px solid #fff;border-radius:14px;padding:10px 20px;font-size:34px;font-weight:800;letter-spacing:.5px}
+.tag{font-size:27px;position:absolute;background:rgba(0,0,0,.78);border:2px solid #ffd21f;border-radius:10px;padding:9px 14px;font-weight:800;white-space:nowrap}
+.sub{position:absolute;left:36px;right:36px;bottom:64px;text-align:center;font-size:42px;font-weight:800;line-height:1.2;text-shadow:0 3px 10px #000}
+.sub .y{color:#ffd21f}
+#dot{position:absolute;width:30px;height:30px;border-radius:50%;background:transparent;border:5px solid #ffd21f;box-shadow:0 0 0 2px #111;transform:translate(-50%,-50%)}
+#line{position:absolute;height:4px;background:#ffd21f;transform-origin:0 50%}
+</style></head><body>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas>
+<div id="ov">
+<div class="hook" id="hook"></div>
+<div id="cta" style="display:none;position:absolute;top:430px;right:36px;background:rgba(0,0,0,.75);border:2px solid #ffd21f;border-radius:14px;padding:14px 20px;font-size:34px;font-weight:800">👍 Like · Share · Follow</div>
+<div class="badge" id="badge">PERSIB · KLASEMEN MENIPU</div>
+<div id="line"></div><div id="dot"></div>
+<div class="tag" id="tag"></div>
+<div class="sub" id="sub"></div>
+</div></div>
+<div id="ctl" style="position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:8px;background:rgba(0,0,0,.6);z-index:9"></div>
+<script>
+function fit(){const s=Math.min(innerWidth/720,innerHeight/1280);document.getElementById('stage').style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();
+</script>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(720,1280,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0a1730);
+scene.fog=new THREE.Fog(0x0a1730,80,170);
+const cam=new THREE.PerspectiveCamera(36,720/1280,.1,500);
+scene.add(new THREE.HemisphereLight(0xdfeaff,0x1a2a4a,1.9));
+const key=new THREE.DirectionalLight(0xffffff,2.6);key.position.set(-30,60,45);key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-35;key.shadow.camera.right=35;key.shadow.camera.top=45;key.shadow.camera.bottom=-20;scene.add(key);
+const rim=new THREE.DirectionalLight(0x7fb2ff,1.8);rim.position.set(35,25,-35);scene.add(rim);
+const front=new THREE.PointLight(0xcfe4ff,900,160,1.8);front.position.set(0,22,55);scene.add(front);
+const M=(c,r=.55,m=.15,e=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,emissive:c,emissiveIntensity:e});
+function mesh(g,mat,x=0,y=0,z=0,parent=scene){const o=new THREE.Mesh(g,mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+// lantai stadion: rumput bergaris + garis lapangan
+function grassTex(){const c=document.createElement('canvas');c.width=512;c.height=512;const x=c.getContext('2d');
+ for(let i=0;i<8;i++){x.fillStyle=i%2?'#14532d':'#166534';x.fillRect(i*64,0,64,512);}
+ for(let i=0;i<9000;i++){x.fillStyle=`rgba(${20+Math.random()*40},${90+Math.random()*60},40,.5)`;x.fillRect(Math.random()*512,Math.random()*512,1.6,3);}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);t.colorSpace=THREE.SRGBColorSpace;return t;}
+const floor=mesh(new THREE.BoxGeometry(110,1,110),new THREE.MeshStandardMaterial({map:grassTex(),roughness:.95}),0,-.5,0);floor.castShadow=false;
+const lineMat=new THREE.MeshBasicMaterial({color:0xffffff});
+for(const [w,d,x,z] of [[64,.35,0,14],[.35,44,-32,-8],[.35,44,32,-8],[64,.35,0,-30]]){
+ const l=mesh(new THREE.BoxGeometry(w,.06,d),lineMat,x,.03,z);l.castShadow=false;}
+const circle=mesh(new THREE.RingGeometry(9.6,10,64),lineMat,0,.04,-8);circle.rotation.x=-Math.PI/2;circle.castShadow=false;
+// tribun gelap + lampu sorot
+const stand=mesh(new THREE.BoxGeometry(120,34,2),M(0x101f3d,.95,0),0,17,-42);stand.castShadow=false;
+for(let r=0;r<5;r++)for(let i=0;i<60;i++){
+ const dot=mesh(new THREE.SphereGeometry(.32,6,5),M([0x2f6bff,0xffffff,0x9fc4ff,0xffd21f][(i+r)%4],.8,0,.35),-52+i*1.78,6+r*5.2,-40.6);
+ dot.castShadow=false;}
+for(const sx of[-46,46]){mesh(new THREE.CylinderGeometry(.4,.5,42,10),M(0x39424e,.5,.7),sx,21,-34);
+ const head=mesh(new THREE.BoxGeometry(7,4,.8),M(0x222a36,.5,.6),sx,43,-34);head.rotation.x=.4;
+ for(let i=0;i<6;i++){const bulb=mesh(new THREE.SphereGeometry(.55,10,8),M(0xffffff,.3,0,1.6),sx-2.4+(i%3)*2.4,44.2-Math.floor(i/3)*2.2,-33.4);bulb.castShadow=false;}}
+// label sprite teks
+function textSprite(lines,{w=512,h=256,scale=[10,5],bg=null,fg='#fff',fs=64}={}){
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+ if(bg){x.fillStyle=bg;x.beginPath();x.roundRect(6,6,w-12,h-12,36);x.fill();x.strokeStyle='#fff';x.lineWidth=8;x.stroke();}
+ x.textAlign='center';x.textBaseline='middle';
+ lines.forEach((ln,i)=>{x.font=`800 ${ln.fs||fs}px Arial`;x.fillStyle=ln.c||fg;
+  x.shadowColor='rgba(0,0,0,.7)';x.shadowBlur=8;
+  x.fillText(ln.t,w/2,h*(lines.length===1?.5:(.28+.44*i/(lines.length-1))));});
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+ sp.scale.set(scale[0],scale[1],1);sp.renderOrder=10;return sp;}
+// ===== batang klasemen =====
+const TEAMS=[
+ {name:'PERSIJA',pts:35,laga:16,color:0xf26a1b,x:-11.25},
+ {name:'DEWA UTD',pts:34,laga:16,color:0xd9a514,x:-3.75},
+ {name:'PERSITA',pts:31,laga:15,color:0x7c3aed,x:3.75},
+ {name:'PERSIB',pts:28,laga:14,color:0x0b4fd6,x:11.25}];
+const H=pts=>pts*.44;
+const bars=TEAMS.map(tm=>{
+ const g=new THREE.Group();g.position.set(tm.x,0,-4);scene.add(g);
+ const bar=mesh(new THREE.BoxGeometry(6.2,1,6.2),M(tm.color,.38,.25,.14),0,0,0,g);
+ const cap=mesh(new THREE.BoxGeometry(6.9,.7,6.9),M(0xffffff,.35,.3,.25),0,0,0,g);
+ const base=mesh(new THREE.CylinderGeometry(4.4,4.9,.8,28),M(0x1c2b47,.6,.4),0,.4,0,g);
+ const name=textSprite([{t:tm.name,fs:74}],{w:640,h:160,scale:[9.2,2.3]});
+ name.position.set(0,2.2,5.4);g.add(name);
+ const ptsSp=textSprite([{t:String(tm.pts),fs:150,c:'#ffd21f'},{t:tm.laga+' laga',fs:62}],{w:512,h:320,scale:[7.4,4.6]});
+ g.add(ptsSp);
+ return {...tm,g,bar,cap,ptsSp,shown:-1};});
+function setBar(b,pts){
+ const h=H(pts);b.bar.scale.y=h;b.bar.position.y=h/2+.8;b.cap.position.y=h+1.15;
+ b.ptsSp.position.y=h+4.0;
+ const v=Math.round(pts);
+ if(v!==b.shown){b.shown=v;
+  const ns=textSprite([{t:String(v),fs:150,c:'#ffd21f'},{t:b.laga+' laga',fs:62}],{w:512,h:320,scale:[7.4,4.6]});
+  ns.position.copy(b.ptsSp.position);b.g.remove(b.ptsSp);b.ptsSp=ns;b.g.add(ns);}}
+// mahkota emas di atas Persija, nanti pindah Persib
+const crown=new THREE.Group();scene.add(crown);
+mesh(new THREE.CylinderGeometry(3.4,3.7,1.5,24,1,true),M(0xffc21f,.3,.9,.35),0,0,0,crown);
+for(let i=0;i<6;i++){const a=i/6*Math.PI*2;
+ const spike=mesh(new THREE.ConeGeometry(.85,2.6,10),M(0xffc21f,.3,.9,.35),Math.cos(a)*3.2,2,Math.sin(a)*3.2,crown);
+ const gem=mesh(new THREE.SphereGeometry(.5,12,10),M(i%2?0xc8102e:0x0b4fd6,.25,.4,.7),Math.cos(a)*3.2,3.5,Math.sin(a)*3.2,crown);}
+// kartu laga (berpisah masuk jadi +3)
+function matchCard(title,sub,color){
+ const g=new THREE.Group();scene.add(g);
+ const card=mesh(new THREE.BoxGeometry(9.6,6.2,.5),M(0xf4f7fc,.45,.05),0,0,0,g);
+ const strip=mesh(new THREE.BoxGeometry(9.6,1.5,.56),M(color,.4,.2,.3),0,2.65,0,g);
+ const sp=textSprite([{t:title,fs:66,c:'#0a1730'},{t:sub,fs:56,c:'#41506b'}],{w:640,h:300,scale:[9.2,4.3]});
+ sp.position.set(0,.1,.6);g.add(sp);g.visible=false;return g;}
+const cardBorneo=matchCard('BORNEO FC','14 JANUARI · LAGA TUNDA',0xf26a1b);
+const cardTunda=matchCard('LAGA TUNDA','+3 POIN BILA MENANG',0x0b4fd6);
+const cardBhay=matchCard('BHAYANGKARA','MALAM INI · GBLA',0xd9a514);
+const cardPSIM=matchCard('PSIM','27 DESEMBER · BANDUNG',0x7c3aed);
+const plus3=[0,1].map(()=>{const s=textSprite([{t:'+3',fs:170,c:'#37e08b'}],{w:384,h:256,scale:[7,4.7]});s.visible=false;scene.add(s);return s;});
+// papan skor Arema 6-3 + 4 titik gol
+const scoreG=new THREE.Group();scene.add(scoreG);scoreG.visible=false;
+mesh(new THREE.BoxGeometry(15,7,.6),M(0x0d1526,.5,.3),0,0,0,scoreG);
+const scoreSp=textSprite([{t:'AREMA  3 — 6  PERSIB',fs:64},{t:'4 GOL · MENIT 81 KE ATAS',fs:52,c:'#ffd21f'}],{w:900,h:320,scale:[14.6,5.2]});
+scoreSp.position.set(0,0,.7);scoreG.add(scoreSp);
+const goalDots=[];for(let i=0;i<4;i++){const d=mesh(new THREE.SphereGeometry(.85,16,12),M(0xffd21f,.3,.3,1.2),0,0,0);d.visible=false;goalDots.push(d);}
+// kartu kuning + plat nama Julio Cesar terkunci
+const julioG=new THREE.Group();scene.add(julioG);julioG.visible=false;
+mesh(new THREE.BoxGeometry(11,4.2,.5),M(0x0b4fd6,.45,.2,.2),0,0,0,julioG);
+const julioSp=textSprite([{t:'JULIO CESAR',fs:76},{t:'AKUMULASI KARTU · ABSEN',fs:50,c:'#ffd21f'}],{w:760,h:280,scale:[10.6,3.9]});
+julioSp.position.set(0,0,.6);julioG.add(julioSp);
+const yellowCard=mesh(new THREE.BoxGeometry(3.6,5.2,.25),M(0xffd21f,.35,.2,.55),0,0,0);yellowCard.visible=false;
+// kalender 33 hari
+const calG=new THREE.Group();scene.add(calG);calG.visible=false;
+const calCells=[];
+for(let i=0;i<33;i++){const col=i%11,row=Math.floor(i/11);
+ const cell=mesh(new THREE.BoxGeometry(2.05,2.05,.4),M(0x24365c,.6,.2),-11+col*2.2,2.8-row*2.2,0,calG);
+ calCells.push(cell);}
+const calLabel=textSprite([{t:'33 HARI · 11 LAGA',fs:72,c:'#ffd21f'}],{w:760,h:170,scale:[13,2.9]});
+calLabel.position.set(0,6.2,.6);calG.add(calLabel);
+// bola berputar di depan
+const ball=new THREE.Group();scene.add(ball);
+mesh(new THREE.SphereGeometry(2.1,28,20),M(0xffffff,.45,.05),0,0,0,ball);
+for(let i=0;i<10;i++){const a=i/10*Math.PI*2,b=(i%3-1)*.8;
+ const p=mesh(new THREE.SphereGeometry(.62,10,8),M(0x111827,.6,.1),Math.cos(a)*Math.cos(b)*1.95,Math.sin(b)*1.95,Math.sin(a)*Math.cos(b)*1.95,ball);p.castShadow=false;}
+ball.position.set(-24,2.1,12);
+// ===== timeline =====
+const DUR=61.0;
+const CUES=[
+[0,4.16,"Persija di puncak. Tapi mahkotanya cuma selisih satu poin dari Persib."],
+[4.52,8.06,"Klasemen hari ini: Persija 35 poin, 16 laga."],
+[8.6,13.64,"Dewa United 34, 16 laga. Persita 31, 15 laga."],
+[14.08,18.08,"Persib peringkat empat, 28 poin, tapi baru 14 laga."],
+[18.74,23.4,"Dua laga simpanan Persib: Borneo FC 14 Januari, dan satu laga tunda lagi."],
+[23.9,28.36,"Menang keduanya, 28 tambah 6 jadi 34. Persija 35."],
+[29,32.22,"Selisihnya tinggal satu poin, dengan Persib yang sedang panas:"],
+[32.52,36.12,"menang 6-3 atas Arema, empat gol dalam sembilan menit terakhir."],
+[36.72,42.48,"Tapi jalannya berat. Malam ini Bhayangkara di GBLA, tanpa Julio Cesar yang kena akumulasi kartu."],
+[42.92,44.66,"Bhayangkara belum kalah empat laga terakhir."],
+[45.2,47.26,"Tanggal 27 PSIM datang ke Bandung."],
+[47.58,50.04,"Ini laga kesebelas Persib dalam 33 hari."],
+[50.58,54.3,"Sapu bersih tiga laga, Persib 37 poin dan naik puncak."],
+[54.74,56.92,"Sekali terpeleset, Persija tetap di atas."],
+[56.92,60.76,"Bobotoh, berani bilang sapu bersih? Video apa selanjutnya?"]];
+const HOOK='Persija di puncak. Tapi <span class="y">mahkotanya</span> cuma selisih <span class="y">satu poin</span> dari Persib.';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,k)=>a+(b-a)*k;
+const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+const ease=k=>k*k*(3-2*k);
+const bounce=k=>{const c=7.5625;if(k<1/2.75)return c*k*k;if(k<2/2.75)return c*(k-=1.5/2.75)*k+.75;
+ if(k<2.5/2.75)return c*(k-=2.25/2.75)*k+.9375;return c*(k-=2.625/2.75)*k+.984375;};
+let curTag='',curDot=null,curHook='',curBadge='',curCTA=false,curSubWords=[],curSubIdx=-1;
+const CAMKEYS=[
+ [0,[0,16,86],[0,12,-4]],[14.08,[0,16,86],[0,12,-4]],
+ [16,[-2,15,80],[1,12,-4]],[23.9,[-2,15,80],[1,12,-4]],
+ [26,[3,15,80],[3,12,-4]],[36.72,[3,15,80],[3,12,-4]],
+ [39,[0,16,84],[0,12,-4]],[50.58,[0,16,84],[0,12,-4]],
+ [52.5,[3,16,82],[3,12,-4]],[61,[1,16,84],[1,12,-4]]];
+function camAt(t){
+ let a=CAMKEYS[0],b=CAMKEYS[CAMKEYS.length-1];
+ for(let i=0;i<CAMKEYS.length-1;i++)if(t>=CAMKEYS[i][0]&&t<=CAMKEYS[i+1][0]){a=CAMKEYS[i];b=CAMKEYS[i+1];break;}
+ const k=ease(seg(t,a[0],b[0]));
+ cam.position.set(lerp(a[1][0],b[1][0],k),lerp(a[1][1],b[1][1],k),lerp(a[1][2],b[1][2],k));
+ cam.lookAt(lerp(a[2][0],b[2][0],k),lerp(a[2][1],b[2][1],k),lerp(a[2][2],b[2][2],k));}
+function persibPts(t){
+ let p=28;
+ p+=3*ease(seg(t,24.6,26.2));   // kartu pertama masuk +3
+ p+=3*ease(seg(t,26.2,27.8));   // kartu kedua masuk +3 -> 34
+ p+=3*ease(seg(t,51.4,53.6));   // sapu bersih -> 37
+ return p;}
+function flyCard(card,t,tIn,tOut,from,to,spin=0){
+ const kin=ease(seg(t,tIn,tIn+1.1)),kout=ease(seg(t,tOut,tOut+1.0));
+ card.visible=t>=tIn&&t<tOut+1.0;
+ if(!card.visible)return;
+ const hover=Math.sin(t*2.2)*.35;
+ let x=lerp(from[0],to[0],kin),y=lerp(from[1],to[1],kin)+hover*(kin>=1&&kout===0?1:0),z=lerp(from[2],to[2],kin);
+ if(kout>0){x=lerp(x,11.25,kout);y=lerp(y,H(persibPts(t))+3,kout);z=lerp(z,-4,kout);
+  card.scale.setScalar(1-kout*.75);card.rotation.y=kout*spin;}
+ else{card.scale.setScalar(1);card.rotation.y=Math.sin(t*1.4)*.08;}
+ card.position.set(x,y,z);}
+function renderAt(t){
+ curTag='';curDot=null;curCTA=false;
+ curHook=t<14.08?HOOK:(t>=50.58?'Sapu bersih: <span class="y">37 poin</span>, Persib naik puncak.':'');
+ curBadge=t<18.74?'PERSIB · KLASEMEN MENIPU':t<29?'2 LAGA SIMPANAN':t<36.72?'SELISIH 1 POIN':t<47.58?'JALAN BERAT':t<50.58?'11 LAGA / 33 HARI':'SAPU BERSIH?';
+ // batang: muncul berurutan di awal, Persib berdenyut saat dibahas
+ bars.forEach((b,i)=>{
+  const pts=i===3?persibPts(t):b.pts;
+  const grow=ease(seg(t,.3+i*1.1,1.6+i*1.1));
+  setBar(b,Math.max(.5,pts*grow));
+  const pulse=(i===3&&((t>14&&t<18.1)||(t>23.9&&t<32.3)||t>50.5))?1+Math.sin(t*7)*.035:1;
+  b.g.scale.set(pulse,1,pulse);});
+ // mahkota: di Persija, goyang saat Persib mendekat, pindah saat 37
+ const crownK=ease(seg(t,52.8,54.2));
+ const wob=(t>29&&t<36.7)?.16*Math.sin(t*9):(t>54.7&&t<56.9)?.22*Math.sin(t*11):.05*Math.sin(t*2.4);
+ crown.position.set(lerp(-11.25,11.25,crownK),lerp(H(35)+8.2,H(37)+8.2,crownK)+Math.abs(Math.sin(t*2.4))*.5,-4);
+ crown.rotation.z=wob;crown.rotation.y=t*.5;
+ // kartu laga simpanan berpisah lalu masuk ke batang Persib
+ flyCard(cardBorneo,t,18.9,24.6,[-30,28,6],[-2,26.6,2],2.4);
+ flyCard(cardTunda,t,20.2,26.2,[34,30,6],[9,26.6,2],-2.4);
+ plus3[0].visible=t>25.4&&t<27.4;plus3[0].position.set(11.25,H(persibPts(t))+7.5,-1);
+ plus3[1].visible=t>27.0&&t<29.0;plus3[1].position.set(11.25,H(persibPts(t))+7.5,-1);
+ // papan skor Arema + 4 gol meledak
+ const sk=ease(seg(t,32.5,33.3)),skOut=ease(seg(t,36.0,36.7));
+ scoreG.visible=sk>0&&skOut<1;
+ scoreG.position.set(3,lerp(42,26.8,sk)+skOut*16,2);scoreG.scale.setScalar(.6+.4*sk);
+ goalDots.forEach((d,i)=>{
+  const gk=seg(t,33.4+i*.55,34.0+i*.55);
+  d.visible=gk>0&&t<36.7;
+  const ang=i/4*Math.PI*2+.6;
+  d.position.set(3+Math.cos(ang)*(3+gk*9),26.8+Math.sin(ang)*(2+gk*4)+gk*2,5);
+  d.scale.setScalar(.5+gk);});
+ // Bhayangkara + kartu kuning Julio Cesar
+ flyCard(cardBhay,t,37.0,44.8,[-32,30,6],[-6,26.6,2],0);
+ const jk=ease(seg(t,39.6,40.4)),jkOut=ease(seg(t,44.4,45.0));
+ julioG.visible=jk>0&&jkOut<1;
+ julioG.position.set(lerp(34,5,jk),26.6+jkOut*14,2);
+ const yk=ease(seg(t,40.6,41.6));
+ yellowCard.visible=yk>0&&t<45.0;
+ yellowCard.position.set(lerp(5,1,yk),lerp(38,27.6,yk)+Math.sin(t*3)*.2,4.5);
+ yellowCard.rotation.z=lerp(-.7,.18,yk);yellowCard.rotation.y=Math.sin(t*2)*.15;
+ // PSIM
+ flyCard(cardPSIM,t,45.2,47.4,[34,30,6],[5,26.6,2],0);
+ // kalender 33 hari menyala 11 sel
+ const ck=ease(seg(t,47.6,48.4)),ckOut=ease(seg(t,49.9,50.6));
+ calG.visible=ck>0&&ckOut<1;
+ calG.position.set(2,lerp(44,26.3,ck)+ckOut*16,2);
+ calCells.forEach((cell,i)=>{
+  const lit=i<11&&t>48.0+i*.14;
+  cell.material=M(lit?0x0b4fd6:0x24365c,.55,.2,lit?.8:0);
+  const s=lit?1+.12*Math.sin(t*8-i):1;cell.scale.set(s,s,1);});
+ // bola memantul berputar menyusuri depan
+ ball.position.x=-19+((t*1.6)%38);
+ ball.position.y=2.1+Math.abs(Math.sin(t*3.2))*2.4;
+ ball.rotation.z=-t*2.2;ball.rotation.x=t*.7;
+ // CTA di reveal selisih 1 poin
+ curCTA=t>29.2&&t<32.2;
+ // tag + titik penunjuk menempel objek
+ if(t<4.2){curTag='MAHKOTA CUMA SELISIH 1 POIN';curDot=new THREE.Vector3(-11.25,H(35)+8.2,-4);}
+ else if(t>=14.08&&t<18.74){curTag='PERSIB BARU 14 LAGA';curDot=new THREE.Vector3(11.25,H(28)+1,-4);}
+ else if(t>=24.6&&t<29){curTag='+3 +3 DARI LAGA SIMPANAN';curDot=new THREE.Vector3(11.25,H(persibPts(t))+1,-4);}
+ else if(t>=32.52&&t<36.72){curTag='4 GOL DALAM 9 MENIT';curDot=new THREE.Vector3(3,26.8,2);}
+ else if(t>=40.6&&t<44.8){curTag='JULIO CESAR ABSEN';curDot=new THREE.Vector3(5,26.6,2);}
+ else if(t>=47.58&&t<50.58){curTag='11 LAGA DALAM 33 HARI';curDot=new THREE.Vector3(2,26.3,2);}
+ else if(t>=50.58&&t<56.92){curTag='37 POIN = NAIK PUNCAK';curDot=new THREE.Vector3(11.25,H(persibPts(t))+1,-4);}
+ camAt(t);
+ renderer.render(scene,cam);
+ updateOverlay(t);
+ window.__state={t:+t.toFixed(2),persib:+persibPts(t).toFixed(1),crownX:+crown.position.x.toFixed(1),
+  cards:[cardBorneo.visible,cardTunda.visible,cardBhay.visible,cardPSIM.visible],
+  score:scoreG.visible,cal:calG.visible};
+}
+function cueAt(t){let c=CUES[0];for(const q of CUES)if(t>=q[0]-.05)c=q;return c;}
+function updateOverlay(t){
+ const hookEl=document.getElementById('hook');
+ if(hookEl.innerHTML!==curHook)hookEl.innerHTML=curHook;
+ const badgeEl=document.getElementById('badge');
+ if(badgeEl.textContent!==curBadge)badgeEl.textContent=curBadge;
+ badgeEl.style.display=curBadge?'block':'none';
+ document.getElementById('cta').style.display=curCTA?'block':'none';
+ const cue=cueAt(t);const words=cue[2].split(' ');
+ const k=clamp((t-cue[0])/(cue[1]-cue[0]),0,1);
+ const idx=Math.min(words.length-1,Math.floor(k*words.length));
+ curSubWords=words;curSubIdx=(t>=cue[0]&&t<=cue[1]+.4)?idx:-1;
+ document.getElementById('sub').innerHTML=words.map((w,i)=>i===curSubIdx?`<span class="y">${w}</span>`:w).join(' ');
+ const tag=document.getElementById('tag'),dot=document.getElementById('dot'),line=document.getElementById('line');
+ if(curTag&&curDot){
+  tag.style.display=dot.style.display=line.style.display='block';
+  if(tag.textContent!==curTag)tag.textContent=curTag;
+  const v=curDot.clone().project(cam);
+  const px=(v.x*.5+.5)*720,py=(-v.y*.5+.5)*1280;
+  dot.style.left=px+'px';dot.style.top=py+'px';
+  tag.style.left='36px';tag.style.top=Math.min(1010,py+110)+'px';
+  const tx=36+tag.offsetWidth,ty=Math.min(1010,py+110)+24;
+  const dx=px-tx,dy=py-ty;
+  line.style.left=tx+'px';line.style.top=ty+'px';
+  line.style.width=Math.hypot(dx,dy)+'px';
+  line.style.transform=`rotate(${Math.atan2(dy,dx)}rad)`;
+  window.__tagBox={x:36,y:Math.min(1010,py+110),w:tag.offsetWidth,h:tag.offsetHeight,px,py,tx,ty};
+ }else{tag.style.display=dot.style.display=line.style.display='none';window.__tagBox=null;}
+}
+// ===== REC komposit: semua overlay ikut terekam =====
+const comp=document.createElement('canvas');comp.width=720;comp.height=1280;
+function stripHtml(h){const d=document.createElement('div');d.innerHTML=h;return d.textContent;}
+function wrapText(x,text,maxW){const words=text.split(' ');const lines=[];let cur='';
+ for(const w of words){const test=cur?cur+' '+w:w;
+  if(x.measureText(test).width>maxW&&cur){lines.push(cur);cur=w;}else cur=test;}
+ if(cur)lines.push(cur);return lines;}
+const YELLOW=new Set(['mahkotanya','satu','poin','37','poin,']);
+function drawComposite(){
+ const x=comp.getContext('2d');
+ x.drawImage(renderer.domElement,0,0,720,1280);
+ x.textAlign='left';x.shadowColor='#000';x.shadowBlur=10;
+ if(curHook){x.font='800 52px Arial';
+  wrapText(x,stripHtml(curHook),648).forEach((l,i)=>{let cx=36;
+   l.split(' ').forEach(w=>{x.fillStyle=YELLOW.has(w)?'#ffd21f':'#fff';
+    x.fillText(w,cx,100+i*60);cx+=x.measureText(w+' ').width;});});}
+ if(curBadge){x.shadowBlur=0;x.font='800 34px Arial';
+  const w=x.measureText(curBadge).width+40;
+  x.fillStyle='#0b4fd6';x.beginPath();x.roundRect(36,258,w,68,14);x.fill();
+  x.strokeStyle='#fff';x.lineWidth=3;x.stroke();
+  x.fillStyle='#fff';x.fillText(curBadge,56,303);x.shadowBlur=10;}
+ if(curCTA){x.shadowBlur=0;x.font='800 34px Arial';const txt='👍 Like · Share · Follow';
+  const w=x.measureText(txt).width+40;
+  x.fillStyle='rgba(0,0,0,.78)';x.beginPath();x.roundRect(720-36-w,430,w,66,14);x.fill();
+  x.strokeStyle='#ffd21f';x.lineWidth=2;x.stroke();x.fillStyle='#fff';x.fillText(txt,720-36-w+20,474);x.shadowBlur=10;}
+ if(curTag&&window.__tagBox){const b=window.__tagBox;x.shadowBlur=0;
+  x.strokeStyle='#ffd21f';x.lineWidth=4;x.beginPath();x.moveTo(b.tx,b.ty);x.lineTo(b.px,b.py);x.stroke();
+  x.beginPath();x.arc(b.px,b.py,15,0,7);x.stroke();
+  x.fillStyle='rgba(0,0,0,.8)';x.beginPath();x.roundRect(b.x,b.y,b.w,b.h,10);x.fill();
+  x.strokeStyle='#ffd21f';x.lineWidth=2;x.stroke();
+  x.fillStyle='#fff';x.font='800 27px Arial';x.fillText(curTag,b.x+14,b.y+36);x.shadowBlur=10;}
+ x.font='800 42px Arial';x.textAlign='center';
+ const lines=wrapText(x,curSubWords.join(' '),620);
+ let wi=0;const lineWords=lines.map(l=>{const n=l.split(' ').length;const arr=curSubWords.slice(wi,wi+n);wi+=n;return arr;});
+ const startY=1280-64-(lines.length-1)*51;
+ let base=0;
+ lineWords.forEach((arr,li)=>{
+  const widths=arr.map(w=>x.measureText(w).width);
+  const total=widths.reduce((a,b)=>a+b,0)+x.measureText(' ').width*(arr.length-1);
+  let cx=360-total/2;
+  arr.forEach((w,i)=>{x.fillStyle=(base+i)===curSubIdx?'#ffd21f':'#fff';
+   x.textAlign='left';x.fillText(w,cx,startY+li*51);cx+=widths[i]+x.measureText(' ').width;});
+  base+=arr.length;});
+ x.textAlign='left';x.shadowBlur=0;
+ return comp;
+}
+window.__composite=drawComposite;
+// ===== pemutar + tombol + REC =====
+const audio=new Audio('narasi.mp3');audio.preload='auto';
+let playing=false,rafId=null,recorder=null,recChunks=[];
+const ctl=document.getElementById('ctl');
+function btn(label,fn,bg){const b=document.createElement('button');b.textContent=label;
+ b.style.cssText=`font-size:17px;font-weight:700;padding:9px 13px;border-radius:9px;border:0;background:${bg||'#2b3646'};color:#fff`;
+ b.onclick=fn;ctl.appendChild(b);return b;}
+const SCENES=[[0,'S1'],[4.52,'S2'],[14.08,'S3'],[18.74,'S4'],[23.9,'S5'],[29,'S6'],[32.52,'S7'],[36.72,'S8'],[45.2,'S9'],[47.58,'S10'],[50.58,'S11'],[56.92,'S12']];
+SCENES.forEach(([tt,label])=>btn(label,()=>{stopPlay();renderAt(tt+.01);}));
+function loop(){if(!playing)return;const t=audio.currentTime;renderAt(Math.min(t,DUR));
+ if(t>=DUR-.1){stopPlay();renderAt(DUR-.05);return;}rafId=requestAnimationFrame(loop);}
+function playAll(from=0){audio.currentTime=from;playing=true;audio.play();rafId=requestAnimationFrame(loop);}
+function stopPlay(){playing=false;audio.pause();if(rafId)cancelAnimationFrame(rafId);}
+btn('▶ Putar Semua',()=>playAll(0),'#166534');
+const recBtn=btn('● REC',async()=>{
+ if(recorder&&recorder.state==='recording'){recorder.stop();return;}
+ const stream=comp.captureStream(30);
+ try{const ac=new AudioContext();const src=ac.createMediaElementSource(audio);
+  const dest=ac.createMediaStreamDestination();src.connect(dest);src.connect(ac.destination);
+  dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));}catch(e){}
+ recChunks=[];recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp9,opus',videoBitsPerSecond:8000000});
+ recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data);};
+ recorder.onstop=()=>{recBtn.textContent='● REC';
+  const blob=new Blob(recChunks,{type:'video/webm'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='persib-klasemen-rec.webm';a.click();};
+ const drawLoop=()=>{if(recorder&&recorder.state==='recording'){drawComposite();requestAnimationFrame(drawLoop);}};
+ recorder.start(200);recBtn.textContent='■ Stop REC';drawLoop();playAll(0);
+},'#991b1b');
+audio.addEventListener('ended',()=>{stopPlay();if(recorder&&recorder.state==='recording')setTimeout(()=>recorder.stop(),400);});
+window.__renderAt=t=>{renderAt(t);drawComposite();return true;};
+renderAt(0.01);
+window.__ready=true;
+</script></body></html>
