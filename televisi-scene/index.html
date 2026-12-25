@@ -1,0 +1,482 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{margin:0;box-sizing:border-box}html,body{background:#050b18;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:none;text-size-adjust:none}
+#stage{position:absolute;left:50%;top:50%;width:720px;height:1280px;transform-origin:center;background:#0a1730;overflow:hidden}
+#gl,#ov{position:absolute;inset:0;width:720px;height:1280px}
+#ov{pointer-events:none;color:#fff}
+.hook{position:absolute;top:42px;left:36px;right:36px;font-size:54px;font-weight:800;line-height:1.16;text-shadow:0 3px 10px #000}
+.hook .y{color:#ffd21f}
+.badge{position:absolute;top:968px;left:36px;background:#7c2d12;border:3px solid #fff;border-radius:14px;padding:8px 18px;font-size:30px;font-weight:800}
+.tag{font-size:27px;position:absolute;background:rgba(0,0,0,.78);border:2px solid #ffd21f;border-radius:10px;padding:9px 14px;font-weight:800;white-space:nowrap}
+.sub{position:absolute;left:36px;right:36px;bottom:64px;text-align:center;font-size:42px;font-weight:800;line-height:1.2;text-shadow:0 3px 10px #000}
+.sub .y{color:#ffd21f}
+#dot{position:absolute;width:30px;height:30px;border-radius:50%;background:transparent;border:5px solid #ffd21f;box-shadow:0 0 0 2px #111;transform:translate(-50%,-50%)}
+#line{position:absolute;height:4px;background:#ffd21f;transform-origin:0 50%}
+</style></head><body>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas>
+<div id="ov"><div class="hook" id="hook"></div>
+<div id="cta" style="display:none;position:absolute;top:430px;right:36px;background:rgba(0,0,0,.75);border:2px solid #ffd21f;border-radius:14px;padding:14px 20px;font-size:34px;font-weight:800">Like · Share · Follow</div>
+<div class="badge" id="badge"></div><div id="line"></div><div id="dot"></div>
+<div class="tag" id="tag"></div><div class="sub" id="sub"></div></div></div>
+<div id="ctl" style="position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:8px;background:rgba(0,0,0,.6);z-index:9"></div>
+<script>function fit(){const s=Math.min(innerWidth/720,innerHeight/1280);document.getElementById('stage').style.transform=`translate(-50%,-50%) scale(${s})`}addEventListener('resize',fit);fit();</script>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(720,1280,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0a1730);scene.fog=new THREE.Fog(0x0a1730,95,200);
+const cam=new THREE.PerspectiveCamera(36,720/1280,.1,500);
+scene.add(new THREE.HemisphereLight(0xdfeaff,0x1a2a4a,1.9));
+const key=new THREE.DirectionalLight(0xffffff,2.6);key.position.set(-30,60,45);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-45;key.shadow.camera.right=45;key.shadow.camera.top=55;key.shadow.camera.bottom=-20;scene.add(key);
+const rim=new THREE.DirectionalLight(0xffb36b,1.7);rim.position.set(35,25,-35);scene.add(rim);
+const front=new THREE.PointLight(0xcfe4ff,900,175,1.8);front.position.set(0,24,58);scene.add(front);
+const M=(c,r=.55,m=.15,e=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,emissive:c,emissiveIntensity:e});
+function mesh(g,mat,x=0,y=0,z=0,parent=scene){const o=new THREE.Mesh(g,mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+// lab: lantai kayu, dinding bata, jendela, meja
+function woodTex(){const c=document.createElement('canvas');c.width=512;c.height=512;const x=c.getContext('2d');
+ for(let i=0;i<8;i++){x.fillStyle=i%2?'#5b3a22':'#6b452a';x.fillRect(0,i*64,512,64);x.fillStyle='rgba(0,0,0,.35)';x.fillRect(0,i*64,512,3);
+  for(let j=0;j<40;j++){x.fillStyle=`rgba(30,18,8,${.08+Math.random()*.15})`;x.fillRect(Math.random()*512,i*64+Math.random()*60,30+Math.random()*80,2);}}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);t.colorSpace=THREE.SRGBColorSpace;return t;}
+const floor=mesh(new THREE.BoxGeometry(130,1,120),new THREE.MeshStandardMaterial({map:woodTex(),roughness:.9}),0,-.5,0);floor.castShadow=false;
+const wall=mesh(new THREE.BoxGeometry(130,62,2),M(0x24365e,.95,0),0,31,-34);wall.castShadow=false;
+for(let r=0;r<9;r++)for(let i=0;i<16;i++){const b=mesh(new THREE.BoxGeometry(7.2,2.6,.25),M(r%2?0x2b4068:0x22345a,.95,0),-56+i*7.5+(r%2)*3.7,4+r*6.4,-32.8);b.castShadow=false;}
+// jendela bercahaya
+const win=mesh(new THREE.BoxGeometry(20,26,.4),M(0x9fc4ff,.3,0,.55),-34,36,-32.6);win.castShadow=false;
+for(const [w,h,x,y] of [[.7,26,-34,36],[20,.7,-34,36],[.7,26,-44,36],[.7,26,-24,36],[20,.7,-34,49],[20,.7,-34,23]])mesh(new THREE.BoxGeometry(w,h,.6),M(0x3a2a18,.8,.05),x,y,-32.3);
+// meja kerja panjang
+mesh(new THREE.BoxGeometry(64,2.2,20),M(0x6b452a,.8,.05),0,8.6,-6);
+for(const sx of[-29,29])for(const sz of[-13,1])mesh(new THREE.BoxGeometry(2.4,8.6,2.4),M(0x4a2f1a,.85,.05),sx,4.3,sz);
+// kabel melingkar di lantai
+for(let i=0;i<26;i++){const a=i/25*Math.PI*4.2;const s=mesh(new THREE.SphereGeometry(.42,8,6),M(0x111827,.6,.3),Math.cos(a)*(10+i*.55),.45,14+Math.sin(a)*4.5);s.castShadow=false;}
+// cakram Nipkow: piringan besar berlubang spiral
+const disc=new THREE.Group();scene.add(disc);
+const discPlate=mesh(new THREE.CylinderGeometry(11,11,.7,48),M(0x8a6a3b,.45,.65),0,0,0,disc);discPlate.rotation.x=Math.PI/2;
+const discRing=mesh(new THREE.TorusGeometry(11,.55,10,64),M(0xd9a441,.35,.8),0,0,.2,disc);
+for(let i=0;i<30;i++){const a=i/30*Math.PI*2,r=3.2+i*.24;
+ const hole=mesh(new THREE.CylinderGeometry(.62,.62,1.1,14),M(0x050b18,.9,0),Math.cos(a)*r,Math.sin(a)*r,0,disc);hole.rotation.x=Math.PI/2;hole.castShadow=false;
+ const lens=mesh(new THREE.SphereGeometry(.5,12,10),M(0xbfe3ff,.15,.1,.7),Math.cos(a)*r,Math.sin(a)*r,.75,disc);lens.castShadow=false;}
+mesh(new THREE.CylinderGeometry(1.5,1.5,2.4,20),M(0x39424e,.4,.8),0,0,0,disc).rotation.x=Math.PI/2;
+// penyangga + motor
+const stand=new THREE.Group();scene.add(stand);
+mesh(new THREE.BoxGeometry(14,1.6,8),M(0x39424e,.5,.7),0,.8,0,stand);
+mesh(new THREE.CylinderGeometry(.8,.8,13,12),M(0x39424e,.4,.8),0,7,0,stand);
+const motor=mesh(new THREE.CylinderGeometry(2.6,2.6,5.5,20),M(0x7c2d12,.45,.6),7.5,3.4,0,stand);motor.rotation.z=Math.PI/2;
+// kepala boneka Stooky Bill: wajah dicat kontras
+const dummy=new THREE.Group();scene.add(dummy);
+mesh(new THREE.CylinderGeometry(2.2,3.0,2.2,20),M(0x3a2a18,.8,.05),0,1.1,0,dummy); // alas
+mesh(new THREE.CylinderGeometry(1.1,1.35,3.2,16),M(0xe8dcc8,.6,.02),0,3.6,0,dummy); // leher
+const dHead=mesh(new THREE.SphereGeometry(3.4,32,24),M(0xf5eedd,.55,.02),0,8.2,0,dummy);dHead.scale.set(.88,1.12,.92);
+mesh(new THREE.SphereGeometry(3.45,32,16,0,Math.PI*2,0,1.15),M(0x1a120b,.85,0),0,8.55,-.25,dummy).scale.set(.9,1.05,.94); // rambut cat hitam
+for(const sx of[-1.25,1.25]){mesh(new THREE.SphereGeometry(.62,16,12),M(0xffffff,.35,.02),sx,8.9,2.85,dummy);
+ mesh(new THREE.SphereGeometry(.3,12,10),M(0x111827,.4,.05),sx,8.9,3.38,dummy);
+ const brow=mesh(new THREE.BoxGeometry(1.5,.32,.25),M(0x111827,.7,0),sx,9.95,3.0,dummy);brow.rotation.z=sx>0?-.22:.22;}
+mesh(new THREE.ConeGeometry(.62,1.9,14),M(0xe8c39a,.6,.02),0,8.0,3.35,dummy).rotation.x=1.85; // hidung
+const mouth=mesh(new THREE.TorusGeometry(1.15,.34,10,24,Math.PI),M(0x111827,.6,0),0,6.55,2.95,dummy);mouth.rotation.z=Math.PI; // mulut hitam lebar
+for(const sx of[-2.15,2.15])mesh(new THREE.SphereGeometry(.78,14,10),M(0xd61f26,.6,.02,.15),sx,7.35,2.45,dummy).scale.set(1,.8,.55); // pipi merah cat
+// penerima televisi kecil: kotak kayu + layar oranye 30 baris (canvas)
+const screenCanvas=document.createElement('canvas');screenCanvas.width=256;screenCanvas.height=320;
+const screenTex=new THREE.CanvasTexture(screenCanvas);screenTex.colorSpace=THREE.SRGBColorSpace;
+let screenMode='dummy';
+function drawScreen(t){
+ const x=screenCanvas.getContext('2d');x.fillStyle='#1a0d02';x.fillRect(0,0,256,320);
+ const flick=.82+Math.sin(t*47)*.1+Math.random()*.06;
+ if(screenMode==='dummy'||screenMode==='face'){
+  const cx=128+Math.sin(t*2.2)*10,cy=158+Math.sin(t*3.1)*7;
+  const g=x.createRadialGradient(cx,cy,10,cx,cy,120);g.addColorStop(0,`rgba(255,190,90,${flick})`);g.addColorStop(.65,`rgba(230,110,25,${flick*.85})`);g.addColorStop(1,'rgba(60,25,2,.9)');
+  x.fillStyle=g;x.beginPath();x.ellipse(cx,cy,74,96,0,0,7);x.fill();
+  x.fillStyle='rgba(20,8,0,.92)';
+  x.beginPath();x.ellipse(cx,cy-78,76,34,0,Math.PI,0);x.fill(); // rambut
+  for(const sx of[-27,27]){x.beginPath();x.ellipse(cx+sx,cy-16,11,15,0,0,7);x.fill();}
+  x.beginPath();x.ellipse(cx,cy+12,8,20,0,0,7);x.fill();
+  const open=screenMode==='dummy'?10+Math.sin(t*6)*7:6+Math.sin(t*4)*4;
+  x.beginPath();x.ellipse(cx,cy+52,34,open+8,0,0,7);x.fill();
+ }else if(screenMode==='line'){
+  x.fillStyle=`rgba(190,240,255,${flick})`;x.fillRect(18,150,220,13);
+  x.shadowColor='#7fd4ff';x.shadowBlur=24;x.fillRect(18,150,220,13);x.shadowBlur=0;
+ }else if(screenMode==='dollar'){
+  x.fillStyle=`rgba(190,255,205,${flick})`;x.font='900 230px Arial';x.textAlign='center';x.textBaseline='middle';
+  x.shadowColor='#4ade80';x.shadowBlur=28;x.fillText('$',128,168);x.shadowBlur=0;
+ }else if(screenMode==='modern'){
+  const g=x.createLinearGradient(0,0,0,320);g.addColorStop(0,'#1d4ed8');g.addColorStop(1,'#0ea5e9');x.fillStyle=g;x.fillRect(0,0,256,320);
+  x.fillStyle='#fde68a';x.beginPath();x.arc(196,70,30,0,7);x.fill();
+  x.fillStyle='#14532d';x.beginPath();x.moveTo(0,320);x.lineTo(80,180);x.lineTo(150,320);x.fill();
+  x.beginPath();x.moveTo(90,320);x.lineTo(180,160);x.lineTo(256,320);x.fill();
+ }
+ // garis pindai 30 baris
+ x.fillStyle='rgba(0,0,0,.42)';
+ for(let i=0;i<30;i++)x.fillRect(0,i*(320/30)+((t*90)%(320/30)),256,3.2);
+ screenTex.needsUpdate=true;
+}
+const receiver=new THREE.Group();scene.add(receiver);
+mesh(new THREE.BoxGeometry(15,19,10),M(0x5b3a22,.75,.08),0,9.5,0,receiver);
+mesh(new THREE.BoxGeometry(16,1.6,11),M(0x3a2412,.8,.05),0,19.6,0,receiver);
+const scr=mesh(new THREE.PlaneGeometry(9.5,12),new THREE.MeshBasicMaterial({map:screenTex}),0,11.2,5.22,receiver);scr.castShadow=false;
+mesh(new THREE.BoxGeometry(11,13.6,.5),M(0x1a120b,.6,.2),0,11.2,4.82,receiver);
+for(const sx of[-4.6,4.6]){const knob=mesh(new THREE.CylinderGeometry(1.05,1.05,1.1,18),M(0xd9a441,.35,.8),sx,3.2,5.2,receiver);knob.rotation.x=Math.PI/2;}
+for(const sx of[-6,6])mesh(new THREE.CylinderGeometry(.55,.75,3.4,12),M(0x3a2412,.8,.05),sx,-1.6,3,receiver);
+// lampu panas besar + gelombang panas
+const lamp=new THREE.Group();scene.add(lamp);
+mesh(new THREE.CylinderGeometry(.55,.75,17,12),M(0x39424e,.45,.75),0,8.5,0,lamp);
+const lampHead=mesh(new THREE.ConeGeometry(4.6,5.5,24,1,true),M(0x222a36,.45,.7),0,19,0,lamp);lampHead.rotation.x=-.9;
+const bulb=mesh(new THREE.SphereGeometry(1.9,20,14),M(0xfff2c4,.25,0,2.2),0,18.2,1.6,lamp);bulb.castShadow=false;
+const heatWaves=[];
+for(let i=0;i<7;i++){const w=mesh(new THREE.TorusGeometry(1.1+i*.22,.16,8,24,Math.PI*1.25),M(0xff8a3d,.4,0,.9),0,0,0);w.castShadow=false;heatWaves.push(w);}
+// figur manusia stilisasi (Baird, Taynton, ilmuwan, Farnsworth)
+function makePerson(suit,skin=0xd9a066,hair=0x2a1a0e){
+ const g=new THREE.Group();scene.add(g);
+ mesh(new THREE.SphereGeometry(1.55,22,16),M(skin,.6,.03),0,11.2,0,g);
+ mesh(new THREE.SphereGeometry(1.58,22,12,0,Math.PI*2,0,1.2),M(hair,.85,0),0,11.45,-.18,g);
+ for(const sx of[-.55,.55])mesh(new THREE.SphereGeometry(.17,10,8),M(0x111827,.5,0),sx,11.35,1.42,g);
+ const torso=mesh(new THREE.CapsuleGeometry(2.1,3.6,6,18),M(suit,.7,.05),0,7.4,0,g);torso.scale.set(1.1,1,.72);
+ mesh(new THREE.BoxGeometry(1.1,3.6,.35),M(0xf8fafc,.7,0),0,7.9,1.42,g); // kemeja
+ mesh(new THREE.BoxGeometry(.55,2.8,.4),M(0x7c2d12,.65,.05),0,7.5,1.62,g); // dasi
+ for(const sx of[-1.05,1.05]){mesh(new THREE.CapsuleGeometry(.72,3.4,5,12),M(0x1f2937,.75,.03),sx,2.6,0,g);
+  mesh(new THREE.BoxGeometry(1.35,.65,2.5),M(0x111827,.6,.1),sx,.32,.45,g);}
+ const armL=new THREE.Group();armL.position.set(-2.55,9.3,0);g.add(armL);
+ mesh(new THREE.CapsuleGeometry(.62,3.0,5,12),M(suit,.7,.05),0,-2.1,0,armL);
+ mesh(new THREE.SphereGeometry(.68,12,10),M(skin,.6,.03),0,-4.35,0,armL);
+ const armR=new THREE.Group();armR.position.set(2.55,9.3,0);g.add(armR);
+ mesh(new THREE.CapsuleGeometry(.62,3.0,5,12),M(suit,.7,.05),0,-2.1,0,armR);
+ mesh(new THREE.SphereGeometry(.68,12,10),M(skin,.6,.03),0,-4.35,0,armR);
+ g.userData={armL,armR};return g;}
+const baird=makePerson(0x334155);
+const taynton=makePerson(0x5b3a22,0xe8b98a,0x111827);
+const sci1=makePerson(0x111827,0xe8b98a,0x6b7280);
+const sci2=makePerson(0x1e3a5f,0xd9a066,0x2a1a0e);
+const farnsworth=makePerson(0x14532d,0xe8b98a,0x3a2412);
+// tabung elektronik Farnsworth: kaca + berkas elektron
+const tube=new THREE.Group();scene.add(tube);
+const glass=mesh(new THREE.CylinderGeometry(3.4,4.6,17,28,1,true),new THREE.MeshStandardMaterial({color:0xbfe3ff,transparent:true,opacity:.28,roughness:.12,metalness:.1,side:THREE.DoubleSide}),0,8.5,0,tube);
+glass.rotation.z=Math.PI/2;glass.castShadow=false;
+mesh(new THREE.SphereGeometry(4.6,24,16),new THREE.MeshStandardMaterial({color:0xbfe3ff,transparent:true,opacity:.3,roughness:.12,side:THREE.DoubleSide}),-8.5,8.5,0,tube).castShadow=false;
+mesh(new THREE.CylinderGeometry(1.2,1.2,4,14),M(0x39424e,.4,.8),10.5,8.5,0,tube).rotation.z=Math.PI/2;
+const beam=mesh(new THREE.CylinderGeometry(.34,.9,15,12),M(0x7fd4ff,.3,0,1.8),0,8.5,0,tube);beam.rotation.z=Math.PI/2;beam.castShadow=false;
+for(let i=0;i<9;i++){const e=mesh(new THREE.SphereGeometry(.5,12,10),M(0xbfefff,.3,0,1.6),0,8.5,0,tube);e.castShadow=false;e.userData.i=i;tube.userData['e'+i]=e;}
+mesh(new THREE.BoxGeometry(20,1.6,9),M(0x39424e,.5,.7),0,-.6,0,tube);
+// TV modern datar
+const modernTV=new THREE.Group();scene.add(modernTV);
+mesh(new THREE.BoxGeometry(34,20,1.4),M(0x0b1220,.35,.5),0,13,0,modernTV);
+const mScr=mesh(new THREE.PlaneGeometry(32,18),new THREE.MeshBasicMaterial({map:screenTex}),0,13,.78,modernTV);mScr.castShadow=false;
+mesh(new THREE.BoxGeometry(10,1.1,5),M(0x0b1220,.4,.5),0,1.4,0,modernTV);
+mesh(new THREE.BoxGeometry(2.2,2.4,1.2),M(0x0b1220,.4,.5),0,2.8,0,modernTV);
+// kartu teks sprite
+function textSprite(lines,{w=768,h=300,scale=[19,7.4],bg='rgba(10,23,48,.96)',fg='#fff',fs=78,border='#ffd21f'}={}){
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+ x.fillStyle=bg;x.beginPath();x.roundRect(10,10,w-20,h-20,38);x.fill();x.strokeStyle=border;x.lineWidth=10;x.stroke();
+ x.textAlign='center';x.textBaseline='middle';x.fillStyle=fg;
+ lines.forEach((ln,i)=>{let f=fs;x.font=`800 ${f}px Arial`;while(x.measureText(ln).width>w-70&&f>30){f-=4;x.font=`800 ${f}px Arial`;}x.fillText(ln,w/2,h/2+(i-(lines.length-1)/2)*(fs*1.2));});
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));
+ sp.scale.set(scale[0],scale[1],1);sp.userData.base=[scale[0],scale[1]];sp.renderOrder=20;scene.add(sp);return sp;}
+const cardHook=textSprite(['NONTON APA?'],{fs:104,scale:[18,7],fg:'#ffd21f'});
+const cardDummy=textSprite(['STOOKY BILL','BONEKA PERTAMA DI TV'],{fs:70,scale:[21,8.2]});
+const cardDate=textSprite(['2 OKTOBER 1925','LONDON'],{fs:80,scale:[19,7.4]});
+const cardHuman=textSprite(['WILLIAM TAYNTON','MANUSIA PERTAMA DI TV'],{fs:64,scale:[22,8.6]});
+const card30=textSprite(['30 BARIS','ORANYE · BURAM'],{fs:82,scale:[19,7.4],fg:'#ffb36b',border:'#ff8a3d'});
+const cardLine=textSprite(['1927','SATU GARIS LURUS'],{fs:80,scale:[19,7.4],fg:'#bfefff',border:'#7fd4ff'});
+const cardDollar=textSprite(['1928','TANDA DOLAR $'],{fs:84,scale:[19,7.4],fg:'#bbf7d0',border:'#4ade80'});
+const cardStar=textSprite(['BINTANG TV PERTAMA','BUKAN AKTOR'],{fs:76,scale:[21,8.2]});
+const redX=new THREE.Group();scene.add(redX);
+for(const rz of[.7,-.7]){const b=mesh(new THREE.BoxGeometry(10,1.25,.35),M(0xef4444,.4,.1,.55),0,0,0,redX);b.rotation.z=rz;}
+const arrowMat=M(0xffd21f,.4,.1,.65);
+function makeArrow(){const g=new THREE.Group();scene.add(g);
+ mesh(new THREE.CylinderGeometry(.34,.34,5.6,10),arrowMat,0,0,0,g);
+ mesh(new THREE.ConeGeometry(1.05,2.3,14),arrowMat,0,3.85,0,g);return g;}
+const arrow1=makeArrow(),arrow2=makeArrow();
+// ===== timeline dari Whisper =====
+const DUR=65.12;
+const CUES=[
+[0,2.6,"Penemu televisi pertama ini, nonton apa?"],
+[3.32,5.6,"Bukan film. Bukan berita."],
+[6.26,9.3,"Yang muncul pertama justru kepala boneka."],
+[10.02,12.38,"London, 2 Oktober 1925."],
+[12.92,17.96,"John Logie Baird memutar cakram berlubang untuk memindai gambar baris demi baris."],
+[18.36,20.86,"Lampunya sangat panas, wajah manusia tidak kuat lama."],
+[21.26,24.6,"Jadi Baird memakai boneka ventriloquist bernama Stooky Bill."],
+[25.18,30.16,"Wajah boneka itu dicat kontras, lalu muncul bergerak di layar penerima yang kecil dan berkedip."],
+[30.64,33.88,"Sesudah berhasil, Baird memanggil William Taynton dari lantai bawah."],
+[34.08,36.32,"Dia manusia pertama yang muncul di televisi."],
+[36.86,40.3,"26 Januari 1926, Baird memamerkannya ke ilmuwan."],
+[40.66,43.66,"Gambarnya cuma 30 baris, oranye, dan buram."],
+[44.22,47.14,"Di Amerika, Philo Farnsworth membuang cakramnya."],
+[47.52,52.34,"Tahun 1927, televisi elektroniknya pertama menampilkan satu garis lurus."],
+[52.82,55.64,"Tahun berikutnya, investor bertanya kapan melihat uang."],
+[55.64,57.62,"Farnsworth menampilkan tanda dolar."],
+[58.04,61.14,"Jadi bintang televisi pertama bukan aktor."],
+[61.48,63.44,"Boneka dulu, manusia belakangan."],
+[63.86,64.88,"Video apa selanjutnya?"]];
+const HOOK='Penemu televisi pertama ini, <span class="y">nonton apa?</span>';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,k)=>a+(b-a)*k;
+const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+const ease=k=>k*k*(3-2*k);
+const pop=k=>k<=0?0:1+2.2*Math.pow(k-1,3)+1.2*Math.pow(k-1,2);
+let curTag='',curDot=null,curHook='',curBadge='',curCTA=false,curSubWords=[],curSubIdx=-1;
+function place(obj,x,y,z,s=1,ry=0){obj.position.set(x,y,z);if(obj.userData.base)obj.scale.set(obj.userData.base[0]*s*.74,obj.userData.base[1]*s*.74,1);else obj.scale.setScalar(s);obj.rotation.y=ry;}
+const cards=[cardHook,cardDummy,cardDate,cardHuman,card30,cardLine,cardDollar,cardStar];
+function hideAll(){for(const o of [...cards,redX,arrow1,arrow2])o.visible=false;
+ for(const w of heatWaves)w.visible=false;}
+function renderAt(t){
+ hideAll();curTag='';curDot=null;curCTA=false;
+ curHook=t<6.26?HOOK:'';
+ curBadge=t<6.26?'PENEMUAN TELEVISI':t<10.02?'KEPALA BONEKA':t<18.36?'BAIRD · LONDON 1925':t<25.18?'STOOKY BILL':t<30.64?'LAYAR PERTAMA':t<36.86?'MANUSIA PERTAMA':t<44.22?'DEMO 1926 · 30 BARIS':t<52.82?'FARNSWORTH · ELEKTRONIK':t<58.04?'TANDA DOLAR':'BONEKA DULU';
+ // keadaan dasar
+ disc.visible=true;stand.visible=true;dummy.visible=true;receiver.visible=true;lamp.visible=true;
+ baird.visible=true;taynton.visible=false;sci1.visible=false;sci2.visible=false;farnsworth.visible=false;
+ tube.visible=false;modernTV.visible=false;
+ disc.rotation.z=-t*5.2; // cakram berputar terus
+ dummy.rotation.y=Math.sin(t*1.7)*.34;dummy.position.y=Math.sin(t*2.6)*.22;
+ baird.userData.armR.rotation.z=-.5+Math.sin(t*2.4)*.22;baird.userData.armL.rotation.z=.28;
+ screenMode='dummy';
+ if(t<3.32){ // hook: Baird menatap penerima, tanda tanya
+  place(baird,-13.5,0,8);baird.rotation.y=.85;
+  place(disc,-2,20.5,-10);place(stand,-2,9.7,-10);
+  place(dummy,-2,9.7,-1);
+  place(receiver,13,11.4,-2);receiver.rotation.y=-.32;
+  place(lamp,-11,0,3);lamp.rotation.y=.7;
+  cardHook.visible=true;place(cardHook,2,31,-8,pop(seg(t,.5,1.2))+Math.sin(t*5)*.015);
+  curTag='TELEVISI PERTAMA · 1925';curDot=new THREE.Vector3(11,22,-2);
+ }else if(t<6.26){ // bukan film, bukan berita: X merah di layar lalu boneka mengintip
+  place(baird,-13.5,0,8);baird.rotation.y=.8;
+  place(disc,-3,20.5,-11);place(stand,-3,9.7,-11);
+  const k=ease(seg(t,4.4,5.6));
+  place(dummy,lerp(-3,4,k),9.7,lerp(-4,3,k));
+  place(receiver,11,11.4,-2);receiver.rotation.y=-.3;
+  place(lamp,-12,0,2);lamp.rotation.y=.65;
+  redX.visible=t<5.2;place(redX,13,22.5,2,pop(seg(t,3.5,4.1)));
+  curTag=t<5.2?'BUKAN FILM · BUKAN BERITA':'YANG MUNCUL: BONEKA';
+  curDot=new THREE.Vector3(4,20,3);
+ }else if(t<10.02){ // reveal kepala boneka + CTA
+  place(baird,-13.5,0,7);baird.rotation.y=.75;baird.userData.armR.rotation.z=-1.7;
+  place(disc,-4,20.5,-12);place(stand,-4,9.7,-12);
+  place(dummy,3,9.7,2,1.18);
+  place(receiver,11,11.4,-3);receiver.rotation.y=-.34;
+  place(lamp,-12,0,1);lamp.rotation.y=.6;
+  cardDummy.visible=true;place(cardDummy,1,32,-8,pop(seg(t,6.6,7.3)));
+  curCTA=t>7.4;
+  arrow1.visible=true;place(arrow1,-4.5,25,2,1);arrow1.rotation.z=-2.25;
+  curTag='KEPALA BONEKA STOOKY BILL';curDot=new THREE.Vector3(3,20,2);
+ }else if(t<18.36){ // London 1925, cakram memindai baris demi baris
+  place(baird,-13.5,0,8);baird.rotation.y=.7;
+  place(disc,-1,21,-9);place(stand,-1,9.7,-9);
+  place(dummy,-1,9.7,1);
+  place(receiver,11,11.4,-2);receiver.rotation.y=-.3;
+  place(lamp,-12,0,3);lamp.rotation.y=.65;
+  if(t<12.92){cardDate.visible=true;place(cardDate,0,33,-8,pop(seg(t,10.3,11.0)));}
+  // garis pindai kuning menyapu wajah boneka
+  const sweep=((t*1.15)%1);
+  arrow1.visible=t>=12.92;place(arrow1,-8.5,13+sweep*9,3,1);arrow1.rotation.z=-Math.PI/2;
+  arrow2.visible=t>=12.92;place(arrow2,6.5,13+sweep*9,3,1);arrow2.rotation.z=Math.PI/2;
+  curTag=t<12.92?'LONDON · 2 OKTOBER 1925':'CAKRAM BERLUBANG MEMINDAI BARIS';
+  curDot=new THREE.Vector3(-1,21,-9);
+ }else if(t<25.18){ // lampu panas, boneka dipakai
+  place(baird,-13.5,0,8);baird.rotation.y=.7;
+  place(disc,-3,20.5,-11);place(stand,-3,9.7,-11);
+  place(dummy,2,9.7,2,1.12);
+  place(receiver,11,11.4,-3);receiver.rotation.y=-.32;
+  place(lamp,-10,0,6);lamp.rotation.y=.95;
+  heatWaves.forEach((w,i)=>{w.visible=true;const ph=((t*1.4+i/7)%1);
+   w.position.set(-4.5+Math.sin(t*3+i)*.8,15+ph*11,4.5);w.scale.setScalar(.7+ph*1.5);
+   w.material.opacity=1-ph;w.material.transparent=true;w.rotation.z=Math.sin(t*4+i)*.5;});
+  if(t>=21.26){cardDummy.visible=true;place(cardDummy,1,32,-8,pop(seg(t,21.6,22.3)));}
+  curTag=t<21.26?'LAMPU SANGAT PANAS':'BONEKA VENTRILOQUIST: STOOKY BILL';
+  curDot=new THREE.Vector3(2,20,2);
+ }else if(t<30.64){ // wajah dicat kontras, muncul di layar kecil berkedip
+  place(baird,-13.5,0,7);baird.rotation.y=.8;
+  place(disc,-5,20.5,-12);place(stand,-5,9.7,-12);
+  place(dummy,-4,9.7,1,1.05);
+  const k=ease(seg(t,26.2,27.6));
+  place(receiver,lerp(11,9,k),11.4,lerp(-2,3,k),lerp(1,1.22,k));receiver.rotation.y=lerp(-.32,-.14,k);
+  place(lamp,-13,0,2);lamp.rotation.y=.6;
+  arrow1.visible=true;place(arrow1,1.5,24,3,1);arrow1.rotation.z=-2.5;
+  curTag=t<27?'WAJAH DICAT KONTRAS':'LAYAR KECIL · BERKEDIP · BERGERAK';
+  curDot=new THREE.Vector3(9,22.5,3);
+ }else if(t<36.86){ // Taynton manusia pertama
+  taynton.visible=true;
+  place(baird,-13.5,0,8);baird.rotation.y=.75;baird.userData.armR.rotation.z=-1.85;
+  place(disc,-4,20.5,-12);place(stand,-4,9.7,-12);
+  place(dummy,-13,9.7,-5,.82);
+  const k=ease(seg(t,30.9,32.6));
+  place(taynton,lerp(2,-3,k),lerp(-6,0,k),lerp(18,9,k),1.12);taynton.rotation.y=.18;
+  taynton.userData.armL.rotation.z=.35+Math.sin(t*3)*.15;taynton.userData.armR.rotation.z=-.35-Math.sin(t*3)*.15;
+  place(receiver,11,11.4,-2);receiver.rotation.y=-.3;
+  place(lamp,-11,0,4);lamp.rotation.y=.8;
+  screenMode=t>=34.08?'face':'dummy';
+  if(t>=34.08){cardHuman.visible=true;place(cardHuman,0,33,-8,pop(seg(t,34.4,35.1)));}
+  curTag=t<34.08?'BAIRD MEMANGGIL TAYNTON':'MANUSIA PERTAMA DI TELEVISI';
+  curDot=new THREE.Vector3(-2,12.8,2);
+ }else if(t<44.22){ // demo 1926 ke ilmuwan, 30 baris oranye buram
+  sci1.visible=true;sci2.visible=true;taynton.visible=true;
+  place(baird,-13.5,0,6);baird.rotation.y=.8;
+  place(disc,-5,20.5,-12);place(stand,-5,9.7,-12);
+  place(dummy,-5,9.7,0);
+  place(taynton,-13,0,-3);taynton.rotation.y=.4;
+  place(receiver,11,11.4,0);receiver.rotation.y=-.18;
+  place(lamp,-12,0,2);lamp.rotation.y=.6;
+  const bob=Math.sin(t*2.8)*.18;
+  place(sci1,4,0,14);sci1.rotation.y=-.55;sci1.position.y=Math.abs(bob);
+  place(sci2,12,0,12);sci2.rotation.y=-.75;sci2.position.y=Math.abs(Math.sin(t*2.8+1.4))*.18;
+  sci1.userData.armR.rotation.z=-1.25;sci2.userData.armL.rotation.z=1.1;
+  if(t>=40.66){card30.visible=true;place(card30,0,33,-8,pop(seg(t,41.0,41.7)));}
+  curTag=t<40.66?'26 JANUARI 1926 · DEMO KE ILMUWAN':'CUMA 30 BARIS · ORANYE · BURAM';
+  curDot=new THREE.Vector3(11,22.5,0);
+ }else if(t<52.82){ // Farnsworth buang cakram, tabung elektronik, garis lurus
+  farnsworth.visible=true;tube.visible=true;
+  baird.visible=false;dummy.visible=false;lamp.visible=false;
+  const k=ease(seg(t,44.5,46.2));
+  place(disc,lerp(-2,-24,k),lerp(20.5,13,k),-11);disc.rotation.z=-t*5.2-k*7;
+  stand.visible=k<.85;place(stand,-2,9.7,-11);
+  redX.visible=k>.55;place(redX,-20,15,-8,pop(seg(t,45.6,46.2)));
+  place(farnsworth,-13,0,8);farnsworth.rotation.y=.8;farnsworth.userData.armR.rotation.z=-1.6;
+  place(tube,1,13.5,-6);
+  for(let i=0;i<9;i++){const e=tube.userData['e'+i];const ph=((t*1.5+i/9)%1);
+   e.position.set(lerp(-8,8.5,ph),8.5+Math.sin(ph*22)*1.5,0);e.scale.setScalar(.7+ph*.7);}
+  place(receiver,11,11.4,1);receiver.rotation.y=-.22;
+  screenMode=t>=47.52?'line':'dummy';
+  if(t>=47.52){cardLine.visible=true;place(cardLine,0,33,-8,pop(seg(t,47.9,48.6)));}
+  curTag=t<47.52?'FARNSWORTH MEMBUANG CAKRAM':'1927 · TELEVISI ELEKTRONIK: SATU GARIS';
+  curDot=new THREE.Vector3(1,22,-6);
+ }else if(t<58.04){ // investor tanya uang, tanda dolar
+  farnsworth.visible=true;tube.visible=true;sci1.visible=true;
+  baird.visible=false;dummy.visible=false;lamp.visible=false;disc.visible=false;stand.visible=false;
+  place(farnsworth,-13,0,8);farnsworth.rotation.y=.8;
+  place(tube,0,13.5,-6);
+  for(let i=0;i<9;i++){const e=tube.userData['e'+i];const ph=((t*1.5+i/9)%1);
+   e.position.set(lerp(-8,8.5,ph),8.5+Math.sin(ph*22)*1.5,0);}
+  place(receiver,11,11.4,1,1.14);receiver.rotation.y=-.2;
+  place(sci1,5,0,14);sci1.rotation.y=-.6;sci1.userData.armR.rotation.z=-2.2+Math.sin(t*5)*.25;
+  screenMode=t>=55.64?'dollar':'line';
+  if(t>=55.64){cardDollar.visible=true;place(cardDollar,0,33,-8,pop(seg(t,55.9,56.6)));}
+  curTag=t<55.64?'INVESTOR: KAPAN MELIHAT UANG?':'FARNSWORTH MENAMPILKAN TANDA DOLAR';
+  curDot=new THREE.Vector3(11,23,1);
+ }else{ // penutup: boneka dulu, manusia belakangan, TV modern
+  taynton.visible=true;modernTV.visible=true;
+  place(baird,-13.5,0,7);baird.rotation.y=.75;
+  place(disc,-6,20.5,-13);place(stand,-6,9.7,-13);
+  place(dummy,-4,9.7,2,1.15);
+  place(taynton,7,0,4);taynton.rotation.y=-.25;
+  receiver.visible=t<61.48;place(receiver,11,11.4,-3);receiver.rotation.y=-.3;
+  place(lamp,-13,0,2);lamp.rotation.y=.6;
+  const k=ease(seg(t,61.6,62.9));
+  place(modernTV,lerp(24,7,k),7.2,lerp(-6,1,k),.92);modernTV.rotation.y=lerp(-.5,-.16,k);
+  screenMode=t>=61.48?'modern':'dummy';
+  cardStar.visible=t<61.48;place(cardStar,0,33,-8,pop(seg(t,58.4,59.1)));
+  curTag=t<61.48?'BINTANG TV PERTAMA BUKAN AKTOR':'BONEKA DULU · MANUSIA BELAKANGAN';
+  curDot=new THREE.Vector3(-4,20.5,2);
+ }
+ drawScreen(t);
+ const camK=ease(seg(t,0,DUR));
+ cam.position.set(Math.sin(t*.1)*2.2,19+Math.sin(t*.07)*.8,84-camK*4);
+ cam.lookAt(0,15,-4);
+ renderer.render(scene,cam);
+ updateOverlay(t);
+ window.__state={t:+t.toFixed(2),badge:curBadge,tag:curTag,screen:screenMode,
+  cards:Object.fromEntries(cards.map((c,i)=>['c'+i,c.visible]))};
+}
+function cueAt(t){let c=CUES[0];for(const q of CUES)if(t>=q[0]-.05)c=q;return c;}
+function updateOverlay(t){
+ const hookEl=document.getElementById('hook');if(hookEl.innerHTML!==curHook)hookEl.innerHTML=curHook;
+ const badgeEl=document.getElementById('badge');if(badgeEl.textContent!==curBadge)badgeEl.textContent=curBadge;
+ badgeEl.style.display=curBadge?'block':'none';
+ document.getElementById('cta').style.display=curCTA?'block':'none';
+ const cue=cueAt(t);const words=cue[2].split(' ');
+ const k=clamp((t-cue[0])/(cue[1]-cue[0]),0,1);
+ const idx=Math.min(words.length-1,Math.floor(k*words.length));
+ curSubWords=words;curSubIdx=(t>=cue[0]&&t<=cue[1]+.4)?idx:-1;
+ document.getElementById('sub').innerHTML=words.map((w,i)=>i===curSubIdx?`<span class="y">${w}</span>`:w).join(' ');
+ const tag=document.getElementById('tag'),dot=document.getElementById('dot'),line=document.getElementById('line');
+ if(curTag&&curDot){
+  tag.style.display=dot.style.display=line.style.display='block';
+  if(tag.textContent!==curTag)tag.textContent=curTag;
+  const v=curDot.clone().project(cam);
+  const px=(v.x*.5+.5)*720,py=(-v.y*.5+.5)*1280;
+  dot.style.left=px+'px';dot.style.top=py+'px';
+  tag.style.left='36px';tag.style.top=Math.min(1010,py+110)+'px';
+  const tx=36+tag.offsetWidth,ty=Math.min(1010,py+110)+24;
+  const dx=px-tx,dy=py-ty;
+  line.style.left=tx+'px';line.style.top=ty+'px';
+  line.style.width=Math.hypot(dx,dy)+'px';
+  line.style.transform=`rotate(${Math.atan2(dy,dx)}rad)`;
+  window.__tagBox={x:36,y:Math.min(1010,py+110),w:tag.offsetWidth,h:tag.offsetHeight,px,py,tx,ty};
+ }else{tag.style.display=dot.style.display=line.style.display='none';window.__tagBox=null;}
+}
+const comp=document.createElement('canvas');comp.width=720;comp.height=1280;
+function stripHtml(h){const d=document.createElement('div');d.innerHTML=h;return d.textContent;}
+function wrapText(x,text,maxW){const words=text.split(' ');const lines=[];let cur='';
+ for(const w of words){const test=cur?cur+' '+w:w;
+  if(x.measureText(test).width>maxW&&cur){lines.push(cur);cur=w;}else cur=test;}
+ if(cur)lines.push(cur);return lines;}
+const YELLOW=new Set(['nonton','apa?']);
+function drawComposite(){
+ const x=comp.getContext('2d');
+ x.drawImage(renderer.domElement,0,0,720,1280);
+ x.textAlign='left';x.shadowColor='#000';x.shadowBlur=10;
+ if(curHook){x.font='800 54px Arial';
+  wrapText(x,stripHtml(curHook),648).forEach((l,i)=>{let cx=36;
+   l.split(' ').forEach(w=>{x.fillStyle=YELLOW.has(w)?'#ffd21f':'#fff';
+    x.fillText(w,cx,102+i*62);cx+=x.measureText(w+' ').width;});});}
+ if(curBadge){x.shadowBlur=0;x.font='800 30px Arial';
+  const w=x.measureText(curBadge).width+40;
+  x.fillStyle='#7c2d12';x.beginPath();x.roundRect(36,968,w,60,14);x.fill();
+  x.strokeStyle='#fff';x.lineWidth=3;x.stroke();
+  x.fillStyle='#fff';x.fillText(curBadge,54,1009);x.shadowBlur=10;}
+ if(curCTA){x.shadowBlur=0;x.font='800 34px Arial';const txt='Like · Share · Follow';
+  const w=x.measureText(txt).width+40;
+  x.fillStyle='rgba(0,0,0,.78)';x.beginPath();x.roundRect(720-36-w,430,w,66,14);x.fill();
+  x.strokeStyle='#ffd21f';x.lineWidth=2;x.stroke();x.fillStyle='#fff';x.fillText(txt,720-36-w+20,474);x.shadowBlur=10;}
+ if(curTag&&window.__tagBox){const b=window.__tagBox;x.shadowBlur=0;
+  x.strokeStyle='#ffd21f';x.lineWidth=4;x.beginPath();x.moveTo(b.tx,b.ty);x.lineTo(b.px,b.py);x.stroke();
+  x.beginPath();x.arc(b.px,b.py,15,0,7);x.stroke();
+  x.fillStyle='rgba(0,0,0,.8)';x.beginPath();x.roundRect(b.x,b.y,b.w,b.h,10);x.fill();
+  x.strokeStyle='#ffd21f';x.lineWidth=2;x.stroke();
+  x.fillStyle='#fff';x.font='800 27px Arial';x.fillText(curTag,b.x+14,b.y+36);x.shadowBlur=10;}
+ x.font='800 42px Arial';x.textAlign='center';
+ const lines=wrapText(x,curSubWords.join(' '),620);
+ let wi=0;const lineWords=lines.map(l=>{const n=l.split(' ').length;const arr=curSubWords.slice(wi,wi+n);wi+=n;return arr;});
+ const startY=1280-64-(lines.length-1)*51;
+ let base=0;
+ lineWords.forEach((arr,li)=>{
+  const widths=arr.map(w=>x.measureText(w).width);
+  const total=widths.reduce((a,b)=>a+b,0)+x.measureText(' ').width*(arr.length-1);
+  let cx=360-total/2;
+  arr.forEach((w,i)=>{x.fillStyle=(base+i)===curSubIdx?'#ffd21f':'#fff';
+   x.textAlign='left';x.fillText(w,cx,startY+li*51);cx+=widths[i]+x.measureText(' ').width;});
+  base+=arr.length;});
+ x.textAlign='left';x.shadowBlur=0;
+ return comp;
+}
+window.__composite=drawComposite;
+const audio=new Audio('narasi.mp3?v=1');audio.preload='auto';
+let playing=false,rafId=null,recorder=null,recChunks=[];
+const ctl=document.getElementById('ctl');
+function btn(label,fn,bg){const b=document.createElement('button');b.textContent=label;
+ b.style.cssText=`font-size:17px;font-weight:700;padding:9px 13px;border-radius:9px;border:0;background:${bg||'#2b3646'};color:#fff`;
+ b.onclick=fn;ctl.appendChild(b);return b;}
+const SCENES=[[0,'S1'],[3.32,'S2'],[6.26,'S3'],[10.02,'S4'],[12.92,'S5'],[18.36,'S6'],[21.26,'S7'],[25.18,'S8'],[30.64,'S9'],[34.08,'S10'],[36.86,'S11'],[40.66,'S12'],[44.22,'S13'],[47.52,'S14'],[52.82,'S15'],[55.64,'S16'],[58.04,'S17'],[61.48,'S18'],[63.86,'S19']];
+SCENES.forEach(([tt,label])=>btn(label,()=>{stopPlay();renderAt(tt+.01);}));
+function loop(){if(!playing)return;const t=audio.currentTime;renderAt(Math.min(t,DUR));
+ if(t>=DUR-.1){stopPlay();renderAt(DUR-.05);return;}rafId=requestAnimationFrame(loop);}
+function playAll(from=0){audio.currentTime=from;playing=true;audio.play();rafId=requestAnimationFrame(loop);}
+function stopPlay(){playing=false;audio.pause();if(rafId)cancelAnimationFrame(rafId);}
+btn('▶ Putar Semua',()=>playAll(0),'#166534');
+const recBtn=btn('● REC',async()=>{
+ if(recorder&&recorder.state==='recording'){recorder.stop();return;}
+ const stream=comp.captureStream(30);
+ try{const ac=new AudioContext();const src=ac.createMediaElementSource(audio);
+  const dest=ac.createMediaStreamDestination();src.connect(dest);src.connect(ac.destination);
+  dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));}catch(e){}
+ recChunks=[];recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp9,opus',videoBitsPerSecond:8000000});
+ recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data);};
+ recorder.onstop=()=>{recBtn.textContent='● REC';
+  const blob=new Blob(recChunks,{type:'video/webm'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='televisi-pertama-rec.webm';a.click();};
+ const drawLoop=()=>{if(recorder&&recorder.state==='recording'){drawComposite();requestAnimationFrame(drawLoop);}};
+ recorder.start(200);recBtn.textContent='■ Stop REC';drawLoop();playAll(0);
+},'#991b1b');
+audio.addEventListener('ended',()=>{stopPlay();if(recorder&&recorder.state==='recording')setTimeout(()=>recorder.stop(),400);});
+window.__renderAt=t=>{renderAt(t);drawComposite();return true;};
+renderAt(0.01);
+window.__ready=true;
+</script></body></html>
