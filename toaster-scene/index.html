@@ -1,0 +1,163 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{margin:0;box-sizing:border-box}html,body{background:#0b0e13;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:none;text-size-adjust:none}
+#stage{position:absolute;left:50%;top:50%;width:720px;height:1280px;transform-origin:center;background:radial-gradient(ellipse at 50% 38%,#2a2118,#14100b 75%);overflow:hidden}
+#gl,#ov{position:absolute;inset:0;width:720px;height:1280px}
+#ov{pointer-events:none;color:#fff}
+.hook{position:absolute;top:40px;left:36px;right:36px;font-size:52px;font-weight:800;line-height:1.15;text-shadow:0 3px 10px #000}
+.hook .y{color:#ffd21f}
+.badge{position:absolute;top:262px;left:36px;background:#c8102e;border:3px solid #fff;border-radius:14px;padding:12px 22px;font-size:38px;font-weight:800}
+.tag{font-size:27px;position:absolute;background:rgba(0,0,0,.75);border:2px solid #ffd21f;border-radius:10px;padding:9px 14px;font-weight:800;white-space:nowrap}
+.dot{position:absolute;width:26px;height:26px;border-radius:50%;border:5px solid #ffd21f;box-shadow:0 0 0 2px #111;transform:translate(-50%,-50%)}
+.line{position:absolute;height:4px;background:#ffd21f;transform-origin:0 50%}
+.sub{position:absolute;left:36px;right:36px;bottom:150px;text-align:center;font-size:43px;font-weight:800;line-height:1.2;text-shadow:0 3px 10px #000}
+.sub .on{color:#ffd21f}
+#bar{position:absolute;bottom:15px;left:0;right:0;display:flex;gap:10px;justify-content:center;z-index:5}
+#bar button{background:#22262e;color:#fff;border:1px solid #555;border-radius:12px;padding:13px 22px;font-weight:700;font-size:26px}
+</style></head><body>
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas>
+<div id="ov"><div class="hook" id="hook"></div><div class="badge">PEMANGGANG ROTI</div><div id="tags"></div><div class="sub" id="sub"></div></div>
+<div id="bar"></div></div>
+<script>
+function fit(){const s=Math.min(innerWidth/720,innerHeight/1280);document.getElementById('stage').style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();
+</script>
+<script type="importmap">{"imports":{"three":"./three.module.min.js","three/addons/":"./addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const S=+(new URLSearchParams(location.search).get('s')||1);
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),antialias:true,alpha:true});
+renderer.setSize(720,1280,false);renderer.setPixelRatio(1);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(38,720/1280,.1,100);
+cam.position.set(2.2,2.4,5.6);cam.lookAt(.1,.9,0);
+scene.add(new THREE.HemisphereLight(0xfff2dd,0x33241a,1.5));
+const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(3,5,4);scene.add(key);
+const rim=new THREE.DirectionalLight(0xffc37a,1.2);rim.position.set(-4,3,-3);scene.add(rim);
+// counter
+const counter=new THREE.Mesh(new THREE.BoxGeometry(7,.18,4),new THREE.MeshStandardMaterial({color:0x4a3421,roughness:.8}));
+counter.position.y=-.09;scene.add(counter);
+// bread procedural
+function bread(){
+ const sh=new THREE.Shape();const w=.52,h=.62,r=.24;
+ sh.moveTo(-w/2,0);sh.lineTo(w/2,0);sh.lineTo(w/2,h-r);sh.absarc(0,h-r,w/2,0,Math.PI,false);sh.lineTo(-w/2,0);
+ const g=new THREE.ExtrudeGeometry(sh,{depth:.09,bevelEnabled:true,bevelThickness:.015,bevelSize:.015,bevelSegments:2});
+ const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xe8b96a,roughness:.9}));
+ const crust=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.07,bevelEnabled:false}),new THREE.MeshStandardMaterial({color:0x9a5a24,roughness:.95}));
+ crust.scale.set(1.06,1.04,1);crust.position.set(0,-.012,.01);
+ const grp=new THREE.Group();grp.add(crust,m);m.position.z=.005;return grp;
+}
+const toast=bread();scene.add(toast);
+// internals
+const internals=new THREE.Group();scene.add(internals);
+function nichrome(z){
+ const pts=[];for(let i=0;i<=40;i++){pts.push(new THREE.Vector3(-.62+1.24*i/40,.62+((i%2)?.42:.04),z))}
+ const tube=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),200,.016,6),
+  new THREE.MeshStandardMaterial({color:0xff5a00,emissive:0xff4400,emissiveIntensity:2.6}));
+ return tube;
+}
+internals.add(nichrome(.17),nichrome(-.17));
+// carriage frame
+const frameMat=new THREE.MeshStandardMaterial({color:0xbbbbbb,metalness:.9,roughness:.3});
+const carriage=new THREE.Group();
+[[-.62],[ .62]].forEach(([x])=>{const rod=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.85),frameMat);rod.position.set(x,.9,0);carriage.add(rod)});
+const tray=new THREE.Mesh(new THREE.BoxGeometry(1.3,.05,.3),frameMat);tray.position.y=.5;carriage.add(tray);
+internals.add(carriage);
+// spring helix right side
+function spring(stretch){
+ const pts=[];const turns=9,H=.7*stretch;
+ for(let i=0;i<=160;i++){const t=i/160,a=t*turns*Math.PI*2;pts.push(new THREE.Vector3(.82+Math.cos(a)*.07,.3+t*H,Math.sin(a)*.07))}
+ return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),300,.018,6),
+  new THREE.MeshStandardMaterial({color:0xffd21f,metalness:.6,roughness:.35,emissive:0x664d00}));
+}
+// electromagnet coil bottom
+const magnet=new THREE.Group();
+const core=new THREE.Mesh(new THREE.BoxGeometry(.34,.3,.3),new THREE.MeshStandardMaterial({color:0x333a44,metalness:.8,roughness:.4}));
+core.position.y=.32;magnet.add(core);
+for(let i=0;i<5;i++){const loop=new THREE.Mesh(new THREE.TorusGeometry(.21,.035,8,24),new THREE.MeshStandardMaterial({color:0xd97b2f,metalness:.7,roughness:.35,emissive:0x552200}));
+ loop.rotation.x=Math.PI/2;loop.position.y=.2+i*.07;loop.scale.set(1,1,.8);magnet.add(loop)}
+magnet.position.set(-.78,0,0);magnet.scale.setScalar(.8);internals.add(magnet);
+const glow=new THREE.PointLight(0xff6600,0,3);glow.position.set(0,1,0);scene.add(glow);
+
+let lever=null,bodyMats=[];
+new GLTFLoader().load('vinish-toaster.glb',g=>{
+ const root=g.scene;const sc=7.2;root.scale.setScalar(sc);root.position.y=0;scene.add(root);
+ root.traverse(o=>{
+  if(!o.isMesh)return;
+  const mats=Array.isArray(o.material)?o.material:[o.material];
+  mats.forEach(m=>{m.side=THREE.DoubleSide;bodyMats.push(m);if(m.name==='Steel'){m.color.set(0xf2f4f8);m.metalness=.45;m.roughness=.38}if(m.name==='Steel_Polished'){m.color.set(0xe8ecf2)}});
+  // split plastic: lever triangles centroid x>.145
+  const geo=o.geometry;const pos=geo.attributes.position;const idx=geo.index.array;
+  const groups=geo.groups.length?geo.groups:[{start:0,count:idx.length,materialIndex:0}];
+  groups.forEach(gr=>{
+   const mat=mats[gr.materialIndex||0];
+   if(mat.name!=='Plastic_Black')return;
+   const keep=[],lev=[];
+   for(let i=gr.start;i<gr.start+gr.count;i+=3){
+    const cx=(pos.getX(idx[i])+pos.getX(idx[i+1])+pos.getX(idx[i+2]))/3;
+    (cx>.145?lev:keep).push(idx[i],idx[i+1],idx[i+2]);
+   }
+   // rebuild index: keep first, lever second, adjust groups
+   const others=[];groups.forEach(g2=>{if(g2!==gr)others.push(...idx.slice(g2.start,g2.start+g2.count))});
+   // simpler: create lever mesh separate, shrink original group to keep only by new geometry
+   const lg=new THREE.BufferGeometry();
+   lg.setAttribute('position',pos.clone());if(geo.attributes.normal)lg.setAttribute('normal',geo.attributes.normal.clone());
+   lg.setIndex(lev);
+   lever=new THREE.Mesh(lg,mat);lever.scale.setScalar(sc);scene.add(lever);
+   const ng=geo.clone();const nidx=[];
+   groups.forEach(g2=>{if(g2===gr)nidx.push(...keep);else nidx.push(...idx.slice(g2.start,g2.start+g2.count))});
+   ng.setIndex(nidx);let off=0;ng.groups=[];
+   groups.forEach(g2=>{const c=g2===gr?keep.length:g2.count;ng.addGroup(off,c,g2.materialIndex||0);off+=c});
+   o.geometry=ng;
+  });
+ });
+ setup();window.__ready=true;
+});
+const hooks={1:'Mesin ini kok tau <span class="y">roti matang?</span><br>Apakah mesin ini hidup?',
+2:'Tuas turun. <span class="y">Magnet menahan,</span> nichrome membara.',
+3:'Arus putus. <span class="y">Pegas melontarkan</span> roti keluar!'};
+const subs={1:'Mesin ini kok tau <span class="on">roti</span> matang?',
+2:'Elektromagnet menahan rangka tetap di bawah.',
+3:'Pegas menarik rangka ke atas. Klik!'};
+const tagDefs={1:[['TUAS',470,600,648,668]],
+2:[['NICHROME MEMBARA',30,540,320,660],['ELEKTROMAGNET',30,900,150,795],['PEGAS TERTARIK',420,900,600,790]],
+3:[['ROTI MELONTAR',430,400,320,430],['PEGAS',500,860,600,770]]};
+function setup(){
+ document.getElementById('hook').innerHTML=hooks[S];
+ document.getElementById('sub').innerHTML=subs[S];
+ const tags=document.getElementById('tags');tags.innerHTML='';
+ (tagDefs[S]||[]).forEach(([t,x,y,dx,dy])=>{
+  const el=document.createElement('div');el.className='tag';el.textContent=t;el.style.left=x+'px';el.style.top=y+'px';tags.appendChild(el);
+  const d=document.createElement('div');d.className='dot';d.style.left=dx+'px';d.style.top=dy+'px';tags.appendChild(d);
+  const l=document.createElement('div');l.className='line';
+  const sx=x+ (dx>x?el.offsetWidth:0),sy=y+22;
+  l.style.left=sx+'px';l.style.top=sy+'px';
+  l.style.width=Math.hypot(dx-sx,dy-sy)+'px';
+  l.style.transform=`rotate(${Math.atan2(dy-sy,dx-sx)}rad)`;tags.appendChild(l);
+ });
+ if(S===1){toast.position.set(-.26,1.28,-.045);internals.visible=false}
+ if(S===2){
+   toast.position.set(-.26,.72,-.045);
+   if(lever)lever.position.y=-.42;
+   carriage.position.y=-.42;
+   bodyMats.forEach(m=>{if(m.name==='Steel'||m.name==='Steel_Polished'){m.transparent=true;m.opacity=.16;m.depthWrite=false}});
+   internals.add(spring(1.35));glow.intensity=14;
+ }
+ if(S===3){
+   toast.position.set(-.26,1.62,-.045);toast.rotation.z=.1;
+   if(lever)lever.position.y=0;
+   bodyMats.forEach(m=>{if(m.name==='Steel'||m.name==='Steel_Polished'){m.transparent=true;m.opacity=.3;m.depthWrite=false}});
+   internals.add(spring(.8));
+ }
+ const bar=document.getElementById('bar');
+ [1,2,3].forEach(n=>{const b=document.createElement('button');b.textContent='S'+n+(n===S?' ●':'');
+  b.onclick=()=>location.search='?s='+n;bar.appendChild(b)});
+ let t0=performance.now();
+ (function anim(now){requestAnimationFrame(anim);const t=(now-t0)/1000;
+   if(S===1)toast.position.y=1.28+Math.sin(t*2)*.015;
+   if(S===2)glow.intensity=12+Math.sin(t*9)*3;
+   if(S===3)toast.position.y=1.62+Math.sin(t*3)*.03;
+   renderer.render(scene,cam)})(t0);
+}
+</script></body></html>
