@@ -40,29 +40,31 @@ const counter=new THREE.Mesh(new THREE.BoxGeometry(7,.18,4),new THREE.MeshStanda
 counter.position.y=-.09;scene.add(counter);
 // bread procedural
 function bread(){
- const sh=new THREE.Shape();const w=.52,h=.62,r=.24;
- sh.moveTo(-w/2,0);sh.lineTo(w/2,0);sh.lineTo(w/2,h-r);sh.absarc(0,h-r,w/2,0,Math.PI,false);sh.lineTo(-w/2,0);
- const g=new THREE.ExtrudeGeometry(sh,{depth:.09,bevelEnabled:true,bevelThickness:.015,bevelSize:.015,bevelSegments:2});
+ const sh=new THREE.Shape();const w=1.08,h=.95;
+ sh.moveTo(-w/2,0);sh.lineTo(w/2,0);sh.lineTo(w/2,h-.17);
+ sh.quadraticCurveTo(w/2,h,w/4,h);sh.lineTo(-w/4,h);
+ sh.quadraticCurveTo(-w/2,h,-w/2,h-.17);sh.lineTo(-w/2,0);
+ const g=new THREE.ExtrudeGeometry(sh,{depth:.065,bevelEnabled:true,bevelThickness:.01,bevelSize:.01,bevelSegments:2});
  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xe8b96a,roughness:.9}));
- const crust=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.07,bevelEnabled:false}),new THREE.MeshStandardMaterial({color:0x9a5a24,roughness:.95}));
- crust.scale.set(1.06,1.04,1);crust.position.set(0,-.012,.01);
+ const crust=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.055,bevelEnabled:false}),new THREE.MeshStandardMaterial({color:0x9a5a24,roughness:.95}));
+ crust.scale.set(1.025,1.02,1);crust.position.set(0,-.01,.008);
  const grp=new THREE.Group();grp.add(crust,m);m.position.z=.005;return grp;
 }
 const toast=bread();scene.add(toast);
 // internals
 const internals=new THREE.Group();scene.add(internals);
 function nichrome(z){
- const pts=[];for(let i=0;i<=40;i++){pts.push(new THREE.Vector3(-.62+1.24*i/40,.62+((i%2)?.42:.04),z))}
+ const pts=[];for(let i=0;i<=40;i++){pts.push(new THREE.Vector3(-.58+1.16*i/40,.55+((i%2)?.72:.05),z))}
  const tube=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),200,.016,6),
   new THREE.MeshStandardMaterial({color:0xff5a00,emissive:0xff4400,emissiveIntensity:2.6}));
  return tube;
 }
-internals.add(nichrome(.17),nichrome(-.17));
+internals.add(nichrome(.305),nichrome(.125));
 // carriage frame
 const frameMat=new THREE.MeshStandardMaterial({color:0xbbbbbb,metalness:.9,roughness:.3});
 const carriage=new THREE.Group();
-[[-.62],[ .62]].forEach(([x])=>{const rod=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.85),frameMat);rod.position.set(x,.9,0);carriage.add(rod)});
-const tray=new THREE.Mesh(new THREE.BoxGeometry(1.3,.05,.3),frameMat);tray.position.y=.5;carriage.add(tray);
+[[-.62],[ .62]].forEach(([x])=>{const rod=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.85),frameMat);rod.position.set(x,1.05,0);carriage.add(rod)});
+const tray=new THREE.Mesh(new THREE.BoxGeometry(1.3,.05,.3),frameMat);tray.position.y=.795;tray.position.z=.216;carriage.add(tray);
 internals.add(carriage);
 // spring helix right side
 function spring(stretch){
@@ -122,7 +124,7 @@ const subs={1:'Mesin ini kok tau <span class="on">roti</span> matang?',
 3:'Pegas menarik rangka ke atas. Klik!'};
 const tagDefs={1:[['TUAS',470,600,648,668]],
 2:[['NICHROME MEMBARA',30,540,320,660],['ELEKTROMAGNET',30,900,150,795],['PEGAS TERTARIK',420,900,600,790]],
-3:[['ROTI MELONTAR',430,400,320,430],['PEGAS',500,860,600,770]]};
+3:[['ROTI MELONTAR',438,430,452,475],['PEGAS',500,860,600,770]]};
 function setup(){
  document.getElementById('hook').innerHTML=hooks[S];
  document.getElementById('sub').innerHTML=subs[S];
@@ -136,16 +138,16 @@ function setup(){
   l.style.width=Math.hypot(dx-sx,dy-sy)+'px';
   l.style.transform=`rotate(${Math.atan2(dy-sy,dx-sx)}rad)`;tags.appendChild(l);
  });
- if(S===1){toast.position.set(-.26,1.28,-.045);internals.visible=false}
+ if(S===1){toast.position.set(0,.82,.17);internals.visible=false}
  if(S===2){
-   toast.position.set(-.26,.72,-.045);
+   toast.position.set(0,.40,.17);
    if(lever)lever.position.y=-.42;
    carriage.position.y=-.42;
    bodyMats.forEach(m=>{if(m.name==='Steel'||m.name==='Steel_Polished'){m.transparent=true;m.opacity=.16;m.depthWrite=false}});
    internals.add(spring(1.35));glow.intensity=14;
  }
  if(S===3){
-   toast.position.set(-.26,1.62,-.045);toast.rotation.z=.1;
+   toast.position.set(0,.95,.17);toast.rotation.z=.06;
    if(lever)lever.position.y=0;
    bodyMats.forEach(m=>{if(m.name==='Steel'||m.name==='Steel_Polished'){m.transparent=true;m.opacity=.3;m.depthWrite=false}});
    internals.add(spring(.8));
@@ -155,9 +157,9 @@ function setup(){
   b.onclick=()=>location.search='?s='+n;bar.appendChild(b)});
  let t0=performance.now();
  (function anim(now){requestAnimationFrame(anim);const t=(now-t0)/1000;
-   if(S===1)toast.position.y=1.28+Math.sin(t*2)*.015;
+   if(S===1)toast.position.y=.82+Math.sin(t*2)*.012;
    if(S===2)glow.intensity=12+Math.sin(t*9)*3;
-   if(S===3)toast.position.y=1.62+Math.sin(t*3)*.03;
+   if(S===3)toast.position.y=.95+Math.sin(t*3)*.025;
    renderer.render(scene,cam)})(t0);
 }
 </script></body></html>
